@@ -1,0 +1,1600 @@
+package com.jpoe.game.screen;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.InputAdapter;
+import com.badlogic.gdx.ScreenAdapter;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Cubemap;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.PerspectiveCamera;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g3d.model.Node;
+import com.badlogic.gdx.graphics.g3d.shaders.DepthShader;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.Intersector;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Plane;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.math.collision.Ray;
+import com.jpoe.config.GameBalanceProperties;
+import com.jpoe.domain.DamageResult;
+import com.jpoe.domain.Item;
+import com.jpoe.domain.ItemRarity;
+import com.jpoe.domain.RunRecord;
+import com.jpoe.domain.SkillType;
+import com.jpoe.game.JpoeGame;
+import com.jpoe.game.assets.GameAssets;
+import com.jpoe.game.entity.Enemy;
+import com.jpoe.game.entity.EnemyType;
+import com.jpoe.game.entity.GroundLoot;
+import com.jpoe.game.entity.Player;
+import com.jpoe.game.entity.Projectile;
+import com.jpoe.game.threeD.EntityActor3D;
+import com.jpoe.game.threeD.ModelRegistry3D;
+import com.jpoe.game.ui.InventoryOverlay;
+import com.jpoe.game.ui.PassiveTreeOverlay;
+import com.jpoe.game.ui.PoeHudRenderer;
+import com.jpoe.game.world.MapProp;
+import com.jpoe.game.world.TwilightStrandMap;
+import net.mgsx.gltf.scene3d.attributes.PBRCubemapAttribute;
+import net.mgsx.gltf.scene3d.attributes.PBRFloatAttribute;
+import net.mgsx.gltf.scene3d.attributes.PBRTextureAttribute;
+import net.mgsx.gltf.scene3d.lights.DirectionalShadowLight;
+import net.mgsx.gltf.scene3d.lights.PointLightEx;
+import net.mgsx.gltf.scene3d.scene.Scene;
+import net.mgsx.gltf.scene3d.scene.SceneManager;
+import net.mgsx.gltf.scene3d.shaders.PBRShaderConfig;
+import net.mgsx.gltf.scene3d.shaders.PBRShaderProvider;
+import net.mgsx.gltf.scene3d.utils.IBLBuilder;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 3D Isometric Path of Exile / Mu Online inspired Twilight Strand powered by gdx-gltf PBR.
+ * Features:
+ * - Real-time PBR lighting, IBL reflections, directional shadows & flickering brazier point lights
+ * - Smooth 360-degree animated characters (supports drop-in Hugging Face / Mixamo .glb models!)
+ * - Exact ground-plane & enemy-sphere raycasting + mouse wheel zoom
+ * - Reuses 100% of Spring Boot CombatService, LootService, RunHistoryService, PoE HUD & SoundBank
+ */
+public class TwilightStrand3DScreen extends ScreenAdapter {
+
+    private static final float S = ModelRegistry3D.WORLD_SCALE;
+
+    private static class Vfx3D {
+        Scene scene;
+        float x, y, z, yawDeg, maxScale, life, maxLife;
+        boolean expandRing;
+    }
+
+    private static class FloatingText3D {
+        float wx, wy, wz, life, maxLife, scale;
+        String text;
+        Color color = new Color();
+    }
+
+    private final JpoeGame game;
+    private final GameBalanceProperties balance;
+
+    // 3D Rendering (gdx-gltf PBR)
+    private SceneManager sceneManager;
+    private PerspectiveCamera cam3d;
+    private DirectionalShadowLight shadowLight;
+    private Cubemap diffuseCubemap;
+    private Cubemap specularCubemap;
+    private Texture brdfLUT;
+    private final ModelRegistry3D models = new ModelRegistry3D();
+
+    // Dynamic lights
+    private final List<PointLightEx> brazierLights = new ArrayList<>();
+    private final List<Vector3> brazierPositions = new ArrayList<>();
+    private PointLightEx heroLight;
+    private PointLightEx bossRageLight;
+
+    // 3D Scene bindings
+    private Scene oceanScene;
+    private Scene foamScene;
+    private Scene chestScene;
+    private Scene gateScene;
+    private Scene moveRingScene;
+    private Scene telegraphRingScene;
+    private EntityActor3D playerActor;
+    private final Map<Enemy, EntityActor3D> enemyActors = new HashMap<>();
+    private final Map<Projectile, Scene> projectileScenes = new HashMap<>();
+    private final Map<GroundLoot, Scene> lootGemScenes = new HashMap<>();
+    private final Map<GroundLoot, Scene> lootBeamScenes = new HashMap<>();
+    private final List<Vfx3D> activeVfx = new ArrayList<>();
+    private final List<FloatingText3D> floatingTexts = new ArrayList<>();
+
+    // 2D HUD overlay
+    private final SpriteBatch hudBatch = new SpriteBatch();
+    private final ShapeRenderer shapes = new ShapeRenderer();
+    private final OrthographicCamera hudCam = new OrthographicCamera();
+    private final PoeHudRenderer hudRenderer = new PoeHudRenderer();
+    private final InventoryOverlay inventoryOverlay = new InventoryOverlay();
+    private final PassiveTreeOverlay passiveTreeOverlay = new PassiveTreeOverlay();
+    private final GlyphLayout layout = new GlyphLayout();
+
+    // Gameplay state
+    private final TwilightStrandMap map = new TwilightStrandMap();
+    private final Plane groundPlane = new Plane(Vector3.Y, 0f);
+    private final Vector3 tmpHit = new Vector3();
+    private final Vector3 tmpProj = new Vector3();
+
+    private Player player;
+    private final List<Enemy> enemies = new ArrayList<>();
+    private final List<Projectile> projectiles = new ArrayList<>();
+    private final List<GroundLoot> groundLoots = new ArrayList<>();
+
+    private Enemy hillock;
+    private Enemy hoveredEnemy;
+    private Enemy attackTarget;
+    private GroundLoot targetLoot;
+    private boolean pendingChestInteract;
+    private boolean pendingGateInteract;
+
+    // Camera & juice
+    private float zoomFactor = 1.0f;
+    private float targetZoom = 1.0f;
+    private float stateTime;
+    private float runDuration;
+    private float hitStopTimer;
+    private float shakeIntensity;
+    private float lightningAlpha;
+    private float nextLightningTime = 8.5f;
+    private float bannerTimer;
+    private String bannerText = "";
+    private float gateOpenAnim = 0f;
+    private float chestOpenAnim = 0f;
+
+    private int kills;
+    private int totalDamageDealt;
+    private boolean gateUnlocked;
+    private boolean inventoryOpen;
+    private boolean passiveTreeOpen;
+    private boolean paused;
+    private boolean victory;
+    private boolean runRecorded;
+
+    public TwilightStrand3DScreen(JpoeGame game) {
+        this.game = game;
+        this.balance = game.getBalance();
+        init3DScene();
+        resetRun();
+    }
+
+    private void init3DScene() {
+        cam3d = new PerspectiveCamera(36f, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        cam3d.near = 0.4f;
+        cam3d.far = 160f;
+
+        PBRShaderConfig config = PBRShaderProvider.createDefaultConfig();
+        config.numDirectionalLights = 1;
+        config.numPointLights = 6;
+        config.numBones = 64;
+        DepthShader.Config depthConfig = PBRShaderProvider.createDefaultDepthConfig();
+        depthConfig.numBones = 64;
+
+        sceneManager = new SceneManager(
+                PBRShaderProvider.createDefault(config),
+                PBRShaderProvider.createDefaultDepth(depthConfig)
+        );
+        sceneManager.setCamera(cam3d);
+
+        // Cool stormy coastal moonlight + real-time shadows
+        shadowLight = new DirectionalShadowLight(2048, 2048, 36f, 36f, 1f, 85f);
+        shadowLight.set(0.68f, 0.78f, 0.94f, -0.45f, -0.82f, -0.35f);
+        shadowLight.intensity = 2.4f;
+        sceneManager.environment.add(shadowLight);
+        sceneManager.environment.set(new PBRFloatAttribute(PBRFloatAttribute.ShadowBias, 1f / 256f));
+
+        // IBL reflections tuned for moody dark fantasy storm
+        IBLBuilder iblBuilder = IBLBuilder.createOutdoor(shadowLight);
+        diffuseCubemap = iblBuilder.buildIrradianceMap(128);
+        specularCubemap = iblBuilder.buildRadianceMap(8);
+        iblBuilder.dispose();
+
+        brdfLUT = new Texture(Gdx.files.classpath("net/mgsx/gltf/shaders/brdfLUT.png"));
+        sceneManager.setAmbientLight(0.32f);
+        sceneManager.environment.set(new PBRTextureAttribute(PBRTextureAttribute.BRDFLUTTexture, brdfLUT));
+        sceneManager.environment.set(PBRCubemapAttribute.createSpecularEnv(specularCubemap));
+        sceneManager.environment.set(PBRCubemapAttribute.createDiffuseEnv(diffuseCubemap));
+
+        // Warm dynamic hero rim/torch light & Hillock Phase 2 crimson rage light
+        heroLight = new PointLightEx();
+        heroLight.set(0.95f, 0.72f, 0.44f, 0f, 3f, 0f, 18f);
+        sceneManager.environment.add(heroLight);
+
+        bossRageLight = new PointLightEx();
+        bossRageLight.set(1f, 0.16f, 0.08f, 0f, -20f, 0f, 0f);
+        sceneManager.environment.add(bossRageLight);
+
+        // Load drop-in .glb models (if present in ./models/) + procedural PBR fallbacks
+        models.loadAll(game.getAssets().getSandTileTex(), map);
+
+        // Static world scenes
+        sceneManager.addScene(new Scene(models.getTerrainModel()));
+        oceanScene = new Scene(models.getOceanModel());
+        sceneManager.addScene(oceanScene);
+        foamScene = new Scene(models.getFoamModel());
+        sceneManager.addScene(foamScene);
+
+        // Place 3D map props (Shipwreck, Rocks, Braziers, Dying Exile, Chest, Lioneye's Watch Gate)
+        for (MapProp p : map.getProps()) {
+            String key = switch (p.getKind()) {
+                case ROCK -> "rock";
+                case SHIPWRECK -> "shipwreck";
+                case BRAZIER -> "brazier";
+                case DYING_EXILE -> "dying_exile";
+                case CHEST -> "chest";
+                case IRON_GATE -> "iron_gate";
+            };
+            ModelRegistry3D.ModelEntry entry = models.get(key);
+            Scene propScene = entry.createScene();
+            float px = p.getX() * S;
+            float pz = -p.getY() * S;
+            float extraScale = (p.getKind() == MapProp.Kind.ROCK) ? (p.getDrawWidth() / 115f) : 1f;
+            float sc = entry.normScale() * extraScale;
+            propScene.modelInstance.transform.idt()
+                    .translate(px, entry.normOffsetY() * extraScale, pz)
+                    .scale(sc, sc, sc)
+                    .translate(entry.normOffsetX() / entry.normScale(), 0f, entry.normOffsetZ() / entry.normScale());
+            sceneManager.addScene(propScene);
+
+            if (p.getKind() == MapProp.Kind.CHEST) {
+                chestScene = propScene;
+            } else if (p.getKind() == MapProp.Kind.IRON_GATE) {
+                gateScene = propScene;
+            } else if (p.getKind() == MapProp.Kind.BRAZIER && brazierLights.size() < 4) {
+                PointLightEx pl = new PointLightEx();
+                pl.set(1.0f, 0.48f, 0.12f, px, 2.5f, pz, 28f);
+                sceneManager.environment.add(pl);
+                brazierLights.add(pl);
+                brazierPositions.add(new Vector3(px, 2.5f, pz));
+            }
+        }
+
+        // Reusable ground indicator rings
+        moveRingScene = new Scene(models.getRingModel());
+        moveRingScene.modelInstance.transform.setToTranslation(0, -10, 0);
+        sceneManager.addScene(moveRingScene);
+
+        telegraphRingScene = new Scene(models.getRingModel());
+        telegraphRingScene.modelInstance.transform.setToTranslation(0, -10, 0);
+        sceneManager.addScene(telegraphRingScene);
+    }
+
+    private void resetRun() {
+        // Remove previous dynamic scenes
+        if (playerActor != null) sceneManager.removeScene(playerActor.getScene());
+        for (EntityActor3D a : enemyActors.values()) sceneManager.removeScene(a.getScene());
+        for (Scene s : projectileScenes.values()) sceneManager.removeScene(s);
+        for (Scene s : lootGemScenes.values()) sceneManager.removeScene(s);
+        for (Scene s : lootBeamScenes.values()) sceneManager.removeScene(s);
+        for (Vfx3D v : activeVfx) sceneManager.removeScene(v.scene);
+
+        enemyActors.clear();
+        projectileScenes.clear();
+        lootGemScenes.clear();
+        lootBeamScenes.clear();
+        activeVfx.clear();
+        floatingTexts.clear();
+        enemies.clear();
+        projectiles.clear();
+        groundLoots.clear();
+
+        Item starterClub = game.getLootService().createStarterClub();
+        player = new Player(balance, starterClub, 240f, 470f);
+        // Seed starter items in the 10x5 Diablo/PoE matrix grid so the player can try moving/crafting right away!
+        player.getInventoryGrid().autoAdd(game.getLootService().createCurrency("Orb of Transmutation", "Upgrades a Normal item to Magic"));
+        player.getInventoryGrid().autoAdd(game.getLootService().createCurrency("Scroll of Wisdom", "Identifies items in Wraeclast"));
+        playerActor = new EntityActor3D(models.get("marauder"));
+        sceneManager.addScene(playerActor.getScene());
+
+        if (map.getShipwreckChest() != null) map.getShipwreckChest().setOpened(false);
+        gateOpenAnim = 0f;
+        chestOpenAnim = 0f;
+
+        spawnGroundLoot(game.getLootService().createStarterBeachWeapon(), 325f, 495f, false);
+
+        Enemy firstZombie = spawnEnemy(EnemyType.HUNGRY_CORPSE, 445f, 465f);
+        firstZombie.setGuaranteedCleaveGem(true);
+
+        spawnEnemy(EnemyType.HUNGRY_CORPSE, 840f, 490f);
+        spawnEnemy(EnemyType.HUNGRY_CORPSE, 920f, 545f);
+        spawnEnemy(EnemyType.HUNGRY_CORPSE, 1020f, 430f);
+
+        spawnEnemy(EnemyType.SAND_SPITTER, 1340f, 610f);
+        spawnEnemy(EnemyType.HUNGRY_CORPSE, 1380f, 470f);
+        spawnEnemy(EnemyType.HUNGRY_CORPSE, 1470f, 520f);
+
+        spawnEnemy(EnemyType.HUNGRY_CORPSE, 1770f, 490f);
+        spawnEnemy(EnemyType.SAND_SPITTER, 1860f, 585f);
+
+        spawnEnemy(EnemyType.HUNGRY_CORPSE, 2240f, 460f);
+        spawnEnemy(EnemyType.HUNGRY_CORPSE, 2320f, 540f);
+        spawnEnemy(EnemyType.SAND_SPITTER, 2420f, 420f);
+        spawnEnemy(EnemyType.SAND_SPITTER, 2480f, 650f);
+
+        spawnEnemy(EnemyType.HUNGRY_CORPSE, 2940f, 495f);
+        spawnEnemy(EnemyType.HUNGRY_CORPSE, 3020f, 590f);
+        spawnEnemy(EnemyType.HUNGRY_CORPSE, 3070f, 455f);
+        spawnEnemy(EnemyType.SAND_SPITTER, 3180f, 550f);
+
+        hillock = spawnEnemy(EnemyType.HILLOCK, 3860f, 555f);
+
+        hoveredEnemy = null;
+        attackTarget = null;
+        targetLoot = null;
+        pendingChestInteract = false;
+        pendingGateInteract = false;
+        gateUnlocked = false;
+        inventoryOpen = false;
+        passiveTreeOpen = false;
+        paused = false;
+        victory = false;
+        runRecorded = false;
+        runDuration = 0f;
+        kills = 0;
+        totalDamageDealt = 0;
+        hitStopTimer = 0f;
+        shakeIntensity = 0f;
+
+        snapCameraToPlayer();
+        showBanner("3D TWILIGHT STRAND  —  SLAY THE CORPSE FOR YOUR FIRST SKILL GEM", 4.6f);
+    }
+
+    private Enemy spawnEnemy(EnemyType type, float x, float y) {
+        Enemy e = new Enemy(type, x, y, balance);
+        enemies.add(e);
+        String key = switch (type) {
+            case HUNGRY_CORPSE -> "zombie";
+            case SAND_SPITTER -> "spitter";
+            case HILLOCK -> "hillock";
+        };
+        EntityActor3D actor = new EntityActor3D(models.get(key));
+        enemyActors.put(e, actor);
+        sceneManager.addScene(actor.getScene());
+        return e;
+    }
+
+    @Override
+    public void show() {
+        resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        snapCameraToPlayer();
+        game.getAssets().getSounds().startAmbience();
+        Gdx.input.setInputProcessor(new InputAdapter() {
+            @Override
+            public boolean scrolled(float amountX, float amountY) {
+                targetZoom = MathUtils.clamp(targetZoom + amountY * 0.12f, 0.62f, 1.45f);
+                return true;
+            }
+        });
+    }
+
+    @Override
+    public void hide() {
+        Gdx.input.setInputProcessor(null);
+    }
+
+    @Override
+    public void resize(int width, int height) {
+        sceneManager.updateViewport(width, height);
+        hudCam.setToOrtho(false, width, height);
+    }
+
+    @Override
+    public void render(float delta) {
+        float dt = Math.min(delta, 0.05f);
+        stateTime += dt;
+
+        handleGlobalHotkeys();
+
+        if (passiveTreeOpen && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
+            float sx = Gdx.input.getX();
+            float sy = Gdx.graphics.getHeight() - Gdx.input.getY();
+            if (!passiveTreeOverlay.handleClick(sx, sy, player, game.getPassiveTreeService(), game.getAssets())) {
+                passiveTreeOpen = false;
+            }
+        }
+
+        if (!paused && !passiveTreeOpen && !victory && player.isAlive()) {
+            runDuration += dt;
+            if (hitStopTimer > 0f) {
+                hitStopTimer -= dt;
+                updateCamera(dt * 0.25f);
+            } else {
+                updateGame(dt);
+            }
+        } else {
+            updateCamera(dt);
+            updateVisuals3D(dt * 0.25f);
+        }
+
+        if (bannerTimer > 0f) bannerTimer = Math.max(0f, bannerTimer - dt);
+        if (lightningAlpha > 0f) {
+            lightningAlpha = Math.max(0f, lightningAlpha - dt * 2.2f);
+        } else if (stateTime >= nextLightningTime) {
+            lightningAlpha = 0.26f;
+            nextLightningTime = stateTime + MathUtils.random(12f, 24f);
+        }
+
+        // Render 3D PBR World
+        Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
+        Gdx.gl.glClearColor(0.03f, 0.045f, 0.065f, 1f);
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
+        sceneManager.update(dt);
+        sceneManager.render();
+
+        // Render 2D PoE HUD & Overlays on top
+        Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
+        renderHudAndOverlays();
+    }
+
+    private void handleGlobalHotkeys() {
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            if (passiveTreeOpen) passiveTreeOpen = false;
+            else if (inventoryOpen) {
+                inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
+                inventoryOpen = false;
+            }
+            else if (!victory && player.isAlive()) paused = !paused;
+            else game.returnToTitle();
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.P) && !paused && !victory && player.isAlive()) {
+            passiveTreeOpen = !passiveTreeOpen;
+            if (passiveTreeOpen && inventoryOpen) {
+                inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
+                inventoryOpen = false;
+            }
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.I) && !paused && !victory && player.isAlive()) {
+            if (inventoryOpen) {
+                inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
+            }
+            inventoryOpen = !inventoryOpen;
+            if (inventoryOpen) passiveTreeOpen = false;
+        }
+        if ((victory || !player.isAlive() || paused) && Gdx.input.isKeyJustPressed(Input.Keys.R)) {
+            resetRun();
+        }
+        if (paused && Gdx.input.isKeyJustPressed(Input.Keys.M)) {
+            game.returnToTitle();
+        }
+    }
+
+    private void updateGame(float dt) {
+        float mouseScreenX = Gdx.input.getX();
+        float mouseScreenY = Gdx.graphics.getHeight() - Gdx.input.getY();
+
+        Ray pickRay = cam3d.getPickRay(Gdx.input.getX(), Gdx.input.getY());
+        float mouseWorldX = player.getX();
+        float mouseWorldY = player.getY();
+        if (Intersector.intersectRayPlane(pickRay, groundPlane, tmpHit)) {
+            mouseWorldX = tmpHit.x / S;
+            mouseWorldY = -tmpHit.z / S;
+        }
+
+        hoveredEnemy = findEnemyUnderRay(pickRay);
+
+        // Flasks [1] / [2]
+        if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_1) && player.useLifeFlask()) {
+            game.getAssets().getSounds().play(game.getAssets().getSounds().getFlaskGulp(), 0.55f);
+            spawnVfxRing(player.getX(), player.getY(), 1.4f, 0.35f);
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_2) && player.useManaFlask()) {
+            game.getAssets().getSounds().play(game.getAssets().getSounds().getFlaskGulp(), 0.55f);
+            spawnVfxRing(player.getX(), player.getY(), 1.4f, 0.35f);
+        }
+
+        boolean mouseBlockedByUi = inventoryOpen && (mouseScreenX > Gdx.graphics.getWidth() - 520f || inventoryOverlay.isHoldingItem());
+
+        if (inventoryOpen && Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) {
+            if (inventoryOverlay.handleRightClick(mouseScreenX, mouseScreenY, player, game.getAssets())) {
+                mouseBlockedByUi = true;
+            }
+        }
+
+        if (!mouseBlockedByUi) {
+            if (Gdx.input.isButtonPressed(Input.Buttons.RIGHT)) {
+                tryUseCleave(mouseWorldX, mouseWorldY);
+            }
+            if (Gdx.input.isKeyJustPressed(Input.Keys.Q) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {
+                tryUseLeapSlam(mouseWorldX, mouseWorldY);
+            }
+        }
+
+        if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
+            if (hudRenderer.isPassiveButtonHit(mouseScreenX, mouseScreenY)) {
+                if (inventoryOpen) {
+                    inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
+                    inventoryOpen = false;
+                }
+                passiveTreeOpen = !passiveTreeOpen;
+            } else if (hudRenderer.isInventoryButtonHit(mouseScreenX, mouseScreenY)) {
+                if (inventoryOpen) {
+                    inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
+                }
+                inventoryOpen = !inventoryOpen;
+                if (inventoryOpen) passiveTreeOpen = false;
+            } else if (inventoryOpen && inventoryOverlay.handleLeftClick(mouseScreenX, mouseScreenY, player,
+                    game.getLootService(), game.getAssets(),
+                    dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false))) {
+                // handled inside matrix inventory
+            } else {
+                GroundLoot clickedLoot = findLootUnderScreenCursor(mouseScreenX, mouseScreenY);
+                if (clickedLoot != null) {
+                    targetLoot = clickedLoot;
+                    attackTarget = null;
+                    pendingChestInteract = false;
+                    pendingGateInteract = false;
+                    player.setMoveTargetX(clickedLoot.getX());
+                    player.setMoveTargetY(clickedLoot.getY());
+                    player.setHasMoveTarget(true);
+                } else if (isCursorOnChest(mouseWorldX, mouseWorldY)) {
+                    pendingChestInteract = true;
+                    pendingGateInteract = false;
+                    targetLoot = null;
+                    attackTarget = null;
+                    player.setMoveTargetX(map.getShipwreckChest().getX());
+                    player.setMoveTargetY(map.getShipwreckChest().getY());
+                    player.setHasMoveTarget(true);
+                } else if (gateUnlocked && isCursorOnGate(mouseWorldX, mouseWorldY)) {
+                    pendingGateInteract = true;
+                    pendingChestInteract = false;
+                    targetLoot = null;
+                    attackTarget = null;
+                    player.setMoveTargetX(map.getIronGate().getX() - 75f);
+                    player.setMoveTargetY(map.getIronGate().getY());
+                    player.setHasMoveTarget(true);
+                } else if (hoveredEnemy != null) {
+                    attackTarget = hoveredEnemy;
+                    targetLoot = null;
+                    pendingChestInteract = false;
+                    pendingGateInteract = false;
+                } else {
+                    attackTarget = null;
+                    targetLoot = null;
+                    pendingChestInteract = false;
+                    pendingGateInteract = false;
+                    player.setMoveTargetX(mouseWorldX);
+                    player.setMoveTargetY(mouseWorldY);
+                    player.setHasMoveTarget(true);
+                }
+            }
+        } else if (Gdx.input.isButtonPressed(Input.Buttons.LEFT) && !mouseBlockedByUi && targetLoot == null
+                && !pendingChestInteract && !pendingGateInteract) {
+            if (hoveredEnemy != null && attackTarget == null) {
+                attackTarget = hoveredEnemy;
+            } else if (attackTarget == null) {
+                player.setMoveTargetX(mouseWorldX);
+                player.setMoveTargetY(mouseWorldY);
+                player.setHasMoveTarget(true);
+            }
+        }
+
+        player.updateTimers(dt);
+        updatePlayerMovement(dt);
+        updateEnemies(dt);
+        updateProjectiles(dt);
+        updateGroundLoot(dt);
+        updateVisuals3D(dt);
+        updateCamera(dt);
+    }
+
+    private void updatePlayerMovement(float dt) {
+        if (player.isLeaping()) {
+            player.setLeapElapsed(player.getLeapElapsed() + dt);
+            float t = MathUtils.clamp(player.getLeapElapsed() / player.getLeapDuration(), 0f, 1f);
+            player.setX(MathUtils.lerp(player.getLeapStartX(), player.getLeapTargetX(), t));
+            player.setY(MathUtils.lerp(player.getLeapStartY(), player.getLeapTargetY(), t));
+            player.setLeapHeight(4f * t * (1f - t) * 165f);
+            if (t >= 1f) {
+                player.setLeaping(false);
+                player.setLeapHeight(0f);
+                float[] pos = {player.getX(), player.getY()};
+                map.resolvePropCollisions(pos, player.getRadius());
+                player.setX(pos[0]);
+                player.setY(pos[1]);
+                executeLeapSlamImpact();
+            }
+            return;
+        }
+
+        if (Math.abs(player.getKnockVx()) > 1f || Math.abs(player.getKnockVy()) > 1f) {
+            player.setX(player.getX() + player.getKnockVx() * dt);
+            player.setY(player.getY() + player.getKnockVy() * dt);
+            player.setKnockVx(player.getKnockVx() * (float) Math.pow(0.02, dt));
+            player.setKnockVy(player.getKnockVy() * (float) Math.pow(0.02, dt));
+        }
+
+        if (targetLoot != null) {
+            if (targetLoot.isPickedUp()) targetLoot = null;
+            else if (dist(player.getX(), player.getY(), targetLoot.getX(), targetLoot.getY()) <= 72f) {
+                pickupGroundLoot(targetLoot);
+                targetLoot = null;
+                player.setHasMoveTarget(false);
+            }
+        }
+
+        if (pendingChestInteract && map.getShipwreckChest() != null) {
+            MapProp chest = map.getShipwreckChest();
+            if (chest.isOpened()) pendingChestInteract = false;
+            else if (dist(player.getX(), player.getY(), chest.getX(), chest.getY()) <= 98f) {
+                openShipwreckChest(chest);
+                pendingChestInteract = false;
+                player.setHasMoveTarget(false);
+            }
+        }
+
+        if (pendingGateInteract && gateUnlocked) {
+            MapProp gate = map.getIronGate();
+            if (dist(player.getX(), player.getY(), gate.getX(), gate.getY()) <= 165f) {
+                triggerVictory();
+                return;
+            }
+        }
+
+        if (attackTarget != null) {
+            if (!attackTarget.isAlive()) {
+                attackTarget = null;
+            } else {
+                float d = dist(player.getX(), player.getY(), attackTarget.getX(), attackTarget.getY());
+                float reach = balance.getSkills().getHeavyStrike().getRange() + attackTarget.getRadius();
+                if (d <= reach) {
+                    player.setHasMoveTarget(false);
+                    faceToward(attackTarget.getX(), attackTarget.getY());
+                    if (player.canUseSkill(SkillType.HEAVY_STRIKE)) {
+                        executeHeavyStrike(attackTarget);
+                    }
+                } else {
+                    player.setMoveTargetX(attackTarget.getX());
+                    player.setMoveTargetY(attackTarget.getY());
+                    player.setHasMoveTarget(true);
+                }
+            }
+        }
+
+        if (player.isHasMoveTarget()) {
+            float dx = player.getMoveTargetX() - player.getX();
+            float dy = player.getMoveTargetY() - player.getY();
+            float d = (float) Math.sqrt(dx * dx + dy * dy);
+            if (d < 6f) {
+                player.setHasMoveTarget(false);
+            } else {
+                float step = Math.min(d, player.getTotalMoveSpeed() * dt);
+                float nx = dx / d;
+                float ny = dy / d;
+                player.setX(player.getX() + nx * step);
+                player.setY(player.getY() + ny * step);
+                player.setFacingX(nx);
+                player.setFacingY(ny);
+                player.setWalkCycle(player.getWalkCycle() + dt * 11f);
+            }
+        }
+
+        float[] pos = {player.getX(), player.getY()};
+        map.resolvePropCollisions(pos, player.getRadius());
+        player.setX(pos[0]);
+        player.setY(pos[1]);
+    }
+
+    private void executeHeavyStrike(Enemy target) {
+        player.startCooldown(SkillType.HEAVY_STRIKE);
+        faceToward(target.getX(), target.getY());
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getSwing(), 0.45f);
+        float yaw = MathUtils.atan2(player.getFacingX(), -player.getFacingY()) * MathUtils.radiansToDegrees;
+        spawnVfxSlash(player.getX(), player.getY(), yaw, 1.85f, 0.17f);
+
+        DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.HEAVY_STRIKE);
+        applyDamageToEnemy(target, dmg, balance.getSkills().getHeavyStrike().getKnockback());
+    }
+
+    private void tryUseCleave(float aimX, float aimY) {
+        if (!player.canUseSkill(SkillType.CLEAVE)) return;
+        player.startCooldown(SkillType.CLEAVE);
+        player.setHasMoveTarget(false);
+        attackTarget = null;
+        faceToward(aimX, aimY);
+
+        var cfg = balance.getSkills().getCleave();
+        float aimAngle = MathUtils.atan2(player.getFacingY(), player.getFacingX());
+        float yaw = MathUtils.atan2(player.getFacingX(), -player.getFacingY()) * MathUtils.radiansToDegrees;
+
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getCleave(), 0.65f);
+        spawnVfxSlash(player.getX(), player.getY(), yaw, cfg.getRange() * S * 1.05f, 0.25f);
+
+        float halfArc = (cfg.getArcDegrees() * 0.5f) * MathUtils.degreesToRadians;
+        boolean hitAny = false;
+        for (Enemy e : enemies) {
+            if (!e.isAlive()) continue;
+            float dx = e.getX() - player.getX();
+            float dy = e.getY() - player.getY();
+            float d = (float) Math.sqrt(dx * dx + dy * dy);
+            if (d <= cfg.getRange() + e.getRadius()) {
+                float diff = Math.abs(normalizeAngle(MathUtils.atan2(dy, dx) - aimAngle));
+                if (diff <= halfArc || d < e.getRadius() + 26f) {
+                    DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.CLEAVE);
+                    applyDamageToEnemy(e, dmg, cfg.getKnockback());
+                    hitAny = true;
+                }
+            }
+        }
+        if (hitAny) addScreenShake(0.32f);
+    }
+
+    private void tryUseLeapSlam(float aimX, float aimY) {
+        if (!player.canUseSkill(SkillType.LEAP_SLAM)) return;
+        var cfg = balance.getSkills().getLeapSlam();
+        float dx = aimX - player.getX();
+        float dy = aimY - player.getY();
+        float d = (float) Math.sqrt(dx * dx + dy * dy);
+        float tx = aimX;
+        float ty = aimY;
+        if (d > cfg.getMaxRange() && d > 0.01f) {
+            tx = player.getX() + (dx / d) * cfg.getMaxRange();
+            ty = player.getY() + (dy / d) * cfg.getMaxRange();
+        }
+        tx = map.clampX(tx, player.getRadius());
+        ty = map.clampY(tx, ty, player.getRadius());
+
+        player.startCooldown(SkillType.LEAP_SLAM);
+        player.setHasMoveTarget(false);
+        attackTarget = null;
+        faceToward(tx, ty);
+
+        player.setLeaping(true);
+        player.setLeapStartX(player.getX());
+        player.setLeapStartY(player.getY());
+        player.setLeapTargetX(tx);
+        player.setLeapTargetY(ty);
+        player.setLeapElapsed(0f);
+        player.setLeapDuration(cfg.getFlightDuration());
+
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getLeapLaunch(), 0.55f);
+    }
+
+    private void executeLeapSlamImpact() {
+        var cfg = balance.getSkills().getLeapSlam();
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getLeapSlam(), 0.80f);
+        addScreenShake(0.55f);
+        spawnVfxRing(player.getX(), player.getY(), cfg.getImpactRadius() * S * 1.15f, 0.36f);
+
+        for (Enemy e : enemies) {
+            if (!e.isAlive()) continue;
+            if (dist(player.getX(), player.getY(), e.getX(), e.getY()) <= cfg.getImpactRadius() + e.getRadius()) {
+                DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.LEAP_SLAM);
+                applyDamageToEnemy(e, dmg, cfg.getKnockback());
+                e.setStunTimer(Math.max(e.getStunTimer(), e.isBoss() ? 0.22f : 0.65f));
+            }
+        }
+    }
+
+    private void applyDamageToEnemy(Enemy enemy, DamageResult dmg, float knockback) {
+        float dx = enemy.getX() - player.getX();
+        float dy = enemy.getY() - player.getY();
+        float d = Math.max(1f, (float) Math.sqrt(dx * dx + dy * dy));
+        enemy.applyDamage(dmg.amount(), (dx / d) * knockback, (dy / d) * knockback);
+        player.applyLifeLeech(dmg.amount());
+        totalDamageDealt += Math.round(dmg.amount());
+
+        float textH = enemy.isBoss() ? 3.8f : 2.3f;
+        if (dmg.critical()) {
+            game.getAssets().getSounds().play(game.getAssets().getSounds().getCritHit(), 0.65f);
+            spawnFloatingText3D(enemy.getX(), enemy.getY(), textH, Math.round(dmg.amount()) + "!", new Color(1f, 0.90f, 0.24f, 1f), 1.35f);
+            addScreenShake(0.32f);
+            hitStopTimer = 0.032f;
+        } else {
+            game.getAssets().getSounds().play(game.getAssets().getSounds().getHitMeaty(), 0.55f);
+            spawnFloatingText3D(enemy.getX(), enemy.getY(), textH, String.valueOf(Math.round(dmg.amount())), Color.WHITE, 1.0f);
+            addScreenShake(0.14f);
+        }
+
+        if (enemy.isBoss()) player.addFlaskCharges(balance.getFlasks().getChargesOnBossHit());
+
+        if (enemy.isBoss() && enemy.isAlive() && enemy.getBossPhase() == 1
+                && enemy.getLifeRatio() <= balance.getEnemies().getHillock().getPhase2Threshold()) {
+            triggerHillockPhase2(enemy);
+        }
+        if (!enemy.isAlive()) onEnemyKilled(enemy);
+    }
+
+    private void triggerHillockPhase2(Enemy boss) {
+        var cfg = balance.getEnemies().getHillock();
+        boss.setBossPhase(2);
+        boss.setWindingUpSlam(false);
+        boss.setPhaseTransitionTimer(1.15f);
+        boss.setMoveSpeed(cfg.getPhase2MoveSpeed());
+        float heal = boss.getMaxLife() * cfg.getPhase2HealFraction();
+        boss.setLife(Math.min(boss.getMaxLife(), boss.getLife() + heal));
+
+        hitStopTimer = 0.065f;
+        addScreenShake(0.65f);
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getHillockRoar(), 0.85f);
+        spawnVfxRing(boss.getX(), boss.getY(), 5.0f, 0.55f);
+        spawnFloatingText3D(boss.getX(), boss.getY(), 4.2f, "+" + Math.round(heal) + " RAGE!", new Color(1f, 0.32f, 0.20f, 1f), 1.4f);
+        showBanner("HILLOCK PULLS THE GREATSWORD FROM HIS CHEST!", 3.8f);
+    }
+
+    private void onEnemyKilled(Enemy enemy) {
+        kills++;
+        player.addFlaskCharges(balance.getFlasks().getChargesOnNormalKill());
+        EntityActor3D actor = enemyActors.remove(enemy);
+        if (actor != null) {
+            sceneManager.removeScene(actor.getScene());
+        }
+        spawnVfxRing(enemy.getX(), enemy.getY(), enemy.isBoss() ? 5.2f : 1.5f, 0.42f);
+
+        if (player.gainXp(enemy.getXpReward())) {
+            game.getAssets().getSounds().play(game.getAssets().getSounds().getLevelUp(), 0.72f);
+            spawnVfxRing(player.getX(), player.getY(), 3.6f, 0.55f);
+            spawnFloatingText3D(player.getX(), player.getY(), 2.8f, "LEVEL " + player.getLevel() + "!", new Color(1f, 0.90f, 0.35f, 1f), 1.45f);
+        }
+
+        if (enemy.isGuaranteedCleaveGem()) {
+            spawnGroundLoot(game.getLootService().createSkillGem(SkillType.CLEAVE), enemy.getX(), enemy.getY(), true);
+            showBanner("A RED SKILL GEM DROPPED! CLICK [CLEAVE] TO SOCKET IT", 4.0f);
+        } else if (enemy.isBoss()) {
+            hitStopTimer = 0.09f;
+            addScreenShake(0.75f);
+            gateUnlocked = true;
+            game.getAssets().getSounds().play(game.getAssets().getSounds().getGateOpen(), 0.80f);
+            for (Item it : game.getLootService().rollHillockLootExplosion()) {
+                spawnGroundLoot(it, enemy.getX(), enemy.getY(), true);
+            }
+            showBanner("HILLOCK SLAIN!  THE IRON PORTCULLIS RISES — ENTER LIONEYE'S WATCH", 5.5f);
+        } else {
+            for (Item it : game.getLootService().rollNormalMobLoot(enemy.getType() == EnemyType.SAND_SPITTER)) {
+                spawnGroundLoot(it, enemy.getX(), enemy.getY(), false);
+            }
+        }
+    }
+
+    private void openShipwreckChest(MapProp chest) {
+        chest.setOpened(true);
+        player.grantBonusPassivePoint();
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getLootRare(), 0.70f);
+        spawnVfxRing(chest.getX(), chest.getY(), 2.8f, 0.45f);
+        spawnFloatingText3D(player.getX(), player.getY(), 3.0f, "+1 PASSIVE POINT!", new Color(0.35f, 0.96f, 0.85f, 1f), 1.25f);
+        for (Item item : game.getLootService().rollShipwreckCacheLoot()) {
+            spawnGroundLoot(item, chest.getX(), chest.getY(), true);
+        }
+        showBanner("SHIPWRECK CACHE!  +1 PASSIVE POINT [P]  &  [LEAP SLAM] GEM", 4.5f);
+    }
+
+    private void spawnGroundLoot(Item item, float x, float y, boolean highValue) {
+        float ang = MathUtils.random(0f, MathUtils.PI2);
+        float spd = MathUtils.random(55f, 135f);
+        GroundLoot gl = new GroundLoot(item, x, y, MathUtils.cos(ang) * spd, MathUtils.sin(ang) * spd * 0.65f);
+        groundLoots.add(gl);
+
+        boolean beam = highValue
+                || item.getRarity() == ItemRarity.RARE
+                || item.getRarity() == ItemRarity.UNIQUE
+                || item.getRarity() == ItemRarity.SKILL_GEM;
+
+        Scene gemSc = new Scene(models.getGemModel());
+        lootGemScenes.put(gl, gemSc);
+        sceneManager.addScene(gemSc);
+
+        if (beam) {
+            Scene beamSc = new Scene(models.getBeamModel());
+            lootBeamScenes.put(gl, beamSc);
+            sceneManager.addScene(beamSc);
+        }
+
+        game.getAssets().getSounds().play(
+                beam ? game.getAssets().getSounds().getLootRare() : game.getAssets().getSounds().getLootDrop(),
+                beam ? 0.58f : 0.40f);
+    }
+
+    private void pickupGroundLoot(GroundLoot gl) {
+        gl.setPickedUp(true);
+        Scene gs = lootGemScenes.remove(gl);
+        if (gs != null) sceneManager.removeScene(gs);
+        Scene bs = lootBeamScenes.remove(gl);
+        if (bs != null) sceneManager.removeScene(bs);
+
+        String msg = player.pickupItem(gl.getItem());
+        boolean isGem = gl.getItem().getRarity() == ItemRarity.SKILL_GEM;
+        game.getAssets().getSounds().play(
+                isGem ? game.getAssets().getSounds().getGemSocket() : game.getAssets().getSounds().getLootPickup(),
+                0.65f);
+        spawnFloatingText3D(player.getX(), player.getY(), 2.6f, msg, gl.getItem().getRarity().getTextColor(), 1.05f);
+        if (isGem) {
+            spawnVfxRing(player.getX(), player.getY(), 2.6f, 0.42f);
+            showBanner(msg, 3.6f);
+        }
+    }
+
+    private void updateEnemies(float dt) {
+        for (Enemy e : enemies) {
+            if (!e.isAlive()) continue;
+            if (e.getHitFlashTimer() > 0f) e.setHitFlashTimer(Math.max(0f, e.getHitFlashTimer() - dt));
+            if (e.getAttackTimer() > 0f) e.setAttackTimer(Math.max(0f, e.getAttackTimer() - dt));
+            if (e.getAttackAnimTimer() > 0f) e.setAttackAnimTimer(Math.max(0f, e.getAttackAnimTimer() - dt));
+            if (e.getStunTimer() > 0f) e.setStunTimer(Math.max(0f, e.getStunTimer() - dt));
+
+            if (Math.abs(e.getKnockVx()) > 1f || Math.abs(e.getKnockVy()) > 1f) {
+                e.setX(e.getX() + e.getKnockVx() * dt);
+                e.setY(e.getY() + e.getKnockVy() * dt);
+                e.setKnockVx(e.getKnockVx() * (float) Math.pow(0.015, dt));
+                e.setKnockVy(e.getKnockVy() * (float) Math.pow(0.015, dt));
+            }
+            if (e.getPhaseTransitionTimer() > 0f) {
+                e.setPhaseTransitionTimer(Math.max(0f, e.getPhaseTransitionTimer() - dt));
+                continue;
+            }
+
+            float dx = player.getX() - e.getX();
+            float dy = player.getY() - e.getY();
+            float d = (float) Math.sqrt(dx * dx + dy * dy);
+
+            if (!e.isAggroed() && d <= e.getAggroRange()) {
+                e.setAggroed(true);
+                if (e.isBoss()) {
+                    game.getAssets().getSounds().play(game.getAssets().getSounds().getHillockRoar(), 0.72f);
+                    showBanner("HILLOCK, THE BLACKSMITH BLOCKS THE GATE TO LIONEYE'S WATCH!", 3.8f);
+                }
+            }
+            if (!e.isAggroed() || e.getStunTimer() > 0f) {
+                resolveEnemyBounds(e);
+                continue;
+            }
+
+            if (e.isBoss()) {
+                updateHillockAI(e, dx, dy, d, dt);
+                resolveEnemyBounds(e);
+                continue;
+            }
+
+            if (e.getType() == EnemyType.SAND_SPITTER) {
+                if (d > e.getAttackRange()) moveEnemyToward(e, dx, dy, d, dt);
+                else if (d < 120f) moveEnemyToward(e, -dx, -dy, d, dt * 0.55f);
+                if (d <= e.getAttackRange() + 35f && e.getAttackTimer() <= 0f) fireSpitterAcid(e, dx, dy, d);
+            } else {
+                if (d > e.getAttackRange()) moveEnemyToward(e, dx, dy, d, dt);
+                else if (e.getAttackTimer() <= 0f) performEnemyMeleeHit(e, 1f);
+            }
+            resolveEnemyBounds(e);
+        }
+
+        // Pack separation
+        for (int i = 0; i < enemies.size(); i++) {
+            Enemy a = enemies.get(i);
+            if (!a.isAlive()) continue;
+            for (int j = i + 1; j < enemies.size(); j++) {
+                Enemy b = enemies.get(j);
+                if (!b.isAlive()) continue;
+                float dx = b.getX() - a.getX();
+                float dy = b.getY() - a.getY();
+                float minD = a.getRadius() + b.getRadius() + 4f;
+                float d2 = dx * dx + dy * dy;
+                if (d2 < minD * minD && d2 > 0.01f) {
+                    float d = (float) Math.sqrt(d2);
+                    float push = (minD - d) * 0.45f;
+                    if (!a.isBoss()) { a.setX(a.getX() - (dx / d) * push); a.setY(a.getY() - (dy / d) * push); }
+                    if (!b.isBoss()) { b.setX(b.getX() + (dx / d) * push); b.setY(b.getY() + (dy / d) * push); }
+                }
+            }
+        }
+    }
+
+    private void updateHillockAI(Enemy boss, float dx, float dy, float d, float dt) {
+        var cfg = balance.getEnemies().getHillock();
+        boss.setSlamCooldownTimer(Math.max(0f, boss.getSlamCooldownTimer() - dt));
+
+        if (boss.isWindingUpSlam()) {
+            boss.setSlamWindupTimer(boss.getSlamWindupTimer() - dt);
+            if (boss.getSlamWindupTimer() <= 0f) {
+                boss.setWindingUpSlam(false);
+                boss.setAttackAnimTimer(0.35f);
+                game.getAssets().getSounds().play(game.getAssets().getSounds().getHillockSlam(), 0.85f);
+                addScreenShake(0.65f);
+
+                float sx = boss.getSlamTargetX();
+                float sy = boss.getSlamTargetY();
+                spawnVfxRing(sx, sy, boss.getSlamRadius() * S * 1.15f, 0.45f);
+
+                if (dist(player.getX(), player.getY(), sx, sy) <= boss.getSlamRadius() + player.getRadius() && !player.isLeaping()) {
+                    damagePlayer(boss.getMinDamage(), boss.getMaxDamage(), cfg.getSlamDamageMultiplier(), sx, sy, 220f);
+                }
+
+                if (boss.getBossPhase() == 2) {
+                    float baseAng = MathUtils.atan2(player.getY() - sy, player.getX() - sx);
+                    for (int i = -2; i <= 2; i++) {
+                        float ang = baseAng + i * 0.26f;
+                        spawnProjectile(sx, sy, MathUtils.cos(ang) * 285f, MathUtils.sin(ang) * 285f,
+                                15f, boss.getMinDamage() * 0.85f, boss.getMaxDamage() * 0.85f, 1.6f, new Color(1f, 0.24f, 0.12f, 1f));
+                    }
+                }
+            }
+            return;
+        }
+
+        if (boss.getSlamCooldownTimer() <= 0f && d <= 230f) {
+            boss.setWindingUpSlam(true);
+            float windup = boss.getBossPhase() == 2 ? cfg.getSlamWindup() * 0.80f : cfg.getSlamWindup();
+            boss.setSlamWindupTotal(windup);
+            boss.setSlamWindupTimer(windup);
+            boss.setSlamTargetX(player.getX());
+            boss.setSlamTargetY(player.getY());
+            boss.setSlamCooldownTimer(boss.getBossPhase() == 2 ? cfg.getSlamCooldown() * 0.72f : cfg.getSlamCooldown());
+            return;
+        }
+
+        if (d > boss.getAttackRange()) moveEnemyToward(boss, dx, dy, d, dt);
+        else if (boss.getAttackTimer() <= 0f) performEnemyMeleeHit(boss, boss.getBossPhase() == 2 ? 1.25f : 1.0f);
+    }
+
+    private void moveEnemyToward(Enemy e, float dx, float dy, float d, float dt) {
+        if (d < 0.1f) return;
+        e.setX(e.getX() + (dx / d) * e.getMoveSpeed() * dt);
+        e.setY(e.getY() + (dy / d) * e.getMoveSpeed() * dt);
+        e.setWalkCycle(e.getWalkCycle() + dt * (e.isBoss() ? 7.5f : 9.5f));
+    }
+
+    private void performEnemyMeleeHit(Enemy e, float mult) {
+        e.setAttackTimer(e.getAttackCooldown());
+        e.setAttackAnimTimer(0.24f);
+        if (!player.isLeaping()) {
+            damagePlayer(e.getMinDamage(), e.getMaxDamage(), mult, e.getX(), e.getY(), e.isBoss() ? 140f : 65f);
+        }
+    }
+
+    private void fireSpitterAcid(Enemy e, float dx, float dy, float d) {
+        e.setAttackTimer(e.getAttackCooldown());
+        e.setAttackAnimTimer(0.25f);
+        float spd = balance.getEnemies().getSandSpitter().getProjectileSpeed();
+        float nx = dx / Math.max(1f, d);
+        float ny = dy / Math.max(1f, d);
+        spawnProjectile(e.getX() + nx * 20f, e.getY() + ny * 14f, nx * spd, ny * spd,
+                12f, e.getMinDamage(), e.getMaxDamage(), 1.85f, new Color(0.45f, 0.96f, 0.25f, 1f));
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getSpitterShoot(), 0.42f);
+    }
+
+    private void spawnProjectile(float x, float y, float vx, float vy, float radius, float minDmg, float maxDmg, float life, Color color) {
+        Projectile p = new Projectile(x, y, vx, vy, radius, minDmg, maxDmg, life, color);
+        projectiles.add(p);
+        Scene sc = new Scene(models.getOrbModel());
+        projectileScenes.put(p, sc);
+        sceneManager.addScene(sc);
+    }
+
+    private void damagePlayer(float minDmg, float maxDmg, float mult, float srcX, float srcY, float kb) {
+        float finalDmg = game.getCombatService().calculateEnemyDamageToPlayer(minDmg, maxDmg, mult, player);
+        player.takeDamage(finalDmg);
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getHitMeaty(), 0.55f);
+        addScreenShake(0.28f);
+
+        float dx = player.getX() - srcX;
+        float dy = player.getY() - srcY;
+        float d = Math.max(1f, (float) Math.sqrt(dx * dx + dy * dy));
+        player.setKnockVx(player.getKnockVx() + (dx / d) * kb);
+        player.setKnockVy(player.getKnockVy() + (dy / d) * kb);
+
+        spawnFloatingText3D(player.getX(), player.getY(), 2.6f, "-" + Math.round(finalDmg), new Color(1f, 0.26f, 0.24f, 1f), 1.1f);
+        if (!player.isAlive() && !runRecorded) {
+            runRecorded = true;
+            game.getRunHistoryService().recordRun(RunRecord.of(false, runDuration, kills, player.getLevel(), totalDamageDealt));
+        }
+    }
+
+    private void updateProjectiles(float dt) {
+        Iterator<Projectile> it = projectiles.iterator();
+        while (it.hasNext()) {
+            Projectile p = it.next();
+            p.setLifeTimer(p.getLifeTimer() - dt);
+            if (p.getLifeTimer() <= 0f || !p.isAlive()) {
+                Scene sc = projectileScenes.remove(p);
+                if (sc != null) sceneManager.removeScene(sc);
+                it.remove();
+                continue;
+            }
+            p.setX(p.getX() + p.getVx() * dt);
+            p.setY(p.getY() + p.getVy() * dt);
+            Scene sc = projectileScenes.get(p);
+            if (sc != null) {
+                sc.modelInstance.transform.idt().translate(p.getX() * S, 1.05f, -p.getY() * S).rotate(Vector3.Y, stateTime * 220f);
+            }
+            if (!player.isLeaping() && dist(p.getX(), p.getY(), player.getX(), player.getY()) <= p.getRadius() + player.getRadius()) {
+                damagePlayer(p.getMinDamage(), p.getMaxDamage(), 1f, p.getX(), p.getY(), 55f);
+                if (sc != null) {
+                    projectileScenes.remove(p);
+                    sceneManager.removeScene(sc);
+                }
+                it.remove();
+            }
+        }
+    }
+
+    private void updateGroundLoot(float dt) {
+        for (GroundLoot gl : groundLoots) {
+            if (gl.isPickedUp()) continue;
+            gl.update(dt);
+            gl.setX(map.clampX(gl.getX(), 18f));
+            gl.setY(map.clampY(gl.getX(), gl.getY(), 18f));
+            float gx = gl.getX() * S;
+            float gz = -gl.getY() * S;
+            float gy = (gl.getZ() * S) + 0.35f + MathUtils.sin(stateTime * 3.5f + gl.getX()) * 0.08f;
+
+            Scene gs = lootGemScenes.get(gl);
+            if (gs != null) {
+                gs.modelInstance.transform.idt().translate(gx, gy, gz).rotate(Vector3.Y, stateTime * 110f);
+            }
+            Scene bs = lootBeamScenes.get(gl);
+            if (bs != null) {
+                bs.modelInstance.transform.idt().translate(gx, 0f, gz);
+            }
+        }
+    }
+
+    private void updateVisuals3D(float dt) {
+        // 1. Update Marauder 3D rig
+        playerActor.updateTransformAndPose(
+                player.getX(), player.getY(), player.getLeapHeight(),
+                player.getFacingX(), player.getFacingY(),
+                player.isHasMoveTarget(), player.getWalkCycle(),
+                player.getAttackAnimTimer(), player.getAttackAnimDuration(),
+                player.getLastSkillUsed(), player.isLeaping(),
+                1, false, player.isAlive(), dt
+        );
+
+        // 2. Update all living 3D Enemy rigs
+        for (Enemy e : enemies) {
+            if (!e.isAlive()) continue;
+            EntityActor3D actor = enemyActors.get(e);
+            if (actor == null) continue;
+            float fx = e.isAggroed() ? (player.getX() - e.getX()) : -1f;
+            float fy = e.isAggroed() ? (player.getY() - e.getY()) : 0f;
+            actor.updateTransformAndPose(
+                    e.getX(), e.getY(), 0f,
+                    fx, fy,
+                    e.isAggroed() && !e.isWindingUpSlam() && e.getStunTimer() <= 0f, e.getWalkCycle(),
+                    e.getAttackAnimTimer(), 0.24f,
+                    SkillType.HEAVY_STRIKE, false,
+                    e.getBossPhase(), e.isWindingUpSlam(), e.isAlive(), dt
+            );
+        }
+
+        // 3. Ocean wave surge & foam bob
+        float surge = MathUtils.sin(stateTime * 1.9f) * 0.45f;
+        oceanScene.modelInstance.transform.idt().translate(0f, MathUtils.sin(stateTime * 1.4f) * 0.05f, surge * 0.5f);
+        foamScene.modelInstance.transform.idt().translate(0f, 0f, surge);
+
+        // 4. Flickering dynamic brazier point lights + hero light + Hillock crimson rage light
+        for (int i = 0; i < brazierLights.size(); i++) {
+            float fl = 0.85f + 0.15f * MathUtils.sin(stateTime * 12.7f + i * 2.3f);
+            Vector3 bp = brazierPositions.get(i);
+            brazierLights.get(i).set(1.0f, 0.46f, 0.10f, bp.x, bp.y, bp.z, 26f * fl);
+        }
+        heroLight.set(0.92f, 0.72f, 0.48f, player.getX() * S, 2.8f + player.getLeapHeight() * S, -player.getY() * S, 16f);
+
+        if (hillock != null && hillock.isAlive() && hillock.getBossPhase() >= 2) {
+            float pulse = 0.8f + 0.2f * MathUtils.sin(stateTime * 9f);
+            bossRageLight.set(1f, 0.16f, 0.08f, hillock.getX() * S, 2.4f, -hillock.getY() * S, 42f * pulse);
+        } else {
+            bossRageLight.intensity = 0f;
+        }
+
+        // 5. Move indicator ring & Hillock Slam telegraph ring
+        if (player.isHasMoveTarget() && attackTarget == null) {
+            float sc = 0.45f + 0.08f * MathUtils.sin(stateTime * 9f);
+            moveRingScene.modelInstance.transform.idt()
+                    .translate(player.getMoveTargetX() * S, 0.03f, -player.getMoveTargetY() * S)
+                    .scale(sc, 1f, sc);
+        } else {
+            moveRingScene.modelInstance.transform.setToTranslation(0, -10, 0);
+        }
+
+        if (hillock != null && hillock.isAlive() && hillock.isWindingUpSlam()) {
+            float r = hillock.getSlamRadius() * S;
+            float pulse = 0.92f + 0.08f * MathUtils.sin(stateTime * 22f);
+            telegraphRingScene.modelInstance.transform.idt()
+                    .translate(hillock.getSlamTargetX() * S, 0.05f, -hillock.getSlamTargetY() * S)
+                    .scale(r * pulse, 1f, r * pulse);
+        } else {
+            telegraphRingScene.modelInstance.transform.setToTranslation(0, -10, 0);
+        }
+
+        // 6. Animate Shipwreck Chest lid opening & Lioneye's Watch Portcullis rising!
+        if (chestScene != null && map.getShipwreckChest() != null && map.getShipwreckChest().isOpened()) {
+            chestOpenAnim = Math.min(1f, chestOpenAnim + dt * 3.5f);
+            Node lid = chestScene.modelInstance.getNode("lid", true);
+            if (lid != null) {
+                lid.rotation.setFromAxis(Vector3.X, -110f * chestOpenAnim);
+                chestScene.modelInstance.calculateTransforms();
+            }
+        }
+        if (gateScene != null) {
+            if (gateUnlocked) gateOpenAnim = Math.min(1f, gateOpenAnim + dt * 0.9f);
+            Node portcullis = gateScene.modelInstance.getNode("portcullis", true);
+            Node portal = gateScene.modelInstance.getNode("portal", true);
+            if (portcullis != null) portcullis.translation.set(0f, 3.4f * gateOpenAnim, 0f);
+            if (portal != null) {
+                float ps = gateUnlocked ? (0.95f + 0.05f * MathUtils.sin(stateTime * 4f)) : 0.001f;
+                portal.scale.set(ps, ps, ps);
+            }
+            gateScene.modelInstance.calculateTransforms();
+        }
+
+        // 7. Update transient 3D VFX (slash arcs, shockwaves)
+        Iterator<Vfx3D> vi = activeVfx.iterator();
+        while (vi.hasNext()) {
+            Vfx3D v = vi.next();
+            v.life -= dt;
+            if (v.life <= 0f) {
+                sceneManager.removeScene(v.scene);
+                vi.remove();
+                continue;
+            }
+            float progress = 1f - (v.life / v.maxLife);
+            float sc = v.expandRing ? v.maxScale * (0.20f + 0.80f * progress) : v.maxScale * (0.75f + 0.30f * progress);
+            v.scene.modelInstance.transform.idt()
+                    .translate(v.x, v.y, v.z)
+                    .rotate(Vector3.Y, v.yawDeg)
+                    .scale(sc, 1f, sc);
+        }
+
+        // 8. Update floating combat numbers
+        Iterator<FloatingText3D> fi = floatingTexts.iterator();
+        while (fi.hasNext()) {
+            FloatingText3D f = fi.next();
+            f.life -= dt;
+            f.wz += 1.4f * dt;
+            if (f.life <= 0f) fi.remove();
+        }
+    }
+
+    private void spawnVfxRing(float x2d, float y2d, float radiusMeters, float duration) {
+        Vfx3D v = new Vfx3D();
+        v.scene = new Scene(models.getRingModel());
+        v.x = x2d * S;
+        v.y = 0.08f;
+        v.z = -y2d * S;
+        v.maxScale = radiusMeters;
+        v.maxLife = duration;
+        v.life = duration;
+        v.expandRing = true;
+        sceneManager.addScene(v.scene);
+        activeVfx.add(v);
+    }
+
+    private void spawnVfxSlash(float x2d, float y2d, float yawDeg, float radiusMeters, float duration) {
+        Vfx3D v = new Vfx3D();
+        v.scene = new Scene(models.getSlashArcModel());
+        v.x = x2d * S;
+        v.y = 0.1f;
+        v.z = -y2d * S;
+        v.yawDeg = yawDeg;
+        v.maxScale = radiusMeters;
+        v.maxLife = duration;
+        v.life = duration;
+        v.expandRing = false;
+        sceneManager.addScene(v.scene);
+        activeVfx.add(v);
+    }
+
+    private void spawnFloatingText3D(float x2d, float y2d, float hMeters, String text, Color color, float scale) {
+        FloatingText3D f = new FloatingText3D();
+        f.wx = x2d * S + MathUtils.random(-0.25f, 0.25f);
+        f.wy = -y2d * S;
+        f.wz = hMeters;
+        f.text = text;
+        f.color.set(color);
+        f.scale = scale;
+        f.maxLife = 0.95f;
+        f.life = f.maxLife;
+        floatingTexts.add(f);
+    }
+
+    private void snapCameraToPlayer() {
+        float px = player.getX() * S;
+        float pz = -player.getY() * S;
+        cam3d.position.set(px - 2.4f * zoomFactor, 16.5f * zoomFactor, pz + 15.2f * zoomFactor);
+        cam3d.lookAt(px + 1.2f, 0.8f, pz);
+        cam3d.up.set(Vector3.Y);
+        cam3d.update();
+        shadowLight.setCenter(px, 0f, pz);
+    }
+
+    private void updateCamera(float dt) {
+        zoomFactor = MathUtils.lerp(zoomFactor, targetZoom, Math.min(1f, dt * 8f));
+        float px = player.getX() * S;
+        float pz = -player.getY() * S;
+
+        float desiredX = px - 2.4f * zoomFactor;
+        float desiredY = 16.5f * zoomFactor;
+        float desiredZ = pz + 15.2f * zoomFactor;
+
+        float lerp = 1f - (float) Math.pow(0.002, dt);
+        float cx = MathUtils.lerp(cam3d.position.x, desiredX, lerp);
+        float cy = MathUtils.lerp(cam3d.position.y, desiredY, lerp);
+        float cz = MathUtils.lerp(cam3d.position.z, desiredZ, lerp);
+
+        if (shakeIntensity > 0.01f) {
+            cx += MathUtils.random(-shakeIntensity, shakeIntensity);
+            cy += MathUtils.random(-shakeIntensity * 0.6f, shakeIntensity * 0.6f);
+            shakeIntensity = Math.max(0f, shakeIntensity - dt * 1.9f);
+        }
+
+        cam3d.position.set(cx, cy, cz);
+        cam3d.lookAt(px + 1.1f, 0.85f, pz);
+        cam3d.up.set(Vector3.Y);
+        cam3d.update();
+        shadowLight.setCenter(px, 0f, pz);
+    }
+
+    private void renderHudAndOverlays() {
+        float sw = Gdx.graphics.getWidth();
+        float sh = Gdx.graphics.getHeight();
+        float mouseScreenX = Gdx.input.getX();
+        float mouseScreenY = sh - Gdx.input.getY();
+
+        hudCam.update();
+        hudBatch.setProjectionMatrix(hudCam.combined);
+        hudBatch.begin();
+
+        GameAssets assets = game.getAssets();
+
+        // Subtle storm rain streaks & lightning flash over 3D scene
+        hudBatch.setColor(0.70f, 0.78f, 0.88f, 0.16f);
+        for (int i = 0; i < 85; i++) {
+            float rx = ((i * 107f - stateTime * 195f) % (sw + 200f) + (sw + 200f)) % (sw + 200f) - 100f;
+            float ry = ((i * 139f - stateTime * 720f) % (sh + 120f) + (sh + 120f)) % (sh + 120f);
+            hudBatch.draw(assets.getWhitePixel(), rx, ry, 0, 0, 1.4f, 24f, 1f, 1f, -14f, 0, 0, 2, 2, false, false);
+        }
+        if (lightningAlpha > 0.01f) {
+            hudBatch.setColor(0.78f, 0.88f, 1f, lightningAlpha);
+            hudBatch.draw(assets.getWhitePixel(), 0, 0, sw, sh);
+        }
+        hudBatch.setColor(Color.WHITE);
+
+        // Projected 3D floating damage numbers
+        BitmapFont dmgFont = assets.getDamageFont();
+        float baseSx = dmgFont.getData().scaleX;
+        float baseSy = dmgFont.getData().scaleY;
+        for (FloatingText3D f : floatingTexts) {
+            tmpProj.set(f.wx, f.wz, f.wy);
+            cam3d.project(tmpProj);
+            if (tmpProj.z > 1f) continue;
+            float alpha = Math.min(1f, (f.life / f.maxLife) * 1.4f);
+            dmgFont.getData().setScale(baseSx * f.scale, baseSy * f.scale);
+            dmgFont.setColor(f.color.r, f.color.g, f.color.b, alpha);
+            layout.setText(dmgFont, f.text);
+            dmgFont.draw(hudBatch, f.text, tmpProj.x - layout.width * 0.5f, tmpProj.y);
+        }
+        dmgFont.getData().setScale(baseSx, baseSy);
+        dmgFont.setColor(Color.WHITE);
+
+        // Projected clickable PoE ground loot plates
+        hudRenderer.renderGroundLootLabels3D(hudBatch, assets, cam3d, groundLoots, mouseScreenX, mouseScreenY, S);
+
+        // World badges for Shipwreck Cache & Iron Gate
+        renderWorldPrompts3D(hudBatch, assets);
+
+        // Core PoE HUD (Globes, Flasks, Skills, XP, Boss Bar, Quest, Minimap)
+        float bannerAlpha = MathUtils.clamp(bannerTimer, 0f, 1f);
+        hudRenderer.renderHud(hudBatch, shapes, assets, balance, player, hillock, hoveredEnemy,
+                map, enemies, gateUnlocked, currentQuestText(), bannerText, bannerAlpha, stateTime);
+
+        // 3D mode status / external .glb indicator
+        String glbInfo = models.getExternalLoadedNames().isEmpty()
+                ? "3D PBR Mode  |  Scroll: Zoom  |  Drop .glb in ./models/ to override rigs"
+                : "3D PBR Mode  |  Loaded .glb: " + String.join(", ", models.getExternalLoadedNames());
+        assets.getSmallFont().setColor(0.72f, 0.78f, 0.84f, 0.85f);
+        assets.getSmallFont().draw(hudBatch, glbInfo, 20f, sh - 104f);
+
+        if (inventoryOpen) {
+            inventoryOverlay.render(hudBatch, assets, player, mouseScreenX, mouseScreenY);
+        }
+        if (passiveTreeOpen) {
+            passiveTreeOverlay.render(hudBatch, shapes, assets, player, game.getPassiveTreeService(), mouseScreenX, mouseScreenY, stateTime);
+        }
+
+        if (victory) {
+            renderOverlayDialog(hudBatch, assets, sw, sh, "LIONEYE'S WATCH REACHED",
+                    new Color(0.95f, 0.80f, 0.40f, 1f),
+                    String.format("Hillock has fallen and the 3D portcullis stands open.\nTime: %.1fs   |   Foes Slain: %d   |   Level: %d   |   Damage Dealt: %d",
+                            runDuration, kills, player.getLevel(), totalDamageDealt),
+                    "Press [R] to Play Again   |   Press [ESC] for Title Screen");
+        } else if (!player.isAlive()) {
+            renderOverlayDialog(hudBatch, assets, sw, sh, "YOU HAVE DIED",
+                    new Color(0.88f, 0.16f, 0.14f, 1f),
+                    String.format("Wraeclast claims another exile.\nTime Survived: %.1fs   |   Foes Slain: %d", runDuration, kills),
+                    "Press [R] to Wash Ashore Again   |   Press [ESC] for Title Screen");
+        } else if (paused) {
+            renderOverlayDialog(hudBatch, assets, sw, sh, "PAUSED (3D ISOMETRIC)",
+                    new Color(0.90f, 0.82f, 0.62f, 1f),
+                    "LMB: Move / Attack / Loot   |   RMB: Cleave   |   Q / Space: Leap Slam\n1 / 2: Flasks   |   I: Inventory   |   Mouse Wheel: Zoom",
+                    "Press [ESC] to Resume   |   [R] Restart   |   [M] Title Screen");
+        }
+
+        hudBatch.end();
+    }
+
+    private void renderWorldPrompts3D(SpriteBatch batch, GameAssets assets) {
+        BitmapFont small = assets.getSmallFont();
+        MapProp chest = map.getShipwreckChest();
+        if (chest != null && !chest.isOpened() && dist(player.getX(), player.getY(), chest.getX(), chest.getY()) < 540f) {
+            tmpProj.set(chest.getX() * S, 1.8f, -chest.getY() * S);
+            cam3d.project(tmpProj);
+            if (tmpProj.z < 1f) {
+                drawWorldBadge(batch, assets, small, "Shipwreck Cache [Click]", tmpProj.x, tmpProj.y, new Color(0.98f, 0.84f, 0.36f, 1f));
+            }
+        }
+        MapProp gate = map.getIronGate();
+        if (gate != null && dist(player.getX(), player.getY(), gate.getX(), gate.getY()) < 680f) {
+            tmpProj.set(gate.getX() * S, 6.2f, -gate.getY() * S);
+            cam3d.project(tmpProj);
+            if (tmpProj.z < 1f) {
+                String txt = gateUnlocked ? "Enter Lioneye's Watch [Click]" : "Lioneye's Watch (Locked — Slay Hillock)";
+                Color c = gateUnlocked ? new Color(1f, 0.88f, 0.36f, 1f) : new Color(0.76f, 0.72f, 0.68f, 0.9f);
+                drawWorldBadge(batch, assets, small, txt, tmpProj.x, tmpProj.y, c);
+            }
+        }
+    }
+
+    private void drawWorldBadge(SpriteBatch batch, GameAssets assets, BitmapFont font, String text, float cx, float y, Color color) {
+        layout.setText(font, text);
+        float w = layout.width + 18f;
+        float h = 24f;
+        float x = cx - w * 0.5f;
+        batch.setColor(0.05f, 0.05f, 0.06f, 0.88f);
+        batch.draw(assets.getWhitePixel(), x, y, w, h);
+        batch.setColor(color);
+        batch.draw(assets.getWhitePixel(), x, y, w, 1.2f);
+        batch.draw(assets.getWhitePixel(), x, y + h - 1.2f, w, 1.2f);
+        batch.draw(assets.getWhitePixel(), x, y, 1.2f, h);
+        batch.draw(assets.getWhitePixel(), x + w - 1.2f, y, 1.2f, h);
+        font.setColor(color);
+        font.draw(batch, text, x + 9f, y + 17f);
+        font.setColor(Color.WHITE);
+        batch.setColor(Color.WHITE);
+    }
+
+    private void renderOverlayDialog(SpriteBatch batch, GameAssets assets, float sw, float sh,
+                                     String title, Color titleColor, String body, String footer) {
+        batch.setColor(0f, 0f, 0f, 0.68f);
+        batch.draw(assets.getWhitePixel(), 0, 0, sw, sh);
+        float w = 640f, h = 250f, x = (sw - w) * 0.5f, y = (sh - h) * 0.5f;
+        batch.setColor(0.06f, 0.055f, 0.055f, 0.96f);
+        batch.draw(assets.getWhitePixel(), x, y, w, h);
+        batch.setColor(titleColor);
+        batch.draw(assets.getWhitePixel(), x, y, w, 2f);
+        batch.draw(assets.getWhitePixel(), x, y + h - 2f, w, 2f);
+        batch.draw(assets.getWhitePixel(), x, y, 2f, h);
+        batch.draw(assets.getWhitePixel(), x + w - 2f, y, 2f, h);
+
+        drawCentered(batch, assets.getTitleFont(), title, sw * 0.5f, y + h - 32f, titleColor);
+        float ly = y + h - 110f;
+        for (String line : body.split("\n")) {
+            drawCentered(batch, assets.getUiFont(), line, sw * 0.5f, ly, new Color(0.90f, 0.88f, 0.84f, 1f));
+            ly -= 28f;
+        }
+        drawCentered(batch, assets.getUiFont(), footer, sw * 0.5f, y + 40f, new Color(0.98f, 0.86f, 0.52f, 1f));
+        batch.setColor(Color.WHITE);
+    }
+
+    private void drawCentered(SpriteBatch batch, BitmapFont font, String text, float cx, float y, Color color) {
+        font.setColor(color);
+        layout.setText(font, text);
+        font.draw(batch, text, cx - layout.width * 0.5f, y);
+        font.setColor(Color.WHITE);
+    }
+
+    private Enemy findEnemyUnderRay(Ray ray) {
+        Enemy best = null;
+        float bestDist2 = Float.MAX_VALUE;
+        Vector3 center = new Vector3();
+        for (Enemy e : enemies) {
+            if (!e.isAlive()) continue;
+            float r = e.isBoss() ? 1.85f : 1.05f;
+            float h = e.isBoss() ? 1.8f : 1.0f;
+            center.set(e.getX() * S, h, -e.getY() * S);
+            if (Intersector.intersectRaySphere(ray, center, r, tmpHit)) {
+                float d2 = ray.origin.dst2(tmpHit);
+                if (d2 < bestDist2) {
+                    bestDist2 = d2;
+                    best = e;
+                }
+            }
+        }
+        return best;
+    }
+
+    private GroundLoot findLootUnderScreenCursor(float sx, float sy) {
+        for (int i = groundLoots.size() - 1; i >= 0; i--) {
+            GroundLoot gl = groundLoots.get(i);
+            if (gl.isPickedUp()) continue;
+            if (sx >= gl.getLabelScreenX() && sx <= gl.getLabelScreenX() + gl.getLabelScreenW()
+                    && sy >= gl.getLabelScreenY() && sy <= gl.getLabelScreenY() + gl.getLabelScreenH()) {
+                return gl;
+            }
+        }
+        return null;
+    }
+
+    private boolean isCursorOnChest(float wx, float wy) {
+        MapProp chest = map.getShipwreckChest();
+        return chest != null && !chest.isOpened() && dist(wx, wy, chest.getX(), chest.getY()) < 62f;
+    }
+
+    private boolean isCursorOnGate(float wx, float wy) {
+        MapProp gate = map.getIronGate();
+        return gate != null && dist(wx, wy, gate.getX(), gate.getY()) < 135f;
+    }
+
+    private void triggerVictory() {
+        victory = true;
+        if (!runRecorded) {
+            runRecorded = true;
+            game.getRunHistoryService().recordRun(RunRecord.of(true, runDuration, kills, player.getLevel(), totalDamageDealt));
+        }
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getLevelUp(), 0.8f);
+    }
+
+    private String currentQuestText() {
+        if (!player.isSkillUnlocked(SkillType.CLEAVE)) return "Slay the Hungry Corpse & socket Cleave [RMB]";
+        if (map.getShipwreckChest() != null && !map.getShipwreckChest().isOpened()) return "Explore East to the Shipwreck Cache (Leap Slam)";
+        if (!gateUnlocked) return "Defeat Hillock, The Blacksmith at the eastern gate";
+        return "Enter the open Iron Gate to Lioneye's Watch!";
+    }
+
+    private void resolveEnemyBounds(Enemy e) {
+        float[] pos = {e.getX(), e.getY()};
+        map.resolvePropCollisions(pos, e.getRadius());
+        e.setX(pos[0]);
+        e.setY(pos[1]);
+    }
+
+    private void faceToward(float tx, float ty) {
+        float dx = tx - player.getX();
+        float dy = ty - player.getY();
+        float d = Math.max(0.01f, (float) Math.sqrt(dx * dx + dy * dy));
+        player.setFacingX(dx / d);
+        player.setFacingY(dy / d);
+    }
+
+    private void showBanner(String text, float sec) {
+        this.bannerText = text;
+        this.bannerTimer = sec;
+    }
+
+    private void addScreenShake(float amount) {
+        shakeIntensity = Math.min(0.85f, Math.max(shakeIntensity, amount));
+    }
+
+    private float dist(float x1, float y1, float x2, float y2) {
+        float dx = x2 - x1;
+        float dy = y2 - y1;
+        return (float) Math.sqrt(dx * dx + dy * dy);
+    }
+
+    private float normalizeAngle(float rad) {
+        while (rad > MathUtils.PI) rad -= MathUtils.PI2;
+        while (rad < -MathUtils.PI) rad += MathUtils.PI2;
+        return rad;
+    }
+
+    @Override
+    public void dispose() {
+        Gdx.input.setInputProcessor(null);
+        sceneManager.dispose();
+        models.dispose();
+        if (diffuseCubemap != null) diffuseCubemap.dispose();
+        if (specularCubemap != null) specularCubemap.dispose();
+        if (brdfLUT != null) brdfLUT.dispose();
+        hudBatch.dispose();
+        shapes.dispose();
+    }
+}

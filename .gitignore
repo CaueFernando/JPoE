@@ -1,0 +1,32 @@
+# Java
+*.class
+
+# Maven
+/target/
+**/target/
+
+# Gradle
+.gradle/
+build/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Logs
+*.log
+
+# Secrets
+.env
+.env.*
+!.env.example
+application-local.properties
+application-local.yml
+
+# OS
+.DS_Store
+Thumbs.db

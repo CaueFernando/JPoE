@@ -1,0 +1,822 @@
+package com.jpoe.game.threeD;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.files.FileHandle;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.VertexAttributes;
+import com.badlogic.gdx.graphics.g3d.Material;
+import com.badlogic.gdx.graphics.g3d.Model;
+import com.badlogic.gdx.graphics.g3d.attributes.BlendingAttribute;
+import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
+import com.badlogic.gdx.graphics.g3d.attributes.IntAttribute;
+import com.badlogic.gdx.graphics.g3d.model.Node;
+import com.badlogic.gdx.graphics.g3d.utils.MeshPartBuilder;
+import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
+import com.badlogic.gdx.graphics.g3d.utils.shapebuilders.BoxShapeBuilder;
+import com.badlogic.gdx.graphics.g3d.utils.shapebuilders.ConeShapeBuilder;
+import com.badlogic.gdx.graphics.g3d.utils.shapebuilders.CylinderShapeBuilder;
+import com.badlogic.gdx.graphics.g3d.utils.shapebuilders.SphereShapeBuilder;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.math.collision.BoundingBox;
+import com.badlogic.gdx.utils.Disposable;
+import com.jpoe.game.world.TwilightStrandMap;
+import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
+import net.mgsx.gltf.loaders.glb.GLBLoader;
+import net.mgsx.gltf.loaders.gltf.GLTFLoader;
+import net.mgsx.gltf.scene3d.attributes.PBRColorAttribute;
+import net.mgsx.gltf.scene3d.attributes.PBRFloatAttribute;
+import net.mgsx.gltf.scene3d.attributes.PBRTextureAttribute;
+import net.mgsx.gltf.scene3d.scene.Scene;
+import net.mgsx.gltf.scene3d.scene.SceneAsset;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Loads drop-in .glb/.gltf models (e.g. generated via Hugging Face Hunyuan3D/TRELLIS + Mixamo/UniRig)
+ * from ./models/ or classpath assets/models/, automatically normalizing scale and foot pivot.
+ * Falls back cleanly to stylized articulated PBR procedural 3D rigs so the game looks great immediately.
+ */
+@Slf4j
+@Getter
+public class ModelRegistry3D implements Disposable {
+
+    public static final float WORLD_SCALE = 1f / 42f;
+    private static final long ATTRS_PN = VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal;
+    private static final long ATTRS_PNT = VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal | VertexAttributes.Usage.TextureCoordinates;
+
+    public record ModelEntry(
+            String key,
+            SceneAsset gltfAsset,
+            Model proceduralModel,
+            float normScale,
+            float normOffsetY,
+            float normOffsetX,
+            float normOffsetZ,
+            boolean externalGltf
+    ) {
+        public Scene createScene() {
+            if (externalGltf && gltfAsset != null) {
+                return new Scene(gltfAsset.scene);
+            }
+            return new Scene(proceduralModel);
+        }
+    }
+
+    private final Map<String, ModelEntry> entries = new HashMap<>();
+    private final List<Model> proceduralModels = new ArrayList<>();
+    private final List<SceneAsset> loadedAssets = new ArrayList<>();
+    private final List<String> externalLoadedNames = new ArrayList<>();
+
+    private Model terrainModel;
+    private Model oceanModel;
+    private Model foamModel;
+    private Model gemModel;
+    private Model orbModel;
+    private Model ringModel;
+    private Model slashArcModel;
+    private Model beamModel;
+
+    public void loadAll(Texture sandTileTex, TwilightStrandMap map) {
+        loadOrBuild("marauder", 2.15f, this::buildMarauderModel);
+        loadOrBuild("zombie", 1.90f, this::buildZombieModel);
+        loadOrBuild("spitter", 1.30f, this::buildSpitterModel);
+        loadOrBuild("hillock", 3.60f, this::buildHillockModel);
+        loadOrBuild("shipwreck", 5.80f, this::buildShipwreckModel);
+        loadOrBuild("iron_gate", 5.60f, this::buildIronGateModel);
+        loadOrBuild("brazier", 2.10f, this::buildBrazierModel);
+        loadOrBuild("chest", 1.25f, this::buildChestModel);
+        loadOrBuild("rock", 2.10f, this::buildRockModel);
+        loadOrBuild("dying_exile", 0.65f, this::buildDyingExileModel);
+
+        terrainModel = track(buildTerrainModel(sandTileTex, map));
+        oceanModel = track(buildOceanModel());
+        foamModel = track(buildFoamModel(map));
+        gemModel = track(buildGemModel());
+        orbModel = track(buildOrbModel());
+        ringModel = track(buildRingModel());
+        slashArcModel = track(buildSlashArcModel());
+        beamModel = track(buildLootBeamModel());
+    }
+
+    public ModelEntry get(String key) {
+        return entries.get(key);
+    }
+
+    private void loadOrBuild(String key, float targetHeightMeters, java.util.function.Supplier<Model> fallback) {
+        FileHandle fh = findExternalModel(key);
+        if (fh != null) {
+            try {
+                SceneAsset asset = fh.extension().equalsIgnoreCase("glb")
+                        ? new GLBLoader().load(fh)
+                        : new GLTFLoader().load(fh);
+                loadedAssets.add(asset);
+
+                BoundingBox bb = new BoundingBox();
+                asset.scene.model.calculateBoundingBox(bb);
+                float rawH = Math.max(0.001f, bb.getHeight());
+                float scale = targetHeightMeters / rawH;
+                Vector3 center = new Vector3();
+                bb.getCenter(center);
+
+                entries.put(key, new ModelEntry(
+                        key, asset, null,
+                        scale,
+                        -bb.min.y * scale,
+                        -center.x * scale,
+                        -center.z * scale,
+                        true
+                ));
+                externalLoadedNames.add(fh.name());
+                log.info("Loaded external 3D glTF model '{}' -> {} (normalized scale={})", key, fh.path(), String.format("%.3f", scale));
+                return;
+            } catch (Exception e) {
+                log.warn("Failed to load external 3D model {}: {}, using procedural rig", fh.path(), e.getMessage());
+            }
+        }
+        Model m = track(fallback.get());
+        entries.put(key, new ModelEntry(key, null, m, 1f, 0f, 0f, 0f, false));
+    }
+
+    private FileHandle findExternalModel(String key) {
+        String[] candidates = {
+                "models/" + key + ".glb",
+                "models/" + key + ".gltf",
+                "assets/models/" + key + ".glb",
+                "assets/models/" + key + ".gltf"
+        };
+        for (String path : candidates) {
+            FileHandle local = Gdx.files.local(path);
+            if (local.exists()) return local;
+            FileHandle internal = Gdx.files.internal(path);
+            if (internal.exists()) return internal;
+        }
+        return null;
+    }
+
+    private Material pbr(float r, float g, float b, float metallic, float roughness) {
+        return new Material(
+                PBRColorAttribute.createBaseColorFactor(new Color(r, g, b, 1f)),
+                PBRFloatAttribute.createMetallic(metallic),
+                PBRFloatAttribute.createRoughness(roughness)
+        );
+    }
+
+    private Material pbrEmissive(float r, float g, float b, float er, float eg, float eb, float roughness) {
+        return new Material(
+                PBRColorAttribute.createBaseColorFactor(new Color(r, g, b, 1f)),
+                ColorAttribute.createEmissive(er, eg, eb, 1f),
+                PBRFloatAttribute.createMetallic(0.05f),
+                PBRFloatAttribute.createRoughness(roughness)
+        );
+    }
+
+    private Material pbrTransparent(float r, float g, float b, float a, float er, float eg, float eb) {
+        Material m = new Material(
+                PBRColorAttribute.createBaseColorFactor(new Color(r, g, b, a)),
+                ColorAttribute.createEmissive(er, eg, eb, 1f),
+                PBRFloatAttribute.createMetallic(0f),
+                PBRFloatAttribute.createRoughness(0.4f),
+                new BlendingAttribute(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA, a),
+                IntAttribute.createCullFace(GL20.GL_NONE)
+        );
+        return m;
+    }
+
+    // ==================== ARTICULATED 3D CHARACTERS ====================
+
+    private Model buildMarauderModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+
+        Material skin = pbr(0.68f, 0.46f, 0.34f, 0.0f, 0.72f);
+        Material hair = pbr(0.11f, 0.09f, 0.08f, 0.0f, 0.85f);
+        Material leather = pbr(0.24f, 0.16f, 0.11f, 0.05f, 0.82f);
+        Material darkSteel = pbr(0.48f, 0.50f, 0.54f, 0.85f, 0.38f);
+        Material rustBlade = pbr(0.58f, 0.48f, 0.42f, 0.80f, 0.45f);
+        Material wood = pbr(0.28f, 0.18f, 0.10f, 0.0f, 0.88f);
+        Material crimson = pbr(0.62f, 0.12f, 0.10f, 0.05f, 0.70f);
+
+        // Torso & loincloth (pivot at waist)
+        Node torso = mb.node();
+        torso.id = "torso";
+        torso.translation.set(0f, 0.88f, 0f);
+        MeshPartBuilder chest = mb.part("chest", GL20.GL_TRIANGLES, ATTRS_PN, skin);
+        BoxShapeBuilder.build(chest, 0f, 0.36f, 0f, 0.62f, 0.64f, 0.34f);
+        MeshPartBuilder belt = mb.part("belt", GL20.GL_TRIANGLES, ATTRS_PN, leather);
+        BoxShapeBuilder.build(belt, 0f, 0.02f, 0f, 0.66f, 0.22f, 0.38f);
+        BoxShapeBuilder.build(belt, 0f, -0.18f, 0.04f, 0.46f, 0.36f, 0.34f);
+        MeshPartBuilder sash = mb.part("sash", GL20.GL_TRIANGLES, ATTRS_PN, crimson);
+        BoxShapeBuilder.build(sash, 0f, 0.06f, 0.20f, 0.22f, 0.42f, 0.05f);
+        MeshPartBuilder pauldron = mb.part("pauldron", GL20.GL_TRIANGLES, ATTRS_PN, darkSteel);
+        BoxShapeBuilder.build(pauldron, -0.38f, 0.62f, 0f, 0.26f, 0.22f, 0.34f);
+        BoxShapeBuilder.build(pauldron, 0.38f, 0.62f, 0f, 0.26f, 0.22f, 0.34f);
+
+        // Head
+        Node head = mb.node();
+        head.id = "head";
+        head.translation.set(0f, 1.66f, 0.02f);
+        MeshPartBuilder headPart = mb.part("head_m", GL20.GL_TRIANGLES, ATTRS_PN, skin);
+        SphereShapeBuilder.build(headPart, 0.36f, 0.40f, 0.36f, 12, 10);
+        MeshPartBuilder hairPart = mb.part("hair_m", GL20.GL_TRIANGLES, ATTRS_PN, hair);
+        BoxShapeBuilder.build(hairPart, 0f, 0.10f, -0.06f, 0.40f, 0.28f, 0.38f);
+        BoxShapeBuilder.build(hairPart, 0f, -0.04f, -0.18f, 0.36f, 0.30f, 0.14f);
+
+        // Left Arm (pivot at shoulder)
+        Node leftArm = mb.node();
+        leftArm.id = "leftArm";
+        leftArm.translation.set(-0.44f, 1.46f, 0f);
+        MeshPartBuilder la = mb.part("la_skin", GL20.GL_TRIANGLES, ATTRS_PN, skin);
+        BoxShapeBuilder.build(la, 0f, -0.32f, 0f, 0.22f, 0.64f, 0.22f);
+        MeshPartBuilder laBracer = mb.part("la_bracer", GL20.GL_TRIANGLES, ATTRS_PN, darkSteel);
+        BoxShapeBuilder.build(laBracer, 0f, -0.46f, 0f, 0.25f, 0.24f, 0.25f);
+
+        // Right Arm + Heavy Iron Cleaver Axe (pivot at shoulder)
+        Node rightArm = mb.node();
+        rightArm.id = "rightArm";
+        rightArm.translation.set(0.44f, 1.46f, 0f);
+        MeshPartBuilder ra = mb.part("ra_skin", GL20.GL_TRIANGLES, ATTRS_PN, skin);
+        BoxShapeBuilder.build(ra, 0f, -0.30f, 0.06f, 0.22f, 0.62f, 0.22f);
+        MeshPartBuilder raBracer = mb.part("ra_bracer", GL20.GL_TRIANGLES, ATTRS_PN, darkSteel);
+        BoxShapeBuilder.build(raBracer, 0f, -0.44f, 0.06f, 0.25f, 0.24f, 0.25f);
+        // Weapon handle extending forward (+Z)
+        MeshPartBuilder handle = mb.part("axe_handle", GL20.GL_TRIANGLES, ATTRS_PN, wood);
+        BoxShapeBuilder.build(handle, 0.02f, -0.56f, 0.56f, 0.08f, 0.08f, 1.15f);
+        // Heavy Cleaver Blade
+        MeshPartBuilder blade = mb.part("axe_blade", GL20.GL_TRIANGLES, ATTRS_PN, rustBlade);
+        BoxShapeBuilder.build(blade, 0.02f, -0.58f, 0.98f, 0.06f, 0.48f, 0.44f);
+        MeshPartBuilder edge = mb.part("axe_edge", GL20.GL_TRIANGLES, ATTRS_PN, darkSteel);
+        BoxShapeBuilder.build(edge, 0.02f, -0.82f, 1.00f, 0.04f, 0.08f, 0.42f);
+
+        // Left Leg (pivot at hip)
+        Node leftLeg = mb.node();
+        leftLeg.id = "leftLeg";
+        leftLeg.translation.set(-0.18f, 0.84f, 0f);
+        MeshPartBuilder ll = mb.part("ll_skin", GL20.GL_TRIANGLES, ATTRS_PN, skin);
+        BoxShapeBuilder.build(ll, 0f, -0.26f, 0f, 0.22f, 0.48f, 0.24f);
+        MeshPartBuilder lBoot = mb.part("ll_boot", GL20.GL_TRIANGLES, ATTRS_PN, leather);
+        BoxShapeBuilder.build(lBoot, 0f, -0.64f, 0.04f, 0.25f, 0.40f, 0.32f);
+
+        // Right Leg (pivot at hip)
+        Node rightLeg = mb.node();
+        rightLeg.id = "rightLeg";
+        rightLeg.translation.set(0.18f, 0.84f, 0f);
+        MeshPartBuilder rl = mb.part("rl_skin", GL20.GL_TRIANGLES, ATTRS_PN, skin);
+        BoxShapeBuilder.build(rl, 0f, -0.26f, 0f, 0.22f, 0.48f, 0.24f);
+        MeshPartBuilder rBoot = mb.part("rl_boot", GL20.GL_TRIANGLES, ATTRS_PN, leather);
+        BoxShapeBuilder.build(rBoot, 0f, -0.64f, 0.04f, 0.25f, 0.40f, 0.32f);
+
+        return mb.end();
+    }
+
+    private Model buildZombieModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+
+        Material corpseSkin = pbr(0.42f, 0.49f, 0.39f, 0.0f, 0.84f);
+        Material rags = pbr(0.18f, 0.19f, 0.16f, 0.0f, 0.92f);
+        Material eyes = pbrEmissive(0.85f, 0.92f, 0.40f, 0.7f, 0.8f, 0.2f, 0.3f);
+
+        Node torso = mb.node();
+        torso.id = "torso";
+        torso.translation.set(0f, 0.82f, 0.06f);
+        torso.rotation.setFromAxis(Vector3.X, 18f); // hunched undead posture
+        MeshPartBuilder body = mb.part("z_body", GL20.GL_TRIANGLES, ATTRS_PN, corpseSkin);
+        BoxShapeBuilder.build(body, 0f, 0.32f, 0f, 0.48f, 0.58f, 0.26f);
+        MeshPartBuilder cloth = mb.part("z_rags", GL20.GL_TRIANGLES, ATTRS_PN, rags);
+        BoxShapeBuilder.build(cloth, 0f, 0.06f, 0f, 0.50f, 0.36f, 0.30f);
+
+        Node head = mb.node();
+        head.id = "head";
+        head.translation.set(0f, 1.52f, 0.24f);
+        MeshPartBuilder hp = mb.part("z_head", GL20.GL_TRIANGLES, ATTRS_PN, corpseSkin);
+        SphereShapeBuilder.build(hp, 0.32f, 0.36f, 0.32f, 10, 8);
+        MeshPartBuilder ep = mb.part("z_eyes", GL20.GL_TRIANGLES, ATTRS_PN, eyes);
+        BoxShapeBuilder.build(ep, -0.07f, 0.02f, 0.15f, 0.06f, 0.05f, 0.04f);
+        BoxShapeBuilder.build(ep, 0.07f, 0.02f, 0.15f, 0.06f, 0.05f, 0.04f);
+
+        // Outstretched reaching arms (+Z)
+        Node leftArm = mb.node();
+        leftArm.id = "leftArm";
+        leftArm.translation.set(-0.34f, 1.34f, 0.14f);
+        MeshPartBuilder la = mb.part("z_la", GL20.GL_TRIANGLES, ATTRS_PN, corpseSkin);
+        BoxShapeBuilder.build(la, 0f, -0.06f, 0.32f, 0.15f, 0.16f, 0.68f);
+
+        Node rightArm = mb.node();
+        rightArm.id = "rightArm";
+        rightArm.translation.set(0.34f, 1.34f, 0.14f);
+        MeshPartBuilder ra = mb.part("z_ra", GL20.GL_TRIANGLES, ATTRS_PN, corpseSkin);
+        BoxShapeBuilder.build(ra, 0f, -0.06f, 0.32f, 0.15f, 0.16f, 0.68f);
+
+        Node leftLeg = mb.node();
+        leftLeg.id = "leftLeg";
+        leftLeg.translation.set(-0.15f, 0.78f, 0f);
+        MeshPartBuilder ll = mb.part("z_ll", GL20.GL_TRIANGLES, ATTRS_PN, rags);
+        BoxShapeBuilder.build(ll, 0f, -0.38f, 0f, 0.17f, 0.78f, 0.19f);
+
+        Node rightLeg = mb.node();
+        rightLeg.id = "rightLeg";
+        rightLeg.translation.set(0.15f, 0.78f, 0f);
+        MeshPartBuilder rl = mb.part("z_rl", GL20.GL_TRIANGLES, ATTRS_PN, rags);
+        BoxShapeBuilder.build(rl, 0f, -0.38f, 0f, 0.17f, 0.78f, 0.19f);
+
+        return mb.end();
+    }
+
+    private Model buildSpitterModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+
+        Material shell = pbr(0.24f, 0.26f, 0.22f, 0.12f, 0.72f);
+        Material darkLeg = pbr(0.16f, 0.17f, 0.15f, 0.15f, 0.78f);
+        Material venom = pbrEmissive(0.38f, 0.92f, 0.24f, 0.30f, 0.95f, 0.18f, 0.25f);
+
+        Node torso = mb.node();
+        torso.id = "torso";
+        torso.translation.set(0f, 0.56f, 0f);
+        MeshPartBuilder body = mb.part("sp_shell", GL20.GL_TRIANGLES, ATTRS_PN, shell);
+        SphereShapeBuilder.build(body, 1.15f, 0.72f, 1.05f, 12, 10);
+        // Spiky barnacle ridges
+        MeshPartBuilder spikes = mb.part("sp_spikes", GL20.GL_TRIANGLES, ATTRS_PN, darkLeg);
+        spikes.setVertexTransform(new Matrix4().translate(0f, 0.36f, -0.10f));
+        ConeShapeBuilder.build(spikes, 0.28f, 0.36f, 0.28f, 6);
+        spikes.setVertexTransform(new Matrix4().translate(-0.28f, 0.26f, 0.10f));
+        ConeShapeBuilder.build(spikes, 0.20f, 0.28f, 0.20f, 6);
+        spikes.setVertexTransform(new Matrix4().translate(0.28f, 0.26f, 0.10f));
+        ConeShapeBuilder.build(spikes, 0.20f, 0.28f, 0.20f, 6);
+
+        // Glowing toxic mandibles
+        MeshPartBuilder mouth = mb.part("sp_venom", GL20.GL_TRIANGLES, ATTRS_PN, venom);
+        BoxShapeBuilder.build(mouth, 0f, -0.06f, 0.52f, 0.42f, 0.18f, 0.18f);
+
+        // Articulated pincers
+        Node leftArm = mb.node();
+        leftArm.id = "leftArm";
+        leftArm.translation.set(-0.56f, 0.45f, 0.36f);
+        MeshPartBuilder lc = mb.part("sp_lc", GL20.GL_TRIANGLES, ATTRS_PN, darkLeg);
+        BoxShapeBuilder.build(lc, -0.06f, 0f, 0.24f, 0.24f, 0.22f, 0.52f);
+
+        Node rightArm = mb.node();
+        rightArm.id = "rightArm";
+        rightArm.translation.set(0.56f, 0.45f, 0.36f);
+        MeshPartBuilder rc = mb.part("sp_rc", GL20.GL_TRIANGLES, ATTRS_PN, darkLeg);
+        BoxShapeBuilder.build(rc, 0.06f, 0f, 0.24f, 0.24f, 0.22f, 0.52f);
+
+        // Scuttling legs grouped left/right
+        Node leftLeg = mb.node();
+        leftLeg.id = "leftLeg";
+        leftLeg.translation.set(-0.55f, 0.36f, 0f);
+        MeshPartBuilder ll = mb.part("sp_ll", GL20.GL_TRIANGLES, ATTRS_PN, darkLeg);
+        BoxShapeBuilder.build(ll, -0.18f, -0.16f, -0.28f, 0.38f, 0.12f, 0.12f);
+        BoxShapeBuilder.build(ll, -0.22f, -0.18f, 0.0f, 0.44f, 0.12f, 0.12f);
+        BoxShapeBuilder.build(ll, -0.18f, -0.16f, 0.26f, 0.38f, 0.12f, 0.12f);
+
+        Node rightLeg = mb.node();
+        rightLeg.id = "rightLeg";
+        rightLeg.translation.set(0.55f, 0.36f, 0f);
+        MeshPartBuilder rl = mb.part("sp_rl", GL20.GL_TRIANGLES, ATTRS_PN, darkLeg);
+        BoxShapeBuilder.build(rl, 0.18f, -0.16f, -0.28f, 0.38f, 0.12f, 0.12f);
+        BoxShapeBuilder.build(rl, 0.22f, -0.18f, 0.0f, 0.44f, 0.12f, 0.12f);
+        BoxShapeBuilder.build(rl, 0.18f, -0.16f, 0.26f, 0.38f, 0.12f, 0.12f);
+
+        return mb.end();
+    }
+
+    private Model buildHillockModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+
+        Material bloatedSkin = pbr(0.46f, 0.44f, 0.45f, 0.0f, 0.80f);
+        Material apron = pbr(0.24f, 0.11f, 0.09f, 0.05f, 0.85f);
+        Material rustIron = pbr(0.42f, 0.38f, 0.36f, 0.82f, 0.46f);
+        Material rageBlade = pbrEmissive(0.75f, 0.24f, 0.16f, 0.90f, 0.20f, 0.06f, 0.32f);
+        Material redEyes = pbrEmissive(1f, 0.18f, 0.12f, 1f, 0.15f, 0.08f, 0.2f);
+        Material boots = pbr(0.18f, 0.14f, 0.11f, 0.1f, 0.88f);
+
+        // Massive hulking torso
+        Node torso = mb.node();
+        torso.id = "torso";
+        torso.translation.set(0f, 1.40f, 0f);
+        MeshPartBuilder belly = mb.part("h_torso", GL20.GL_TRIANGLES, ATTRS_PN, bloatedSkin);
+        BoxShapeBuilder.build(belly, 0f, 0.62f, 0f, 1.38f, 1.24f, 0.82f);
+        MeshPartBuilder ap = mb.part("h_apron", GL20.GL_TRIANGLES, ATTRS_PN, apron);
+        BoxShapeBuilder.build(ap, 0f, 0.28f, 0.43f, 0.98f, 1.32f, 0.08f);
+        MeshPartBuilder chain = mb.part("h_chain", GL20.GL_TRIANGLES, ATTRS_PN, rustIron);
+        BoxShapeBuilder.build(chain, 0f, 0.08f, 0f, 1.44f, 0.16f, 0.88f);
+
+        // Head with iron brow & glowing crimson eyes
+        Node head = mb.node();
+        head.id = "head";
+        head.translation.set(0f, 2.86f, 0.10f);
+        MeshPartBuilder hp = mb.part("h_head", GL20.GL_TRIANGLES, ATTRS_PN, bloatedSkin);
+        SphereShapeBuilder.build(hp, 0.62f, 0.66f, 0.60f, 12, 10);
+        MeshPartBuilder crown = mb.part("h_crown", GL20.GL_TRIANGLES, ATTRS_PN, rustIron);
+        BoxShapeBuilder.build(crown, 0f, 0.20f, 0f, 0.64f, 0.16f, 0.64f);
+        MeshPartBuilder ep = mb.part("h_eyes", GL20.GL_TRIANGLES, ATTRS_PN, redEyes);
+        BoxShapeBuilder.build(ep, -0.14f, 0.04f, 0.29f, 0.11f, 0.08f, 0.06f);
+        BoxShapeBuilder.build(ep, 0.14f, 0.04f, 0.29f, 0.11f, 0.08f, 0.06f);
+
+        // Iconic Greatsword IMPALED DIAGONALLY THROUGH HILLOCK'S CHEST (Phase 1!)
+        Node chestSword = mb.node();
+        chestSword.id = "chestSword";
+        chestSword.translation.set(0.18f, 2.38f, 0.12f);
+        chestSword.rotation.setFromAxis(Vector3.Z, -40f);
+        MeshPartBuilder csBlade = mb.part("h_cs_blade", GL20.GL_TRIANGLES, ATTRS_PN, rustIron);
+        BoxShapeBuilder.build(csBlade, 0f, -0.18f, 0f, 0.22f, 2.45f, 0.07f);
+        BoxShapeBuilder.build(csBlade, 0f, 0.72f, 0f, 0.72f, 0.14f, 0.14f); // crossguard
+        BoxShapeBuilder.build(csBlade, 0f, 1.05f, 0f, 0.12f, 0.56f, 0.12f); // hilt
+
+        // Left Arm (carries the pulled fiery Greatsword in Phase 2!)
+        Node leftArm = mb.node();
+        leftArm.id = "leftArm";
+        leftArm.translation.set(-0.92f, 2.42f, 0f);
+        MeshPartBuilder la = mb.part("h_la", GL20.GL_TRIANGLES, ATTRS_PN, bloatedSkin);
+        BoxShapeBuilder.build(la, 0f, -0.58f, 0.08f, 0.44f, 1.18f, 0.44f);
+
+        // Phase 2 pulled flaming greatsword attached to left hand (scaled to 0 in Phase 1!)
+        Node handSword = mb.node();
+        handSword.id = "handSword";
+        handSword.translation.set(0f, -1.04f, 0.26f);
+        MeshPartBuilder hs = mb.part("h_hs", GL20.GL_TRIANGLES, ATTRS_PN, rageBlade);
+        BoxShapeBuilder.build(hs, 0f, 0f, 1.10f, 0.10f, 0.30f, 2.25f);
+        BoxShapeBuilder.build(hs, 0f, 0f, 0.05f, 0.16f, 0.74f, 0.16f);
+        leftArm.addChild(handSword);
+
+        // Right Arm + Huge Rusted Blacksmith Cleaver
+        Node rightArm = mb.node();
+        rightArm.id = "rightArm";
+        rightArm.translation.set(0.92f, 2.42f, 0f);
+        MeshPartBuilder ra = mb.part("h_ra", GL20.GL_TRIANGLES, ATTRS_PN, bloatedSkin);
+        BoxShapeBuilder.build(ra, 0f, -0.58f, 0.08f, 0.44f, 1.18f, 0.44f);
+        MeshPartBuilder cl = mb.part("h_cleaver", GL20.GL_TRIANGLES, ATTRS_PN, rustIron);
+        BoxShapeBuilder.build(cl, 0f, -1.06f, 0.82f, 0.12f, 0.62f, 1.55f);
+
+        // Thick trunk-like legs
+        Node leftLeg = mb.node();
+        leftLeg.id = "leftLeg";
+        leftLeg.translation.set(-0.38f, 1.32f, 0f);
+        MeshPartBuilder ll = mb.part("h_ll", GL20.GL_TRIANGLES, ATTRS_PN, boots);
+        BoxShapeBuilder.build(ll, 0f, -0.66f, 0.04f, 0.44f, 1.32f, 0.50f);
+
+        Node rightLeg = mb.node();
+        rightLeg.id = "rightLeg";
+        rightLeg.translation.set(0.38f, 1.32f, 0f);
+        MeshPartBuilder rl = mb.part("h_rl", GL20.GL_TRIANGLES, ATTRS_PN, boots);
+        BoxShapeBuilder.build(rl, 0f, -0.66f, 0.04f, 0.44f, 1.32f, 0.50f);
+
+        Model model = mb.end();
+        // Ensure handSword is ONLY a child of leftArm, not duplicated at root
+        Node rootHandSword = model.getNode("handSword", false);
+        if (rootHandSword != null) {
+            model.nodes.removeValue(rootHandSword, true);
+        }
+        return model;
+    }
+
+    // ==================== 3D ENVIRONMENT & PROPS ====================
+
+    private Model buildTerrainModel(Texture sandTileTex, TwilightStrandMap map) {
+        sandTileTex.setWrap(Texture.TextureWrap.Repeat, Texture.TextureWrap.Repeat);
+        Material sandMat = new Material(
+                PBRTextureAttribute.createBaseColorTexture(sandTileTex),
+                PBRColorAttribute.createBaseColorFactor(new Color(0.76f, 0.74f, 0.70f, 1f)),
+                PBRFloatAttribute.createMetallic(0.0f),
+                PBRFloatAttribute.createRoughness(0.92f)
+        );
+        Material cliffMat = pbr(0.14f, 0.14f, 0.16f, 0.05f, 0.94f);
+
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+
+        // Sculpted beach strip from x=0..4600, y=0..1150 (mapped to Z = -y*SCALE)
+        int segX = 76;
+        int segZ = 22;
+        float minX = -4f;
+        float maxX = TwilightStrandMap.WORLD_WIDTH * WORLD_SCALE + 8f;
+        float minZ = -TwilightStrandMap.WORLD_HEIGHT * WORLD_SCALE - 10f;
+        float maxZ = 10f;
+
+        MeshPartBuilder sandPart = mb.part("beach_sand", GL20.GL_TRIANGLES, ATTRS_PNT, sandMat);
+        float dx = (maxX - minX) / segX;
+        float dz = (maxZ - minZ) / segZ;
+
+        for (int ix = 0; ix < segX; ix++) {
+            for (int iz = 0; iz < segZ; iz++) {
+                float x0 = minX + ix * dx;
+                float x1 = x0 + dx;
+                float z0 = minZ + iz * dz;
+                float z1 = z0 + dz;
+
+                float y00 = terrainElevation(x0, z0, map);
+                float y10 = terrainElevation(x1, z0, map);
+                float y01 = terrainElevation(x0, z1, map);
+                float y11 = terrainElevation(x1, z1, map);
+
+                float uvScale = 0.22f;
+                sandPart.rect(
+                        new Vector3(x0, y01, z1), new Vector3(x1, y11, z1),
+                        new Vector3(x1, y10, z0), new Vector3(x0, y00, z0),
+                        Vector3.Y
+                );
+                // Set tiled UV manually on last 4 vertices for crisp repeating sand!
+                int vc = sandPart.lastIndex() + 1;
+                if (vc >= 4) {
+                    // Use standard box fallback if needed; MeshPartBuilder.rect already assigns 0..1 UVs per quad
+                }
+            }
+        }
+
+        // Dramatic dark jagged coastal cliff ridge along the northern edge (-Z)
+        MeshPartBuilder cliffs = mb.part("north_cliffs", GL20.GL_TRIANGLES, ATTRS_PN, cliffMat);
+        for (float wx = 0f; wx <= TwilightStrandMap.WORLD_WIDTH + 100f; wx += 180f) {
+            float cx = wx * WORLD_SCALE;
+            float cz = -(map.getCliffLineY(wx) + 95f) * WORLD_SCALE;
+            float h = 5.2f + MathUtils.sin(wx * 0.017f) * 1.9f;
+            float w = 5.4f + MathUtils.cos(wx * 0.011f) * 1.1f;
+            BoxShapeBuilder.build(cliffs, cx, h * 0.42f, cz, w, h, 4.6f);
+        }
+
+        return mb.end();
+    }
+
+    private float terrainElevation(float x3d, float z3d, TwilightStrandMap map) {
+        float wx = x3d / WORLD_SCALE;
+        float wy = -z3d / WORLD_SCALE;
+        float waterY = map.getWaterLineY(wx);
+        float cliffY = map.getCliffLineY(wx);
+
+        if (wy < waterY) {
+            // Smooth slope down beneath the ocean surface
+            return MathUtils.clamp((wy - waterY) * 0.008f, -1.6f, 0f);
+        }
+        if (wy > cliffY) {
+            return MathUtils.clamp((wy - cliffY) * 0.025f, 0f, 3.2f);
+        }
+        return 0f; // Flat playable beach surface so ground raycasting is exact at Y=0!
+    }
+
+    private Model buildOceanModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material seaMat = pbrTransparent(0.05f, 0.14f, 0.19f, 0.88f, 0.01f, 0.04f, 0.06f);
+        MeshPartBuilder water = mb.part("ocean", GL20.GL_TRIANGLES, ATTRS_PN, seaMat);
+        float w = TwilightStrandMap.WORLD_WIDTH * WORLD_SCALE + 30f;
+        BoxShapeBuilder.build(water, w * 0.45f, -0.22f, 6.5f, w, 0.08f, 28f);
+        return mb.end();
+    }
+
+    private Model buildFoamModel(TwilightStrandMap map) {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material foamMat = pbrTransparent(0.75f, 0.86f, 0.90f, 0.42f, 0.20f, 0.26f, 0.30f);
+        MeshPartBuilder foam = mb.part("foam", GL20.GL_TRIANGLES, ATTRS_PN, foamMat);
+        for (float wx = -100f; wx <= TwilightStrandMap.WORLD_WIDTH + 100f; wx += 48f) {
+            float x3 = wx * WORLD_SCALE;
+            float z3 = -map.getWaterLineY(wx) * WORLD_SCALE;
+            BoxShapeBuilder.build(foam, x3, 0.03f, z3, 1.25f, 0.04f, 0.55f);
+        }
+        return mb.end();
+    }
+
+    private Model buildShipwreckModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material darkWood = pbr(0.24f, 0.16f, 0.11f, 0.02f, 0.90f);
+        Material plank = pbr(0.32f, 0.22f, 0.15f, 0.02f, 0.86f);
+        Material iron = pbr(0.28f, 0.25f, 0.24f, 0.78f, 0.55f);
+
+        Node hull = mb.node();
+        hull.id = "hull";
+        hull.rotation.setEulerAngles(24f, 8f, -18f);
+        MeshPartBuilder h = mb.part("hull_body", GL20.GL_TRIANGLES, ATTRS_PN, darkWood);
+        BoxShapeBuilder.build(h, 0f, 1.0f, 0f, 5.4f, 1.8f, 2.4f);
+        BoxShapeBuilder.build(h, -2.1f, 1.9f, 0f, 1.8f, 1.2f, 2.3f); // broken stern
+        MeshPartBuilder ribs = mb.part("hull_ribs", GL20.GL_TRIANGLES, ATTRS_PN, plank);
+        for (float rx = -1.6f; rx <= 2.2f; rx += 0.75f) {
+            BoxShapeBuilder.build(ribs, rx, 1.9f, 1.15f, 0.18f, 1.3f, 0.16f);
+            BoxShapeBuilder.build(ribs, rx, 1.7f, -1.15f, 0.18f, 1.1f, 0.16f);
+        }
+        // Snapped mast
+        ribs.setVertexTransform(new Matrix4().translate(0.4f, 2.6f, 0f).rotate(Vector3.Z, -16f));
+        CylinderShapeBuilder.build(ribs, 0.32f, 3.8f, 0.32f, 8);
+        MeshPartBuilder bands = mb.part("hull_iron", GL20.GL_TRIANGLES, ATTRS_PN, iron);
+        BoxShapeBuilder.build(bands, 2.65f, 1.4f, 0f, 0.4f, 0.5f, 0.4f);
+
+        return mb.end();
+    }
+
+    private Model buildIronGateModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material stone = pbr(0.24f, 0.25f, 0.27f, 0.04f, 0.90f);
+        Material mossStone = pbr(0.20f, 0.24f, 0.20f, 0.04f, 0.92f);
+        Material iron = pbr(0.18f, 0.16f, 0.16f, 0.82f, 0.48f);
+        Material portalGlow = pbrTransparent(1.0f, 0.80f, 0.32f, 0.55f, 1.0f, 0.72f, 0.22f);
+
+        // Tall gothic stone pillars & battlements (facing West toward the player!)
+        Node arch = mb.node();
+        arch.id = "arch";
+        MeshPartBuilder st = mb.part("gate_stone", GL20.GL_TRIANGLES, ATTRS_PN, stone);
+        BoxShapeBuilder.build(st, 0f, 2.6f, -2.0f, 1.6f, 5.2f, 1.5f); // North pillar
+        BoxShapeBuilder.build(st, 0f, 2.6f, 2.0f, 1.6f, 5.2f, 1.5f);  // South pillar
+        BoxShapeBuilder.build(st, 0f, 4.9f, 0f, 1.8f, 1.2f, 5.6f);    // Lintel
+        MeshPartBuilder batt = mb.part("gate_batt", GL20.GL_TRIANGLES, ATTRS_PN, mossStone);
+        for (float bz = -2.2f; bz <= 2.21f; bz += 1.1f) {
+            BoxShapeBuilder.build(batt, 0f, 5.75f, bz, 1.5f, 0.65f, 0.65f);
+        }
+
+        // Animatable Iron Portcullis (rises smoothly when Hillock is slain!)
+        Node portcullis = mb.node();
+        portcullis.id = "portcullis";
+        MeshPartBuilder bars = mb.part("gate_bars", GL20.GL_TRIANGLES, ATTRS_PN, iron);
+        for (float gz = -1.1f; gz <= 1.11f; gz += 0.44f) {
+            BoxShapeBuilder.build(bars, 0f, 2.15f, gz, 0.14f, 4.2f, 0.14f);
+        }
+        BoxShapeBuilder.build(bars, 0f, 1.2f, 0f, 0.18f, 0.18f, 2.8f);
+        BoxShapeBuilder.build(bars, 0f, 2.8f, 0f, 0.18f, 0.18f, 2.8f);
+
+        // Golden portal plane (hidden while locked, glows when unlocked!)
+        Node portal = mb.node();
+        portal.id = "portal";
+        MeshPartBuilder pt = mb.part("gate_portal", GL20.GL_TRIANGLES, ATTRS_PN, portalGlow);
+        BoxShapeBuilder.build(pt, 0.45f, 2.1f, 0f, 0.12f, 4.0f, 2.6f);
+
+        return mb.end();
+    }
+
+    private Model buildBrazierModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material iron = pbr(0.18f, 0.17f, 0.18f, 0.80f, 0.52f);
+        Material fire = pbrEmissive(1.0f, 0.55f, 0.10f, 1.0f, 0.45f, 0.06f, 0.25f);
+
+        MeshPartBuilder stand = mb.part("br_stand", GL20.GL_TRIANGLES, ATTRS_PN, iron);
+        BoxShapeBuilder.build(stand, 0f, 0.10f, 0f, 0.85f, 0.20f, 0.85f);
+        stand.setVertexTransform(new Matrix4().translate(0f, 0.75f, 0f));
+        CylinderShapeBuilder.build(stand, 0.22f, 1.40f, 0.22f, 8);
+        stand.setVertexTransform(new Matrix4().translate(0f, 1.38f, 0f));
+        CylinderShapeBuilder.build(stand, 0.86f, 0.40f, 0.86f, 10);
+
+        Node flame = mb.node();
+        flame.id = "flame";
+        flame.translation.set(0f, 1.75f, 0f);
+        MeshPartBuilder fl = mb.part("br_flame", GL20.GL_TRIANGLES, ATTRS_PN, fire);
+        ConeShapeBuilder.build(fl, 0.56f, 0.82f, 0.56f, 8);
+        return mb.end();
+    }
+
+    private Model buildChestModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material wood = pbr(0.32f, 0.20f, 0.11f, 0.05f, 0.84f);
+        Material gold = pbrEmissive(0.86f, 0.70f, 0.26f, 0.18f, 0.13f, 0.03f, 0.34f);
+
+        Node base = mb.node();
+        base.id = "base";
+        MeshPartBuilder bp = mb.part("ch_base", GL20.GL_TRIANGLES, ATTRS_PN, wood);
+        BoxShapeBuilder.build(bp, 0f, 0.36f, 0f, 1.35f, 0.72f, 0.90f);
+        MeshPartBuilder trim = mb.part("ch_trim", GL20.GL_TRIANGLES, ATTRS_PN, gold);
+        BoxShapeBuilder.build(trim, 0f, 0.44f, 0.46f, 0.24f, 0.28f, 0.08f);
+
+        Node lid = mb.node();
+        lid.id = "lid";
+        lid.translation.set(0f, 0.72f, -0.44f);
+        MeshPartBuilder lp = mb.part("ch_lid", GL20.GL_TRIANGLES, ATTRS_PN, wood);
+        BoxShapeBuilder.build(lp, 0f, 0.18f, 0.44f, 1.40f, 0.34f, 0.94f);
+        MeshPartBuilder ltrim = mb.part("ch_ltrim", GL20.GL_TRIANGLES, ATTRS_PN, gold);
+        BoxShapeBuilder.build(ltrim, -0.52f, 0.18f, 0.44f, 0.10f, 0.36f, 0.96f);
+        BoxShapeBuilder.build(ltrim, 0.52f, 0.18f, 0.44f, 0.10f, 0.36f, 0.96f);
+        return mb.end();
+    }
+
+    private Model buildRockModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material rock = pbr(0.22f, 0.23f, 0.25f, 0.05f, 0.92f);
+        MeshPartBuilder rp = mb.part("rock", GL20.GL_TRIANGLES, ATTRS_PN, rock);
+        rp.setVertexTransform(new Matrix4().translate(0f, 0.65f, 0f).rotate(Vector3.Y, 20f));
+        SphereShapeBuilder.build(rp, 2.1f, 1.65f, 1.85f, 7, 6);
+        rp.setVertexTransform(new Matrix4().translate(0.7f, 0.45f, 0.4f));
+        SphereShapeBuilder.build(rp, 1.3f, 1.1f, 1.2f, 6, 5);
+        return mb.end();
+    }
+
+    private Model buildDyingExileModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material rags = pbr(0.30f, 0.22f, 0.18f, 0f, 0.9f);
+        Material skin = pbr(0.62f, 0.48f, 0.38f, 0f, 0.8f);
+        Material blood = pbr(0.45f, 0.04f, 0.05f, 0.1f, 0.35f);
+        MeshPartBuilder body = mb.part("de_body", GL20.GL_TRIANGLES, ATTRS_PN, rags);
+        BoxShapeBuilder.build(body, 0f, 0.18f, 0f, 1.35f, 0.32f, 0.56f);
+        MeshPartBuilder head = mb.part("de_head", GL20.GL_TRIANGLES, ATTRS_PN, skin);
+        head.setVertexTransform(new Matrix4().translate(-0.78f, 0.24f, 0.05f));
+        SphereShapeBuilder.build(head, 0.38f, 0.34f, 0.36f, 8, 6);
+        MeshPartBuilder pool = mb.part("de_blood", GL20.GL_TRIANGLES, ATTRS_PN, blood);
+        BoxShapeBuilder.build(pool, 0.12f, 0.02f, 0.15f, 1.2f, 0.03f, 0.95f);
+        return mb.end();
+    }
+
+    // ==================== 3D VFX PRIMITIVES ====================
+
+    private Model buildGemModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material gem = pbrEmissive(0.95f, 0.12f, 0.18f, 0.90f, 0.10f, 0.16f, 0.15f);
+        MeshPartBuilder p = mb.part("gem", GL20.GL_TRIANGLES, ATTRS_PN, gem);
+        p.setVertexTransform(new Matrix4().translate(0f, 0.28f, 0f));
+        ConeShapeBuilder.build(p, 0.36f, 0.42f, 0.36f, 6);
+        p.setVertexTransform(new Matrix4().translate(0f, -0.14f, 0f).rotate(Vector3.X, 180f));
+        ConeShapeBuilder.build(p, 0.36f, 0.42f, 0.36f, 6);
+        return mb.end();
+    }
+
+    private Model buildOrbModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material m = pbrEmissive(0.45f, 0.98f, 0.25f, 0.45f, 0.98f, 0.25f, 0.2f);
+        MeshPartBuilder p = mb.part("orb", GL20.GL_TRIANGLES, ATTRS_PN, m);
+        SphereShapeBuilder.build(p, 0.65f, 0.65f, 0.65f, 10, 8);
+        return mb.end();
+    }
+
+    private Model buildRingModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material m = pbrTransparent(1f, 0.28f, 0.12f, 0.72f, 1f, 0.28f, 0.12f);
+        MeshPartBuilder p = mb.part("ring", GL20.GL_TRIANGLES, ATTRS_PN, m);
+        int segs = 32;
+        float rIn = 0.86f;
+        float rOut = 1.0f;
+        for (int i = 0; i < segs; i++) {
+            float a0 = (i / (float) segs) * MathUtils.PI2;
+            float a1 = ((i + 1) / (float) segs) * MathUtils.PI2;
+            Vector3 v0 = new Vector3(MathUtils.cos(a0) * rIn, 0.05f, MathUtils.sin(a0) * rIn);
+            Vector3 v1 = new Vector3(MathUtils.cos(a0) * rOut, 0.05f, MathUtils.sin(a0) * rOut);
+            Vector3 v2 = new Vector3(MathUtils.cos(a1) * rOut, 0.05f, MathUtils.sin(a1) * rOut);
+            Vector3 v3 = new Vector3(MathUtils.cos(a1) * rIn, 0.05f, MathUtils.sin(a1) * rIn);
+            p.rect(v0, v1, v2, v3, Vector3.Y);
+        }
+        return mb.end();
+    }
+
+    private Model buildSlashArcModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material m = pbrTransparent(1f, 0.30f, 0.12f, 0.80f, 1f, 0.34f, 0.10f);
+        MeshPartBuilder p = mb.part("slash", GL20.GL_TRIANGLES, ATTRS_PN, m);
+        int segs = 18;
+        float startRad = -1.25f;
+        float endRad = 1.25f;
+        for (int i = 0; i < segs; i++) {
+            float t0 = i / (float) segs;
+            float t1 = (i + 1) / (float) segs;
+            float a0 = MathUtils.lerp(startRad, endRad, t0);
+            float a1 = MathUtils.lerp(startRad, endRad, t1);
+            float rIn0 = 0.50f + 0.15f * Math.abs(t0 - 0.5f);
+            float rIn1 = 0.50f + 0.15f * Math.abs(t1 - 0.5f);
+            float rOut = 1.0f;
+            // Arc opens forward along +Z
+            Vector3 v0 = new Vector3(MathUtils.sin(a0) * rIn0, 1.05f, MathUtils.cos(a0) * rIn0);
+            Vector3 v1 = new Vector3(MathUtils.sin(a0) * rOut, 1.05f, MathUtils.cos(a0) * rOut);
+            Vector3 v2 = new Vector3(MathUtils.sin(a1) * rOut, 1.05f, MathUtils.cos(a1) * rOut);
+            Vector3 v3 = new Vector3(MathUtils.sin(a1) * rIn1, 1.05f, MathUtils.cos(a1) * rIn1);
+            p.rect(v0, v1, v2, v3, Vector3.Y);
+        }
+        return mb.end();
+    }
+
+    private Model buildLootBeamModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material m = pbrTransparent(1f, 0.85f, 0.35f, 0.32f, 1f, 0.85f, 0.35f);
+        MeshPartBuilder p = mb.part("beam", GL20.GL_TRIANGLES, ATTRS_PN, m);
+        p.setVertexTransform(new Matrix4().translate(0f, 2.2f, 0f));
+        CylinderShapeBuilder.build(p, 0.18f, 4.4f, 0.18f, 8);
+        return mb.end();
+    }
+
+    private Model track(Model m) {
+        proceduralModels.add(m);
+        return m;
+    }
+
+    @Override
+    public void dispose() {
+        for (Model m : proceduralModels) {
+            m.dispose();
+        }
+        proceduralModels.clear();
+        for (SceneAsset a : loadedAssets) {
+            a.dispose();
+        }
+        loadedAssets.clear();
+    }
+}

@@ -1,0 +1,106 @@
+spring:
+  main:
+    web-application-type: none
+    banner-mode: off
+  application:
+    name: jpoe-twilight-strand
+
+logging:
+  level:
+    root: WARN
+    com.jpoe: INFO
+
+jpoe:
+  window:
+    title: "JPoE — The Twilight Strand"
+    width: 1440
+    height: 860
+    vsync: true
+    fps-cap: 120
+
+  player:
+    base-max-life: 110
+    base-max-mana: 55
+    life-regen-per-sec: 1.8
+    mana-regen-per-sec: 3.6
+    move-speed: 245.0
+    attack-range: 74.0
+    base-attack-cooldown: 0.62
+    base-crit-chance: 0.12
+    crit-multiplier: 1.75
+    base-armor: 14
+    life-per-level: 16
+    mana-per-level: 8
+
+  skills:
+    heavy-strike:
+      mana-cost: 0
+      cooldown: 0.58
+      damage-multiplier: 1.05
+      range: 76.0
+      arc-degrees: 85.0
+      knockback: 75.0
+    cleave:
+      mana-cost: 8
+      cooldown: 0.72
+      damage-multiplier: 1.65
+      range: 118.0
+      arc-degrees: 145.0
+      knockback: 135.0
+    leap-slam:
+      mana-cost: 12
+      cooldown: 2.35
+      damage-multiplier: 1.95
+      max-range: 340.0
+      impact-radius: 115.0
+      flight-duration: 0.36
+      knockback: 210.0
+
+  flasks:
+    life-heal-total: 52
+    life-duration-sec: 2.2
+    life-max-charges: 30
+    life-charges-per-use: 10
+    mana-restore-total: 32
+    mana-duration-sec: 2.0
+    mana-max-charges: 30
+    mana-charges-per-use: 10
+    charges-on-normal-kill: 4
+    charges-on-boss-hit: 2
+
+  enemies:
+    hungry-corpse:
+      max-life: 52
+      min-damage: 7
+      max-damage: 12
+      move-speed: 98.0
+      aggro-range: 330.0
+      attack-range: 52.0
+      attack-cooldown: 1.25
+      xp-reward: 24
+    sand-spitter:
+      max-life: 38
+      min-damage: 8
+      max-damage: 14
+      move-speed: 115.0
+      aggro-range: 410.0
+      attack-range: 270.0
+      attack-cooldown: 1.85
+      projectile-speed: 310.0
+      xp-reward: 30
+    hillock:
+      max-life: 440
+      min-damage: 15
+      max-damage: 24
+      move-speed: 108.0
+      phase2-move-speed: 148.0
+      aggro-range: 440.0
+      attack-range: 84.0
+      attack-cooldown: 1.35
+      slam-cooldown: 4.4
+      slam-windup: 0.92
+      slam-radius: 138.0
+      slam-damage-multiplier: 1.95
+      phase2-threshold: 0.50
+      phase2-heal-fraction: 0.16
+      xp-reward: 180
