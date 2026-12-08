@@ -138,11 +138,11 @@ public class PoeHudRenderer {
         shapes.setProjectionMatrix(batch.getProjectionMatrix());
 
         drawGlobeLiquid(shapes, lifeCx, globeCy, globeR, lifeFrac,
-                new Color(0.42f, 0.03f, 0.05f, 0.98f), new Color(0.95f, 0.16f, 0.14f, 0.98f),
+                new Color(0.24f, 0.015f, 0.025f, 0.99f), new Color(0.86f, 0.10f, 0.09f, 0.99f),
                 player.getLifeFlaskRemaining() > 0f, stateTime, 0f);
 
         drawGlobeLiquid(shapes, manaCx, globeCy, globeR, manaFrac,
-                new Color(0.05f, 0.14f, 0.50f, 0.98f), new Color(0.20f, 0.54f, 1.00f, 0.98f),
+                new Color(0.025f, 0.07f, 0.34f, 0.99f), new Color(0.14f, 0.42f, 0.92f, 0.99f),
                 !bloodMagic && player.getManaFlaskRemaining() > 0f, stateTime, 2.2f);
 
         batch.begin();

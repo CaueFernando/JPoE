@@ -3,10 +3,16 @@ package com.jpoe.game.threeD;
 import com.badlogic.gdx.graphics.g3d.model.Animation;
 import com.badlogic.gdx.graphics.g3d.model.Node;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Quaternion;
 import com.badlogic.gdx.math.Vector3;
 import com.jpoe.domain.SkillType;
 import lombok.Getter;
 import net.mgsx.gltf.scene3d.scene.Scene;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Drives a 3D character or monster Scene:
@@ -21,6 +27,7 @@ public class EntityActor3D {
 
     private float currentYawDeg = 90f; // 90 deg faces +X (East along beach)
     private String activeClip = "";
+    private float actionHoldTimer = 0f;
 
     // Cached procedural limb nodes (null if external .glb)
     private final Node torso;
@@ -31,11 +38,23 @@ public class EntityActor3D {
     private final Node chestSword;
     private final Node handSword;
 
-    // Auto-detected external glTF animation IDs
+    // Auto-detected external glTF animation IDs & right-hand socket bone
     private String idleAnimId;
+    private final List<String> idleVariants = new ArrayList<>();
     private String walkAnimId;
+    private String runAnimId;
     private String attackAnimId;
+    private final List<String> attackVariants = new ArrayList<>();
+    private String cleaveAnimId;
+    private String slamAnimId;
     private String leapAnimId;
+    private String deathAnimId;
+    private boolean playedDeath;
+    private Node rightHandBone;
+
+    private final Matrix4 tmpHandWorld = new Matrix4();
+    private final Vector3 tmpHandPos = new Vector3();
+    private final Quaternion tmpHandRot = new Quaternion();
 
     public EntityActor3D(ModelRegistry3D.ModelEntry entry) {
         this.entry = entry;
@@ -51,24 +70,140 @@ public class EntityActor3D {
 
         if (entry.externalGltf()) {
             detectGltfClips();
+            this.rightHandBone = findRightHandBone(scene.modelInstance.nodes);
         }
+    }
+
+    private Node findRightHandBone(Iterable<Node> nodes) {
+        for (Node n : nodes) {
+            if (n.id != null) {
+                String lower = n.id.toLowerCase();
+                if (lower.contains("righthand") && !lower.contains("thumb") && !lower.contains("index")
+                        && !lower.contains("middle") && !lower.contains("ring") && !lower.contains("pinky")) {
+                    return n;
+                }
+            }
+            Node child = findRightHandBone(n.getChildren());
+            if (child != null) return child;
+        }
+        return null;
+    }
+
+    public boolean hasRightHandBone() {
+        return rightHandBone != null;
+    }
+
+    /**
+     * Attaches a 3D weapon Scene directly to this character's right-hand bone
+     * in real-world meters (stripping Mixamo's 0.01 cm bone scale cleanly!).
+     */
+    public void attachWeaponToRightHand(Scene weaponScene, ModelRegistry3D.ModelEntry weaponEntry) {
+        if (rightHandBone == null || weaponScene == null) return;
+        tmpHandWorld.set(scene.modelInstance.transform).mul(rightHandBone.globalTransform);
+        tmpHandWorld.getTranslation(tmpHandPos);
+        tmpHandWorld.getRotation(tmpHandRot, true);
+
+        float sc = weaponEntry != null ? weaponEntry.normScale() : 1f;
+        weaponScene.modelInstance.transform.idt()
+                .translate(tmpHandPos)
+                .rotate(tmpHandRot)
+                .translate(0.02f, 0.09f, 0.02f) // center grip inside closed palm along finger axis (+Y)
+                .rotate(Vector3.Z, -90f)        // point weapon shaft (+Y) forward out of thumb (+X)
+                .rotate(Vector3.Y, -90f)        // align axe/cleaver cutting edge (+Z) along strike plane
+                .scale(sc, sc, sc);
     }
 
     private void detectGltfClips() {
         for (Animation anim : scene.modelInstance.animations) {
             String lower = anim.id.toLowerCase();
-            if (idleAnimId == null && (lower.contains("idle") || lower.contains("stand"))) {
-                idleAnimId = anim.id;
-            } else if (walkAnimId == null && (lower.contains("run") || lower.contains("walk") || lower.contains("move"))) {
+            if (lower.contains("idle") || lower.contains("stand") && !lower.contains("standup")) {
+                idleVariants.add(anim.id);
+                if (idleAnimId == null) idleAnimId = anim.id;
+            } else if (walkAnimId == null && lower.contains("walk")) {
                 walkAnimId = anim.id;
-            } else if (attackAnimId == null && (lower.contains("attack") || lower.contains("slash") || lower.contains("swing") || lower.contains("hit"))) {
-                attackAnimId = anim.id;
-            } else if (leapAnimId == null && (lower.contains("jump") || lower.contains("leap") || lower.contains("slam"))) {
+            } else if (runAnimId == null && (lower.contains("run") || lower.contains("sprint"))) {
+                runAnimId = anim.id;
+            } else if (cleaveAnimId == null && (lower.contains("cleave") || lower.contains("360") || lower.contains("spin"))) {
+                cleaveAnimId = anim.id;
+            } else if (slamAnimId == null && lower.contains("slam")) {
+                slamAnimId = anim.id;
+            } else if (lower.contains("attack") || lower.contains("slash") || lower.contains("swipe") || lower.contains("swing")) {
+                attackVariants.add(anim.id);
+                if (attackAnimId == null) attackAnimId = anim.id;
+            } else if (leapAnimId == null && (lower.contains("jump") || lower.contains("leap"))) {
                 leapAnimId = anim.id;
+            } else if (deathAnimId == null && (lower.contains("death") || lower.contains("dying") || lower.contains("die"))) {
+                deathAnimId = anim.id;
             }
         }
-        if (idleAnimId == null && scene.modelInstance.animations.size > 0) {
+        if (walkAnimId == null) walkAnimId = runAnimId;
+        if (runAnimId == null) runAnimId = walkAnimId;
+        if (!idleVariants.isEmpty()) {
+            // Pick a random idle variant per spawned instance so packs don't sway identically!
+            idleAnimId = idleVariants.get(ThreadLocalRandom.current().nextInt(idleVariants.size()));
+        } else if (scene.modelInstance.animations.size > 0) {
             idleAnimId = scene.modelInstance.animations.first().id;
+        }
+    }
+
+    public void triggerMeleeEnemyAttack() {
+        if (!entry.externalGltf() || scene.animationController == null || attackVariants.isEmpty()) return;
+        String clip = attackVariants.get(ThreadLocalRandom.current().nextInt(attackVariants.size()));
+        float speed = 2.35f;
+        float windowDur = 1.55f;
+        activeClip = clip;
+        actionHoldTimer = windowDur / speed;
+        scene.animationController.animate(clip, 0.25f, windowDur, 1, speed, null, 0.08f);
+    }
+
+    public boolean hasDeathAnimation() {
+        return entry.externalGltf() && deathAnimId != null;
+    }
+
+    public void triggerBossAttack() {
+        if (!entry.externalGltf() || scene.animationController == null || attackAnimId == null) return;
+        float speed = 2.15f;
+        float windowDur = 1.65f;
+        activeClip = attackAnimId;
+        actionHoldTimer = windowDur / speed;
+        scene.animationController.animate(attackAnimId, 0.40f, windowDur, 1, speed, null, 0.08f);
+    }
+
+    public void triggerBossSlam(float windupSeconds) {
+        if (!entry.externalGltf() || scene.animationController == null) return;
+        String clip = slamAnimId != null ? slamAnimId : leapAnimId;
+        if (clip == null) return;
+        // Scale Jump Attack so the leap + slam impact matches the telegraphed windup duration cleanly!
+        float windowDur = 2.45f;
+        float speed = Math.max(1.8f, 1.85f / Math.max(0.55f, windupSeconds));
+        activeClip = clip;
+        actionHoldTimer = windowDur / speed;
+        scene.animationController.animate(clip, 0.18f, windowDur, 1, speed, null, 0.08f);
+    }
+
+    public void triggerDeathAnimation() {
+        if (!entry.externalGltf() || scene.animationController == null || deathAnimId == null || playedDeath) return;
+        playedDeath = true;
+        activeClip = deathAnimId;
+        actionHoldTimer = 999f;
+        scene.animationController.animate(deathAnimId, 1, 1.35f, null, 0.12f);
+    }
+
+    /** Freezes this character in the final collapsed frame of its Death clip (ideal for the Dying Exile!). */
+    public void poseAsFallenCorpse(float x2d, float y2d, float yawDeg) {
+        float x3 = x2d * ModelRegistry3D.WORLD_SCALE;
+        float z3 = -y2d * ModelRegistry3D.WORLD_SCALE;
+        scene.modelInstance.transform.idt()
+                .translate(x3, entry.normOffsetY(), z3)
+                .rotate(Vector3.Y, yawDeg)
+                .scale(entry.normScale(), entry.normScale(), entry.normScale())
+                .translate(entry.normOffsetX() / entry.normScale(), 0f, entry.normOffsetZ() / entry.normScale());
+        if (entry.externalGltf() && scene.animationController != null && deathAnimId != null) {
+            Animation deathAnim = scene.modelInstance.getAnimation(deathAnimId);
+            float endOffset = deathAnim != null ? Math.max(0f, deathAnim.duration - 0.05f) : 2.0f;
+            scene.animationController.animate(deathAnimId, endOffset, 0.05f, 1, 0.01f, null, 0f);
+            scene.animationController.update(0.05f);
+            playedDeath = true;
         }
     }
 
@@ -76,7 +211,8 @@ public class EntityActor3D {
                                        float facingX, float facingY,
                                        boolean moving, float walkCycle,
                                        float attackAnimTimer, float attackAnimDuration,
-                                       SkillType skillUsed, boolean leaping,
+                                       SkillType skillUsed, float attackSpeedMult,
+                                       boolean leaping,
                                        int bossPhase, boolean windingUpSlam,
                                        boolean alive, float dt) {
 
@@ -84,8 +220,8 @@ public class EntityActor3D {
         float y3 = height2d * ModelRegistry3D.WORLD_SCALE;
         float z3 = -y2d * ModelRegistry3D.WORLD_SCALE;
 
-        // Smooth 360-degree yaw rotation (model forward is +Z -> yaw = atan2(dx, dz))
-        if (Math.abs(facingX) > 0.01f || Math.abs(facingY) > 0.01f) {
+        // Smooth 360-degree yaw rotation ONLY while alive (fallen corpses stay still!)
+        if (alive && (Math.abs(facingX) > 0.01f || Math.abs(facingY) > 0.01f)) {
             float targetYaw = MathUtils.atan2(facingX, -facingY) * MathUtils.radiansToDegrees;
             float diff = normalizeDeg(targetYaw - currentYawDeg);
             currentYawDeg += diff * Math.min(1f, dt * 16f);
@@ -95,7 +231,7 @@ public class EntityActor3D {
         scene.modelInstance.transform.idt()
                 .translate(x3, y3 + entry.normOffsetY(), z3)
                 .rotate(Vector3.Y, currentYawDeg);
-        if (!alive) {
+        if (!alive && !hasDeathAnimation()) {
             scene.modelInstance.transform.rotate(Vector3.X, -86f);
         }
         scene.modelInstance.transform
@@ -103,23 +239,92 @@ public class EntityActor3D {
                 .translate(entry.normOffsetX() / entry.normScale(), 0f, entry.normOffsetZ() / entry.normScale());
 
         if (entry.externalGltf()) {
-            driveExternalGltfAnimation(moving, attackAnimTimer > 0f, leaping);
+            if (!alive) {
+                triggerDeathAnimation();
+            } else {
+                driveExternalGltfAnimation(moving, attackAnimTimer > 0f, skillUsed, attackSpeedMult, leaping, bossPhase, dt);
+            }
         } else {
             driveProceduralLimbs(moving, walkCycle, attackAnimTimer, attackAnimDuration, skillUsed, leaping, bossPhase, windingUpSlam);
             scene.modelInstance.calculateTransforms();
         }
     }
 
-    private void driveExternalGltfAnimation(boolean moving, boolean attacking, boolean leaping) {
+    /**
+     * Plays trimmed active windows of Mixamo clips (skipping slow dead windup/recovery frames)
+     * scaled by player Attack Speed so animation duration and impact peak match combat feel!
+     */
+    public void triggerSkillAnimation(SkillType skill, float attackSpeedMult) {
+        if (!entry.externalGltf() || scene.animationController == null) return;
+        float ias = Math.max(0.75f, attackSpeedMult);
+
+        if (skill == SkillType.CLEAVE && cleaveAnimId != null) {
+            // Mixamo 360 Low: active spin window 0.25s..1.60s (dur=1.35s), peak at 0.96s (0.71s into window)
+            float speed = 2.45f * ias;
+            float windowDur = 1.32f;
+            activeClip = cleaveAnimId;
+            actionHoldTimer = windowDur / speed;
+            scene.animationController.animate(cleaveAnimId, 0.25f, windowDur, 1, speed, null, 0.07f);
+        } else if (skill == SkillType.HEAVY_STRIKE && attackAnimId != null) {
+            // Mixamo Horizontal Melee: active swing window 0.44s..1.68s (dur=1.24s), peak at 1.00s (0.56s into window)
+            float speed = 2.55f * ias;
+            float windowDur = 1.22f;
+            activeClip = attackAnimId;
+            actionHoldTimer = windowDur / speed;
+            scene.animationController.animate(attackAnimId, 0.44f, windowDur, 1, speed, null, 0.07f);
+        } else if (skill == SkillType.LEAP_SLAM && leapAnimId != null) {
+            float speed = 3.10f;
+            float windowDur = 1.15f;
+            activeClip = leapAnimId;
+            actionHoldTimer = windowDur / speed;
+            scene.animationController.animate(leapAnimId, 0.30f, windowDur, 1, speed, null, 0.06f);
+        }
+    }
+
+    /** Exact time in seconds from triggerSkillAnimation() until the weapon reaches peak swing velocity. */
+    public float getHitImpactDelay(SkillType skill, float attackSpeedMult) {
+        if (!entry.externalGltf()) {
+            return 0.06f;
+        }
+        float ias = Math.max(0.75f, attackSpeedMult);
+        return switch (skill) {
+            case CLEAVE -> (0.96f - 0.25f) / (2.45f * ias);       // ~0.28s right at mid-360 spin!
+            case HEAVY_STRIKE -> (1.00f - 0.44f) / (2.55f * ias); // ~0.21s right at axe sweep impact!
+            case LEAP_SLAM -> 0f;
+        };
+    }
+
+    private void driveExternalGltfAnimation(boolean moving, boolean attacking, SkillType skillUsed,
+                                            float attackSpeedMult, boolean leaping, int bossPhase, float dt) {
         if (scene.animationController == null) return;
+        if (actionHoldTimer > 0f) {
+            actionHoldTimer = Math.max(0f, actionHoldTimer - dt);
+        }
+
+        // Let active skill swing / spin / slam complete smoothly before blending back to Idle/Walk/Run
+        if (actionHoldTimer > 0f) {
+            return;
+        }
+
         String desired = idleAnimId;
-        if (leaping && leapAnimId != null) desired = leapAnimId;
-        else if (attacking && attackAnimId != null) desired = attackAnimId;
-        else if (moving && walkAnimId != null) desired = walkAnimId;
+        float speed = 1.0f;
+        if (leaping && leapAnimId != null) {
+            desired = leapAnimId;
+            speed = 2.4f;
+        } else if (moving) {
+            // Boss Phase 1 uses menacing Walk, Phase 2 switches to enraged Run!
+            if (bossPhase >= 2 && runAnimId != null) {
+                desired = runAnimId;
+                speed = 1.25f;
+            } else if (walkAnimId != null) {
+                desired = walkAnimId;
+                speed = 1.15f;
+            }
+        }
 
         if (desired != null && !desired.equals(activeClip)) {
             activeClip = desired;
-            scene.animationController.animate(desired, -1, 1f, null, 0.14f);
+            scene.animationController.animate(desired, -1, speed, null, 0.14f);
         }
     }
 

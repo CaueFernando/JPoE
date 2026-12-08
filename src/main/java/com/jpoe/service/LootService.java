@@ -35,7 +35,7 @@ public class LootService {
                 .baseType("Driftwood Club")
                 .type(ItemType.WEAPON)
                 .rarity(ItemRarity.NORMAL)
-                .iconKey("axe")
+                .iconKey("club")
                 .gridWidth(1)
                 .gridHeight(3)
                 .minDamage(9f)
@@ -137,7 +137,7 @@ public class LootService {
 
     private Item rerollItemWithRarity(Item base, ItemRarity newRarity) {
         Item rolled = switch (base.getType()) {
-            case WEAPON -> rollWeapon(newRarity);
+            case WEAPON -> rollWeaponWithBase(newRarity, base.getBaseType());
             case ARMOR -> rollArmor(newRarity);
             case RING -> rollRing(newRarity);
             default -> base;
@@ -217,9 +217,32 @@ public class LootService {
 
     public Item rollWeapon(ItemRarity rarity) {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
-        String[] bases = {"Stone Axe", "Jade Hatchet", "Spiked Club", "Broad Cleaver", "Iron Chopper"};
+        String[] bases = {"Stone Axe", "Jade Hatchet", "Spiked Club", "Broad Cleaver", "Iron Chopper", "Rusted Sword"};
         String base = bases[rng.nextInt(bases.length)];
-        boolean heavy = base.contains("Cleaver") || base.contains("Chopper") || base.contains("Stone");
+        return rollWeaponWithBase(rarity, base);
+    }
+
+    private Item rollWeaponWithBase(ItemRarity rarity, String base) {
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        if (base == null || base.isBlank()) base = "Stone Axe";
+
+        // Strictly deterministic 1:1 mapping between weapon base type, inventory icon, and 3D hand weapon!
+        String weaponIcon;
+        boolean heavy;
+        String lower = base.toLowerCase();
+        if (lower.contains("sword") || lower.contains("blade")) {
+            weaponIcon = "sword";
+            heavy = true;
+        } else if (lower.contains("club") || lower.contains("maul")) {
+            weaponIcon = "club";
+            heavy = false;
+        } else if (lower.contains("cleaver") || lower.contains("chopper")) {
+            weaponIcon = "cleaver";
+            heavy = true;
+        } else {
+            weaponIcon = "axe";
+            heavy = lower.contains("stone");
+        }
 
         float min = 13f + rng.nextInt(5);
         float max = min + 8f + rng.nextInt(7);
@@ -255,7 +278,7 @@ public class LootService {
                 .baseType(base)
                 .type(ItemType.WEAPON)
                 .rarity(rarity)
-                .iconKey(rarity == ItemRarity.RARE && rng.nextBoolean() ? "sword" : "axe")
+                .iconKey(weaponIcon)
                 .gridWidth(heavy ? 2 : 1)
                 .gridHeight(3)
                 .minDamage(min)

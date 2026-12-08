@@ -50,6 +50,7 @@ public class GameAssets implements Disposable {
     private Texture hudGlobeFrameTex;
     private Texture hudGlobeGlassTex;
     private Texture hudStoneBgTex;
+    private Texture hudVignetteTex;
 
     // Item & Skill icons
     private Texture redGemTex;
@@ -58,7 +59,9 @@ public class GameAssets implements Disposable {
     private Texture cleaveIconTex;
     private Texture leapSlamIconTex;
     private Texture heavyStrikeIconTex;
+    private Texture iconClubTex;
     private Texture iconAxeTex;
+    private Texture iconCleaverTex;
     private Texture iconSwordTex;
     private Texture iconArmorTex;
     private Texture iconRingTex;
@@ -105,6 +108,7 @@ public class GameAssets implements Disposable {
         hudGlobeFrameTex = loadExternalOrFallback("assets/textures/ui/hud_globe_frame.png", () -> createRingTexture(128, 0.85f, 0.98f));
         hudGlobeGlassTex = loadExternalOrFallback("assets/textures/ui/hud_globe_glass.png", () -> createRadialGlow(128, 1f, 1f, 1f));
         hudStoneBgTex = loadExternalOrFallback("assets/textures/ui/hud_stone_bg.png", this::createSolidPixel);
+        hudVignetteTex = loadExternalOrFallback("assets/textures/ui/hud_vignette.png", () -> createRadialGlow(128, 0f, 0f, 0f));
 
         redGemTex = loadExternalOrFallback("assets/textures/icons/icon_gem.png", this::createGemTexture);
         lifeFlaskTex = loadExternalOrFallback("assets/textures/icons/flask_life.png", () -> createFlaskTexture(new Color(0.82f, 0.12f, 0.14f, 1f)));
@@ -113,7 +117,9 @@ public class GameAssets implements Disposable {
         cleaveIconTex = loadExternalOrFallback("assets/textures/icons/skill_cleave.png", () -> createSkillIcon(new Color(0.90f, 0.20f, 0.16f, 1f), 1));
         leapSlamIconTex = loadExternalOrFallback("assets/textures/icons/skill_leap_slam.png", () -> createSkillIcon(new Color(0.92f, 0.52f, 0.14f, 1f), 2));
 
+        iconClubTex = loadExternalOrFallback("assets/textures/icons/icon_club.png", () -> createSkillIcon(new Color(0.54f, 0.36f, 0.22f, 1f), 0));
         iconAxeTex = loadExternalOrFallback("assets/textures/icons/icon_axe.png", () -> createSkillIcon(new Color(0.65f, 0.42f, 0.28f, 1f), 0));
+        iconCleaverTex = loadExternalOrFallback("assets/textures/icons/icon_cleaver.png", () -> createSkillIcon(new Color(0.70f, 0.32f, 0.26f, 1f), 0));
         iconSwordTex = loadExternalOrFallback("assets/textures/icons/icon_sword.png", () -> createSkillIcon(new Color(0.92f, 0.34f, 0.18f, 1f), 0));
         iconArmorTex = loadExternalOrFallback("assets/textures/icons/icon_armor.png", () -> createSkillIcon(new Color(0.50f, 0.52f, 0.58f, 1f), 1));
         iconRingTex = loadExternalOrFallback("assets/textures/icons/icon_ring.png", () -> createSkillIcon(new Color(0.85f, 0.68f, 0.28f, 1f), 2));
@@ -131,6 +137,8 @@ public class GameAssets implements Disposable {
         if (iconKey == null) return iconAxeTex;
         return switch (iconKey) {
             case "sword" -> iconSwordTex;
+            case "club" -> iconClubTex;
+            case "cleaver" -> iconCleaverTex;
             case "armor" -> iconArmorTex;
             case "ring" -> iconRingTex;
             case "gem" -> redGemTex;

@@ -86,7 +86,8 @@ public class ModelRegistry3D implements Disposable {
 
     public void loadAll(Texture sandTileTex, TwilightStrandMap map) {
         loadOrBuild("marauder", 2.15f, this::buildMarauderModel);
-        loadOrBuild("zombie", 1.90f, this::buildZombieModel);
+        loadOrBuild("zombie", 1.88f, this::buildZombieModel);
+        loadOrBuild("zombie2", 1.94f, this::buildZombieModel);
         loadOrBuild("spitter", 1.30f, this::buildSpitterModel);
         loadOrBuild("hillock", 3.60f, this::buildHillockModel);
         loadOrBuild("shipwreck", 5.80f, this::buildShipwreckModel);
@@ -95,6 +96,12 @@ public class ModelRegistry3D implements Disposable {
         loadOrBuild("chest", 1.25f, this::buildChestModel);
         loadOrBuild("rock", 2.10f, this::buildRockModel);
         loadOrBuild("dying_exile", 0.65f, this::buildDyingExileModel);
+
+        // 3D Equippable Weapons (attach directly to Marauder's mixamorig:RightHand bone!)
+        loadOrBuild("weapon_club", 1.05f, this::buildClubWeaponModel);
+        loadOrBuild("weapon_axe", 1.15f, this::buildAxeWeaponModel);
+        loadOrBuild("weapon_cleaver", 1.22f, this::buildCleaverWeaponModel);
+        loadOrBuild("weapon_sword", 1.52f, this::buildSwordWeaponModel);
 
         terrainModel = track(buildTerrainModel(sandTileTex, map));
         oceanModel = track(buildOceanModel());
@@ -121,21 +128,37 @@ public class ModelRegistry3D implements Disposable {
 
                 BoundingBox bb = new BoundingBox();
                 asset.scene.model.calculateBoundingBox(bb);
-                float rawH = Math.max(0.001f, bb.getHeight());
+                // Mixamo/Blender skinned meshes can store vertices rotated (Y/Z swapped) before skinning;
+                // use the largest axis extent for skinned rigs so scale stays ~1.0-1.3x in real meters!
+                boolean hasAnimations = asset.scene.model.animations.size > 0;
+                float rawH = hasAnimations
+                        ? Math.max(bb.getHeight(), Math.max(bb.getWidth(), bb.getDepth()))
+                        : bb.getHeight();
+                if (rawH > 50f) {
+                    // Centimeter-scale bind vertices (e.g. ~195cm -> 1.95m because Armature already scales 0.01)
+                    rawH *= 0.01f;
+                }
+                rawH = Math.max(0.1f, rawH);
                 float scale = targetHeightMeters / rawH;
                 Vector3 center = new Vector3();
                 bb.getCenter(center);
 
+                // Skinned Mixamo/Blender glTF characters already ground feet at Y=0 in animated space.
+                float offsetY = hasAnimations ? 0f : (-bb.min.y * scale);
+
                 entries.put(key, new ModelEntry(
                         key, asset, null,
                         scale,
-                        -bb.min.y * scale,
-                        -center.x * scale,
-                        -center.z * scale,
+                        offsetY,
+                        hasAnimations ? 0f : (-center.x * scale),
+                        hasAnimations ? 0f : (-center.z * scale),
                         true
                 ));
                 externalLoadedNames.add(fh.name());
-                log.info("Loaded external 3D glTF model '{}' -> {} (normalized scale={})", key, fh.path(), String.format("%.3f", scale));
+                log.info("Loaded external 3D glTF model '{}' -> {} (rawH={}, minY={}, scale={}, offsetY={})",
+                        key, fh.path(),
+                        String.format("%.3f", rawH), String.format("%.3f", bb.min.y),
+                        String.format("%.3f", scale), String.format("%.3f", offsetY));
                 return;
             } catch (Exception e) {
                 log.warn("Failed to load external 3D model {}: {}, using procedural rig", fh.path(), e.getMessage());
@@ -484,13 +507,14 @@ public class ModelRegistry3D implements Disposable {
 
     private Model buildTerrainModel(Texture sandTileTex, TwilightStrandMap map) {
         sandTileTex.setWrap(Texture.TextureWrap.Repeat, Texture.TextureWrap.Repeat);
+        // Dark wet stormy coastal sand with subtle sheen so brazier firelight & Oni-Goroshi reflect across the ground!
         Material sandMat = new Material(
                 PBRTextureAttribute.createBaseColorTexture(sandTileTex),
-                PBRColorAttribute.createBaseColorFactor(new Color(0.76f, 0.74f, 0.70f, 1f)),
-                PBRFloatAttribute.createMetallic(0.0f),
-                PBRFloatAttribute.createRoughness(0.92f)
+                PBRColorAttribute.createBaseColorFactor(new Color(0.44f, 0.42f, 0.40f, 1f)),
+                PBRFloatAttribute.createMetallic(0.05f),
+                PBRFloatAttribute.createRoughness(0.56f)
         );
-        Material cliffMat = pbr(0.14f, 0.14f, 0.16f, 0.05f, 0.94f);
+        Material cliffMat = pbr(0.09f, 0.095f, 0.11f, 0.06f, 0.92f);
 
         ModelBuilder mb = new ModelBuilder();
         mb.begin();
@@ -565,7 +589,7 @@ public class ModelRegistry3D implements Disposable {
     private Model buildOceanModel() {
         ModelBuilder mb = new ModelBuilder();
         mb.begin();
-        Material seaMat = pbrTransparent(0.05f, 0.14f, 0.19f, 0.88f, 0.01f, 0.04f, 0.06f);
+        Material seaMat = pbrTransparent(0.025f, 0.065f, 0.095f, 0.92f, 0.005f, 0.02f, 0.03f);
         MeshPartBuilder water = mb.part("ocean", GL20.GL_TRIANGLES, ATTRS_PN, seaMat);
         float w = TwilightStrandMap.WORLD_WIDTH * WORLD_SCALE + 30f;
         BoxShapeBuilder.build(water, w * 0.45f, -0.22f, 6.5f, w, 0.08f, 28f);
@@ -575,7 +599,7 @@ public class ModelRegistry3D implements Disposable {
     private Model buildFoamModel(TwilightStrandMap map) {
         ModelBuilder mb = new ModelBuilder();
         mb.begin();
-        Material foamMat = pbrTransparent(0.75f, 0.86f, 0.90f, 0.42f, 0.20f, 0.26f, 0.30f);
+        Material foamMat = pbrTransparent(0.45f, 0.54f, 0.60f, 0.30f, 0.08f, 0.12f, 0.16f);
         MeshPartBuilder foam = mb.part("foam", GL20.GL_TRIANGLES, ATTRS_PN, foamMat);
         for (float wx = -100f; wx <= TwilightStrandMap.WORLD_WIDTH + 100f; wx += 48f) {
             float x3 = wx * WORLD_SCALE;
@@ -699,28 +723,119 @@ public class ModelRegistry3D implements Disposable {
     private Model buildRockModel() {
         ModelBuilder mb = new ModelBuilder();
         mb.begin();
-        Material rock = pbr(0.22f, 0.23f, 0.25f, 0.05f, 0.92f);
+        Material rock = pbr(0.11f, 0.115f, 0.13f, 0.08f, 0.88f);
         MeshPartBuilder rp = mb.part("rock", GL20.GL_TRIANGLES, ATTRS_PN, rock);
-        rp.setVertexTransform(new Matrix4().translate(0f, 0.65f, 0f).rotate(Vector3.Y, 20f));
-        SphereShapeBuilder.build(rp, 2.1f, 1.65f, 1.85f, 7, 6);
-        rp.setVertexTransform(new Matrix4().translate(0.7f, 0.45f, 0.4f));
-        SphereShapeBuilder.build(rp, 1.3f, 1.1f, 1.2f, 6, 5);
+        rp.setVertexTransform(new Matrix4().translate(0f, 0.70f, 0f).rotate(Vector3.Y, 22f));
+        ConeShapeBuilder.build(rp, 2.2f, 1.85f, 1.95f, 6);
+        rp.setVertexTransform(new Matrix4().translate(0.75f, 0.42f, 0.42f).rotate(Vector3.Y, 48f));
+        ConeShapeBuilder.build(rp, 1.35f, 1.15f, 1.25f, 5);
+        rp.setVertexTransform(new Matrix4().translate(-0.65f, 0.36f, -0.30f).rotate(Vector3.Y, -30f));
+        ConeShapeBuilder.build(rp, 1.15f, 0.95f, 1.05f, 5);
         return mb.end();
     }
 
     private Model buildDyingExileModel() {
+        // Organic dark blood puddle disc on the wet sand (paired with real fallen 3D exile mesh in 3D mode!)
         ModelBuilder mb = new ModelBuilder();
         mb.begin();
-        Material rags = pbr(0.30f, 0.22f, 0.18f, 0f, 0.9f);
-        Material skin = pbr(0.62f, 0.48f, 0.38f, 0f, 0.8f);
-        Material blood = pbr(0.45f, 0.04f, 0.05f, 0.1f, 0.35f);
-        MeshPartBuilder body = mb.part("de_body", GL20.GL_TRIANGLES, ATTRS_PN, rags);
-        BoxShapeBuilder.build(body, 0f, 0.18f, 0f, 1.35f, 0.32f, 0.56f);
-        MeshPartBuilder head = mb.part("de_head", GL20.GL_TRIANGLES, ATTRS_PN, skin);
-        head.setVertexTransform(new Matrix4().translate(-0.78f, 0.24f, 0.05f));
-        SphereShapeBuilder.build(head, 0.38f, 0.34f, 0.36f, 8, 6);
+        Material blood = pbr(0.32f, 0.025f, 0.03f, 0.12f, 0.25f);
         MeshPartBuilder pool = mb.part("de_blood", GL20.GL_TRIANGLES, ATTRS_PN, blood);
-        BoxShapeBuilder.build(pool, 0.12f, 0.02f, 0.15f, 1.2f, 0.03f, 0.95f);
+        pool.setVertexTransform(new Matrix4().translate(0f, 0.015f, 0f));
+        CylinderShapeBuilder.build(pool, 1.55f, 0.02f, 1.25f, 18);
+        pool.setVertexTransform(new Matrix4().translate(0.55f, 0.012f, 0.35f));
+        CylinderShapeBuilder.build(pool, 0.78f, 0.02f, 0.65f, 14);
+        return mb.end();
+    }
+
+    // ==================== 3D EQUIPPABLE WEAPONS (HAND-ATTACHED) ====================
+    // Origin (0,0,0) = palm grip point; weapon extends along +Y (handle -> head/blade tip).
+
+    private Model buildClubWeaponModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material driftWood = pbr(0.34f, 0.23f, 0.14f, 0.02f, 0.90f);
+        Material ironBand = pbr(0.32f, 0.30f, 0.30f, 0.80f, 0.55f);
+
+        MeshPartBuilder wood = mb.part("club_wood", GL20.GL_TRIANGLES, ATTRS_PN, driftWood);
+        wood.setVertexTransform(new Matrix4().translate(0f, 0.32f, 0f));
+        CylinderShapeBuilder.build(wood, 0.08f, 0.86f, 0.08f, 8);
+        wood.setVertexTransform(new Matrix4().translate(0f, 0.68f, 0f));
+        SphereShapeBuilder.build(wood, 0.24f, 0.42f, 0.24f, 8, 6);
+
+        MeshPartBuilder iron = mb.part("club_iron", GL20.GL_TRIANGLES, ATTRS_PN, ironBand);
+        iron.setVertexTransform(new Matrix4().translate(0f, 0.62f, 0f));
+        CylinderShapeBuilder.build(iron, 0.21f, 0.08f, 0.21f, 8);
+        iron.setVertexTransform(new Matrix4().translate(0f, 0.78f, 0f));
+        CylinderShapeBuilder.build(iron, 0.18f, 0.07f, 0.18f, 8);
+        // Rusted iron studs
+        BoxShapeBuilder.build(iron, 0.12f, 0.70f, 0f, 0.08f, 0.05f, 0.05f);
+        BoxShapeBuilder.build(iron, -0.12f, 0.68f, 0f, 0.08f, 0.05f, 0.05f);
+        BoxShapeBuilder.build(iron, 0f, 0.72f, 0.12f, 0.05f, 0.05f, 0.08f);
+        return mb.end();
+    }
+
+    private Model buildAxeWeaponModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material haft = pbr(0.28f, 0.17f, 0.10f, 0.02f, 0.86f);
+        Material darkSteel = pbr(0.46f, 0.48f, 0.52f, 0.86f, 0.36f);
+        Material edgeSteel = pbr(0.76f, 0.78f, 0.82f, 0.92f, 0.24f);
+
+        MeshPartBuilder handle = mb.part("axe_haft", GL20.GL_TRIANGLES, ATTRS_PN, haft);
+        handle.setVertexTransform(new Matrix4().translate(0f, 0.42f, 0f));
+        CylinderShapeBuilder.build(handle, 0.065f, 1.08f, 0.065f, 8);
+
+        MeshPartBuilder head = mb.part("axe_head", GL20.GL_TRIANGLES, ATTRS_PN, darkSteel);
+        BoxShapeBuilder.build(head, 0f, 0.78f, 0f, 0.12f, 0.24f, 0.16f);
+        // Curved heavy battle-axe blade extending +Z
+        BoxShapeBuilder.build(head, 0f, 0.78f, 0.22f, 0.05f, 0.44f, 0.32f);
+        // Back spike (-Z)
+        head.setVertexTransform(new Matrix4().translate(0f, 0.80f, -0.16f).rotate(Vector3.X, -90f));
+        ConeShapeBuilder.build(head, 0.09f, 0.22f, 0.09f, 6);
+
+        MeshPartBuilder edge = mb.part("axe_edge", GL20.GL_TRIANGLES, ATTRS_PN, edgeSteel);
+        BoxShapeBuilder.build(edge, 0f, 0.78f, 0.39f, 0.03f, 0.48f, 0.06f);
+        return mb.end();
+    }
+
+    private Model buildCleaverWeaponModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material grip = pbr(0.22f, 0.13f, 0.09f, 0.05f, 0.88f);
+        Material rustIron = pbr(0.42f, 0.39f, 0.38f, 0.82f, 0.44f);
+        Material bloodEdge = pbr(0.62f, 0.14f, 0.12f, 0.65f, 0.36f);
+
+        MeshPartBuilder handle = mb.part("cl_handle", GL20.GL_TRIANGLES, ATTRS_PN, grip);
+        handle.setVertexTransform(new Matrix4().translate(0f, 0.14f, 0f));
+        CylinderShapeBuilder.build(handle, 0.07f, 0.46f, 0.07f, 8);
+
+        MeshPartBuilder blade = mb.part("cl_blade", GL20.GL_TRIANGLES, ATTRS_PN, rustIron);
+        BoxShapeBuilder.build(blade, 0f, 0.74f, 0.12f, 0.055f, 0.88f, 0.36f);
+
+        MeshPartBuilder edge = mb.part("cl_edge", GL20.GL_TRIANGLES, ATTRS_PN, bloodEdge);
+        BoxShapeBuilder.build(edge, 0f, 0.74f, 0.31f, 0.03f, 0.86f, 0.06f);
+        return mb.end();
+    }
+
+    private Model buildSwordWeaponModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material darkSteel = pbr(0.30f, 0.30f, 0.34f, 0.90f, 0.28f);
+        Material emberCore = pbrEmissive(0.98f, 0.34f, 0.10f, 1.0f, 0.32f, 0.06f, 0.22f);
+        Material goldGuard = pbr(0.76f, 0.60f, 0.28f, 0.85f, 0.34f);
+
+        MeshPartBuilder grip = mb.part("sw_grip", GL20.GL_TRIANGLES, ATTRS_PN, goldGuard);
+        grip.setVertexTransform(new Matrix4().translate(0f, 0.06f, 0f));
+        CylinderShapeBuilder.build(grip, 0.06f, 0.36f, 0.06f, 8);
+        BoxShapeBuilder.build(grip, 0f, 0.24f, 0f, 0.10f, 0.08f, 0.46f); // crossguard
+
+        MeshPartBuilder blade = mb.part("sw_blade", GL20.GL_TRIANGLES, ATTRS_PN, darkSteel);
+        BoxShapeBuilder.build(blade, 0f, 0.84f, 0f, 0.045f, 1.16f, 0.15f);
+        blade.setVertexTransform(new Matrix4().translate(0f, 1.50f, 0f));
+        ConeShapeBuilder.build(blade, 0.08f, 0.22f, 0.15f, 4);
+
+        MeshPartBuilder ember = mb.part("sw_ember", GL20.GL_TRIANGLES, ATTRS_PN, emberCore);
+        BoxShapeBuilder.build(ember, 0f, 0.84f, 0f, 0.056f, 1.08f, 0.05f);
         return mb.end();
     }
 

@@ -13,6 +13,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
 import com.badlogic.gdx.graphics.g3d.model.Node;
 import com.badlogic.gdx.graphics.g3d.shaders.DepthShader;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
@@ -41,6 +42,7 @@ import com.jpoe.game.ui.PassiveTreeOverlay;
 import com.jpoe.game.ui.PoeHudRenderer;
 import com.jpoe.game.world.MapProp;
 import com.jpoe.game.world.TwilightStrandMap;
+import net.mgsx.gltf.scene3d.attributes.FogAttribute;
 import net.mgsx.gltf.scene3d.attributes.PBRCubemapAttribute;
 import net.mgsx.gltf.scene3d.attributes.PBRFloatAttribute;
 import net.mgsx.gltf.scene3d.attributes.PBRTextureAttribute;
@@ -82,6 +84,13 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         Color color = new Color();
     }
 
+    private static class PendingSkillHit {
+        SkillType skill;
+        float timer;
+        Enemy targetEnemy;
+        float aimX, aimY;
+    }
+
     private final JpoeGame game;
     private final GameBalanceProperties balance;
 
@@ -108,12 +117,17 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private Scene moveRingScene;
     private Scene telegraphRingScene;
     private EntityActor3D playerActor;
+    private Scene equippedWeaponScene;
+    private ModelRegistry3D.ModelEntry equippedWeaponEntry;
+    private String equippedWeaponKey = "";
     private final Map<Enemy, EntityActor3D> enemyActors = new HashMap<>();
+    private final Map<Enemy, Float> corpseDecayTimers = new HashMap<>();
     private final Map<Projectile, Scene> projectileScenes = new HashMap<>();
     private final Map<GroundLoot, Scene> lootGemScenes = new HashMap<>();
     private final Map<GroundLoot, Scene> lootBeamScenes = new HashMap<>();
     private final List<Vfx3D> activeVfx = new ArrayList<>();
     private final List<FloatingText3D> floatingTexts = new ArrayList<>();
+    private final List<PendingSkillHit> pendingHits = new ArrayList<>();
 
     // 2D HUD overlay
     private final SpriteBatch hudBatch = new SpriteBatch();
@@ -156,6 +170,10 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private float gateOpenAnim = 0f;
     private float chestOpenAnim = 0f;
 
+    private float bossSlamStartX;
+    private float bossSlamStartY;
+    private float bossLeapHeight;
+
     private int kills;
     private int totalDamageDealt;
     private boolean gateUnlocked;
@@ -180,9 +198,9 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         PBRShaderConfig config = PBRShaderProvider.createDefaultConfig();
         config.numDirectionalLights = 1;
         config.numPointLights = 6;
-        config.numBones = 64;
+        config.numBones = 76;
         DepthShader.Config depthConfig = PBRShaderProvider.createDefaultDepthConfig();
-        depthConfig.numBones = 64;
+        depthConfig.numBones = 76;
 
         sceneManager = new SceneManager(
                 PBRShaderProvider.createDefault(config),
@@ -190,32 +208,36 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         );
         sceneManager.setCamera(cam3d);
 
-        // Cool stormy coastal moonlight + real-time shadows
+        // Dark moody gothic moonlight + crisp directional shadows (Diablo 1 / PoE atmosphere!)
         shadowLight = new DirectionalShadowLight(2048, 2048, 36f, 36f, 1f, 85f);
-        shadowLight.set(0.68f, 0.78f, 0.94f, -0.45f, -0.82f, -0.35f);
-        shadowLight.intensity = 2.4f;
+        shadowLight.set(0.42f, 0.52f, 0.74f, -0.45f, -0.82f, -0.35f);
+        shadowLight.intensity = 1.15f;
         sceneManager.environment.add(shadowLight);
         sceneManager.environment.set(new PBRFloatAttribute(PBRFloatAttribute.ShadowBias, 1f / 256f));
 
-        // IBL reflections tuned for moody dark fantasy storm
+        // 3D Gothic Coastal Storm Fog — distant beach, cliffs, and foes emerge from ominous darkness!
+        sceneManager.environment.set(ColorAttribute.createFog(0.022f, 0.026f, 0.036f, 1f));
+        sceneManager.environment.set(FogAttribute.createFog(17f, 46f, 1.35f));
+
+        // Low-key dark IBL reflections so firelight & hero Light Radius pop dramatically
         IBLBuilder iblBuilder = IBLBuilder.createOutdoor(shadowLight);
         diffuseCubemap = iblBuilder.buildIrradianceMap(128);
         specularCubemap = iblBuilder.buildRadianceMap(8);
         iblBuilder.dispose();
 
         brdfLUT = new Texture(Gdx.files.classpath("net/mgsx/gltf/shaders/brdfLUT.png"));
-        sceneManager.setAmbientLight(0.32f);
+        sceneManager.setAmbientLight(0.14f);
         sceneManager.environment.set(new PBRTextureAttribute(PBRTextureAttribute.BRDFLUTTexture, brdfLUT));
         sceneManager.environment.set(PBRCubemapAttribute.createSpecularEnv(specularCubemap));
         sceneManager.environment.set(PBRCubemapAttribute.createDiffuseEnv(diffuseCubemap));
 
-        // Warm dynamic hero rim/torch light & Hillock Phase 2 crimson rage light
+        // Classic Diablo "Light Radius" around the Marauder + Hillock Phase 2 Crimson Rage Light
         heroLight = new PointLightEx();
-        heroLight.set(0.95f, 0.72f, 0.44f, 0f, 3f, 0f, 18f);
+        heroLight.set(1.0f, 0.64f, 0.34f, 0f, 3.1f, 0f, 36f);
         sceneManager.environment.add(heroLight);
 
         bossRageLight = new PointLightEx();
-        bossRageLight.set(1f, 0.16f, 0.08f, 0f, -20f, 0f, 0f);
+        bossRageLight.set(1f, 0.14f, 0.06f, 0f, -20f, 0f, 0f);
         sceneManager.environment.add(bossRageLight);
 
         // Load drop-in .glb models (if present in ./models/) + procedural PBR fallbacks
@@ -250,7 +272,15 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                     .translate(entry.normOffsetX() / entry.normScale(), 0f, entry.normOffsetZ() / entry.normScale());
             sceneManager.addScene(propScene);
 
-            if (p.getKind() == MapProp.Kind.CHEST) {
+            if (p.getKind() == MapProp.Kind.DYING_EXILE) {
+                // Pair the organic blood puddle with a real fallen 3D exile figure!
+                ModelRegistry3D.ModelEntry exileBase = models.get("marauder");
+                if (exileBase != null && exileBase.externalGltf()) {
+                    EntityActor3D fallenExile = new EntityActor3D(exileBase);
+                    fallenExile.poseAsFallenCorpse(p.getX(), p.getY(), 145f);
+                    sceneManager.addScene(fallenExile.getScene());
+                }
+            } else if (p.getKind() == MapProp.Kind.CHEST) {
                 chestScene = propScene;
             } else if (p.getKind() == MapProp.Kind.IRON_GATE) {
                 gateScene = propScene;
@@ -276,6 +306,11 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private void resetRun() {
         // Remove previous dynamic scenes
         if (playerActor != null) sceneManager.removeScene(playerActor.getScene());
+        if (equippedWeaponScene != null) {
+            sceneManager.removeScene(equippedWeaponScene);
+            equippedWeaponScene = null;
+            equippedWeaponKey = "";
+        }
         for (EntityActor3D a : enemyActors.values()) sceneManager.removeScene(a.getScene());
         for (Scene s : projectileScenes.values()) sceneManager.removeScene(s);
         for (Scene s : lootGemScenes.values()) sceneManager.removeScene(s);
@@ -283,11 +318,13 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         for (Vfx3D v : activeVfx) sceneManager.removeScene(v.scene);
 
         enemyActors.clear();
+        corpseDecayTimers.clear();
         projectileScenes.clear();
         lootGemScenes.clear();
         lootBeamScenes.clear();
         activeVfx.clear();
         floatingTexts.clear();
+        pendingHits.clear();
         enemies.clear();
         projectiles.clear();
         groundLoots.clear();
@@ -348,6 +385,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         totalDamageDealt = 0;
         hitStopTimer = 0f;
         shakeIntensity = 0f;
+        bossLeapHeight = 0f;
 
         snapCameraToPlayer();
         showBanner("3D TWILIGHT STRAND  —  SLAY THE CORPSE FOR YOUR FIRST SKILL GEM", 4.6f);
@@ -357,7 +395,8 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         Enemy e = new Enemy(type, x, y, balance);
         enemies.add(e);
         String key = switch (type) {
-            case HUNGRY_CORPSE -> "zombie";
+            case HUNGRY_CORPSE -> (enemies.size() % 2 == 0 && models.get("zombie2") != null && models.get("zombie2").externalGltf())
+                    ? "zombie2" : "zombie";
             case SAND_SPITTER -> "spitter";
             case HILLOCK -> "hillock";
         };
@@ -430,9 +469,11 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
         // Render 3D PBR World
         Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
-        Gdx.gl.glClearColor(0.03f, 0.045f, 0.065f, 1f);
+        Gdx.gl.glClearColor(0.022f, 0.026f, 0.036f, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
         sceneManager.update(dt);
+        // Sync 3D weapon onto Marauder's RightHand bone AFTER animation controller evaluates current frame bones!
+        syncEquippedWeapon3D();
         sceneManager.render();
 
         // Render 2D PoE HUD & Overlays on top
@@ -583,6 +624,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         }
 
         player.updateTimers(dt);
+        updatePendingSkillHits(dt);
         updatePlayerMovement(dt);
         updateEnemies(dt);
         updateProjectiles(dt);
@@ -691,12 +733,17 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private void executeHeavyStrike(Enemy target) {
         player.startCooldown(SkillType.HEAVY_STRIKE);
         faceToward(target.getX(), target.getY());
+        float ias = player.getTotalAttackSpeedMultiplier();
+        playerActor.triggerSkillAnimation(SkillType.HEAVY_STRIKE, ias);
         game.getAssets().getSounds().play(game.getAssets().getSounds().getSwing(), 0.45f);
-        float yaw = MathUtils.atan2(player.getFacingX(), -player.getFacingY()) * MathUtils.radiansToDegrees;
-        spawnVfxSlash(player.getX(), player.getY(), yaw, 1.85f, 0.17f);
 
-        DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.HEAVY_STRIKE);
-        applyDamageToEnemy(target, dmg, balance.getSkills().getHeavyStrike().getKnockback());
+        PendingSkillHit hit = new PendingSkillHit();
+        hit.skill = SkillType.HEAVY_STRIKE;
+        hit.timer = playerActor.getHitImpactDelay(SkillType.HEAVY_STRIKE, ias);
+        hit.targetEnemy = target;
+        hit.aimX = target.getX();
+        hit.aimY = target.getY();
+        pendingHits.add(hit);
     }
 
     private void tryUseCleave(float aimX, float aimY) {
@@ -706,30 +753,64 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         attackTarget = null;
         faceToward(aimX, aimY);
 
-        var cfg = balance.getSkills().getCleave();
-        float aimAngle = MathUtils.atan2(player.getFacingY(), player.getFacingX());
-        float yaw = MathUtils.atan2(player.getFacingX(), -player.getFacingY()) * MathUtils.radiansToDegrees;
+        float ias = player.getTotalAttackSpeedMultiplier();
+        playerActor.triggerSkillAnimation(SkillType.CLEAVE, ias);
 
-        game.getAssets().getSounds().play(game.getAssets().getSounds().getCleave(), 0.65f);
-        spawnVfxSlash(player.getX(), player.getY(), yaw, cfg.getRange() * S * 1.05f, 0.25f);
+        PendingSkillHit hit = new PendingSkillHit();
+        hit.skill = SkillType.CLEAVE;
+        hit.timer = playerActor.getHitImpactDelay(SkillType.CLEAVE, ias);
+        hit.aimX = aimX;
+        hit.aimY = aimY;
+        pendingHits.add(hit);
+    }
 
-        float halfArc = (cfg.getArcDegrees() * 0.5f) * MathUtils.degreesToRadians;
-        boolean hitAny = false;
-        for (Enemy e : enemies) {
-            if (!e.isAlive()) continue;
-            float dx = e.getX() - player.getX();
-            float dy = e.getY() - player.getY();
-            float d = (float) Math.sqrt(dx * dx + dy * dy);
-            if (d <= cfg.getRange() + e.getRadius()) {
-                float diff = Math.abs(normalizeAngle(MathUtils.atan2(dy, dx) - aimAngle));
-                if (diff <= halfArc || d < e.getRadius() + 26f) {
-                    DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.CLEAVE);
-                    applyDamageToEnemy(e, dmg, cfg.getKnockback());
-                    hitAny = true;
+    private void updatePendingSkillHits(float dt) {
+        Iterator<PendingSkillHit> it = pendingHits.iterator();
+        while (it.hasNext()) {
+            PendingSkillHit h = it.next();
+            h.timer -= dt;
+            if (h.timer > 0f) continue;
+            it.remove();
+            if (!player.isAlive()) continue;
+
+            if (h.skill == SkillType.HEAVY_STRIKE) {
+                float yaw = MathUtils.atan2(player.getFacingX(), -player.getFacingY()) * MathUtils.radiansToDegrees;
+                spawnVfxSlash(player.getX(), player.getY(), yaw, 1.85f, 0.17f);
+                if (h.targetEnemy != null && h.targetEnemy.isAlive()) {
+                    float reach = balance.getSkills().getHeavyStrike().getRange() + h.targetEnemy.getRadius() + 28f;
+                    if (dist(player.getX(), player.getY(), h.targetEnemy.getX(), h.targetEnemy.getY()) <= reach) {
+                        DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.HEAVY_STRIKE);
+                        applyDamageToEnemy(h.targetEnemy, dmg, balance.getSkills().getHeavyStrike().getKnockback());
+                    }
                 }
+            } else if (h.skill == SkillType.CLEAVE) {
+                var cfg = balance.getSkills().getCleave();
+                float aimAngle = MathUtils.atan2(player.getFacingY(), player.getFacingX());
+                float yaw = MathUtils.atan2(player.getFacingX(), -player.getFacingY()) * MathUtils.radiansToDegrees;
+
+                game.getAssets().getSounds().play(game.getAssets().getSounds().getCleave(), 0.65f);
+                spawnVfxSlash(player.getX(), player.getY(), yaw, cfg.getRange() * S * 1.08f, 0.26f);
+                spawnVfxRing(player.getX(), player.getY(), cfg.getRange() * S * 0.92f, 0.28f);
+
+                float halfArc = (cfg.getArcDegrees() * 0.5f) * MathUtils.degreesToRadians;
+                boolean hitAny = false;
+                for (Enemy e : enemies) {
+                    if (!e.isAlive()) continue;
+                    float dx = e.getX() - player.getX();
+                    float dy = e.getY() - player.getY();
+                    float d = (float) Math.sqrt(dx * dx + dy * dy);
+                    if (d <= cfg.getRange() + e.getRadius()) {
+                        float diff = Math.abs(normalizeAngle(MathUtils.atan2(dy, dx) - aimAngle));
+                        if (diff <= halfArc || d < e.getRadius() + 34f) {
+                            DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.CLEAVE);
+                            applyDamageToEnemy(e, dmg, cfg.getKnockback());
+                            hitAny = true;
+                        }
+                    }
+                }
+                if (hitAny) addScreenShake(0.32f);
             }
         }
-        if (hitAny) addScreenShake(0.32f);
     }
 
     private void tryUseLeapSlam(float aimX, float aimY) {
@@ -759,6 +840,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         player.setLeapTargetY(ty);
         player.setLeapElapsed(0f);
         player.setLeapDuration(cfg.getFlightDuration());
+        playerActor.triggerSkillAnimation(SkillType.LEAP_SLAM, player.getTotalAttackSpeedMultiplier());
 
         game.getAssets().getSounds().play(game.getAssets().getSounds().getLeapLaunch(), 0.55f);
     }
@@ -812,6 +894,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         var cfg = balance.getEnemies().getHillock();
         boss.setBossPhase(2);
         boss.setWindingUpSlam(false);
+        bossLeapHeight = 0f;
         boss.setPhaseTransitionTimer(1.15f);
         boss.setMoveSpeed(cfg.getPhase2MoveSpeed());
         float heal = boss.getMaxLife() * cfg.getPhase2HealFraction();
@@ -822,15 +905,27 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         game.getAssets().getSounds().play(game.getAssets().getSounds().getHillockRoar(), 0.85f);
         spawnVfxRing(boss.getX(), boss.getY(), 5.0f, 0.55f);
         spawnFloatingText3D(boss.getX(), boss.getY(), 4.2f, "+" + Math.round(heal) + " RAGE!", new Color(1f, 0.32f, 0.20f, 1f), 1.4f);
-        showBanner("HILLOCK PULLS THE GREATSWORD FROM HIS CHEST!", 3.8f);
+        showBanner("HILLOCK ENRAGES — PHASE II UNDYING FURY!", 3.8f);
     }
 
     private void onEnemyKilled(Enemy enemy) {
         kills++;
         player.addFlaskCharges(balance.getFlasks().getChargesOnNormalKill());
-        EntityActor3D actor = enemyActors.remove(enemy);
+        EntityActor3D actor = enemyActors.get(enemy);
         if (actor != null) {
-            sceneManager.removeScene(actor.getScene());
+            if (actor.hasDeathAnimation()) {
+                actor.triggerDeathAnimation();
+                // Regular zombies linger on the beach for 6.5s (playing full Death + lying fallen), then sink into the sand!
+                if (!enemy.isBoss()) {
+                    corpseDecayTimers.put(enemy, 6.5f);
+                }
+            } else {
+                enemyActors.remove(enemy);
+                sceneManager.removeScene(actor.getScene());
+            }
+        }
+        if (enemy.isBoss()) {
+            bossLeapHeight = 0f;
         }
         spawnVfxRing(enemy.getX(), enemy.getY(), enemy.isBoss() ? 5.2f : 1.5f, 0.42f);
 
@@ -995,8 +1090,22 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
         if (boss.isWindingUpSlam()) {
             boss.setSlamWindupTimer(boss.getSlamWindupTimer() - dt);
+            float total = Math.max(0.01f, boss.getSlamWindupTotal());
+            float progress = 1f - MathUtils.clamp(boss.getSlamWindupTimer() / total, 0f, 1f);
+
+            // First 28% = readable telegraph crouch; remaining 72% = Leap Slam arc right onto the target ring!
+            if (progress > 0.28f) {
+                float leapT = MathUtils.clamp((progress - 0.28f) / 0.72f, 0f, 1f);
+                boss.setX(MathUtils.lerp(bossSlamStartX, boss.getSlamTargetX(), leapT));
+                boss.setY(MathUtils.lerp(bossSlamStartY, boss.getSlamTargetY(), leapT));
+                bossLeapHeight = 4f * leapT * (1f - leapT) * 115f;
+            } else {
+                bossLeapHeight = 0f;
+            }
+
             if (boss.getSlamWindupTimer() <= 0f) {
                 boss.setWindingUpSlam(false);
+                bossLeapHeight = 0f;
                 boss.setAttackAnimTimer(0.35f);
                 game.getAssets().getSounds().play(game.getAssets().getSounds().getHillockSlam(), 0.85f);
                 addScreenShake(0.65f);
@@ -1021,14 +1130,22 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             return;
         }
 
-        if (boss.getSlamCooldownTimer() <= 0f && d <= 230f) {
+        if (boss.getSlamCooldownTimer() <= 0f && d <= 280f) {
             boss.setWindingUpSlam(true);
-            float windup = boss.getBossPhase() == 2 ? cfg.getSlamWindup() * 0.80f : cfg.getSlamWindup();
+            float windup = boss.getBossPhase() == 2 ? cfg.getSlamWindup() * 0.82f : cfg.getSlamWindup();
             boss.setSlamWindupTotal(windup);
             boss.setSlamWindupTimer(windup);
-            boss.setSlamTargetX(player.getX());
-            boss.setSlamTargetY(player.getY());
+            bossSlamStartX = boss.getX();
+            bossSlamStartY = boss.getY();
+            bossLeapHeight = 0f;
+            boss.setSlamTargetX(map.clampX(player.getX(), boss.getRadius()));
+            boss.setSlamTargetY(map.clampY(player.getX(), player.getY(), boss.getRadius()));
             boss.setSlamCooldownTimer(boss.getBossPhase() == 2 ? cfg.getSlamCooldown() * 0.72f : cfg.getSlamCooldown());
+
+            EntityActor3D bossActor = enemyActors.get(boss);
+            if (bossActor != null) {
+                bossActor.triggerBossSlam(windup);
+            }
             return;
         }
 
@@ -1046,6 +1163,14 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private void performEnemyMeleeHit(Enemy e, float mult) {
         e.setAttackTimer(e.getAttackCooldown());
         e.setAttackAnimTimer(0.24f);
+        EntityActor3D actor = enemyActors.get(e);
+        if (actor != null) {
+            if (e.isBoss()) {
+                actor.triggerBossAttack();
+            } else {
+                actor.triggerMeleeEnemyAttack();
+            }
+        }
         if (!player.isLeaping()) {
             damagePlayer(e.getMinDamage(), e.getMaxDamage(), mult, e.getX(), e.getY(), e.isBoss() ? 140f : 65f);
         }
@@ -1138,6 +1263,37 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         }
     }
 
+    private void syncEquippedWeapon3D() {
+        if (playerActor == null || !playerActor.hasRightHandBone()) return;
+
+        Item weapon = player.getEquippedWeapon();
+        String desiredKey = (weapon == null) ? "" : switch (weapon.getIconKey()) {
+            case "club" -> "weapon_club";
+            case "cleaver" -> "weapon_cleaver";
+            case "sword" -> "weapon_sword";
+            default -> "weapon_axe";
+        };
+
+        if (!desiredKey.equals(equippedWeaponKey)) {
+            if (equippedWeaponScene != null) {
+                sceneManager.removeScene(equippedWeaponScene);
+                equippedWeaponScene = null;
+            }
+            equippedWeaponKey = desiredKey;
+            if (!desiredKey.isEmpty()) {
+                equippedWeaponEntry = models.get(desiredKey);
+                if (equippedWeaponEntry != null) {
+                    equippedWeaponScene = equippedWeaponEntry.createScene();
+                    sceneManager.addScene(equippedWeaponScene);
+                }
+            }
+        }
+
+        if (equippedWeaponScene != null) {
+            playerActor.attachWeaponToRightHand(equippedWeaponScene, equippedWeaponEntry);
+        }
+    }
+
     private void updateVisuals3D(float dt) {
         // 1. Update Marauder 3D rig
         playerActor.updateTransformAndPose(
@@ -1145,23 +1301,47 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 player.getFacingX(), player.getFacingY(),
                 player.isHasMoveTarget(), player.getWalkCycle(),
                 player.getAttackAnimTimer(), player.getAttackAnimDuration(),
-                player.getLastSkillUsed(), player.isLeaping(),
+                player.getLastSkillUsed(), player.getTotalAttackSpeedMultiplier(),
+                player.isLeaping(),
                 1, false, player.isAlive(), dt
         );
 
-        // 2. Update all living 3D Enemy rigs
+        // 2. Update all 3D Enemy rigs (including fallen corpses lingering & sinking cleanly!)
+        Iterator<Map.Entry<Enemy, Float>> decayIt = corpseDecayTimers.entrySet().iterator();
+        while (decayIt.hasNext()) {
+            Map.Entry<Enemy, Float> entry = decayIt.next();
+            float rem = entry.getValue() - dt;
+            if (rem <= 0f) {
+                EntityActor3D deadActor = enemyActors.remove(entry.getKey());
+                if (deadActor != null) sceneManager.removeScene(deadActor.getScene());
+                decayIt.remove();
+            } else {
+                entry.setValue(rem);
+            }
+        }
+
         for (Enemy e : enemies) {
-            if (!e.isAlive()) continue;
             EntityActor3D actor = enemyActors.get(e);
             if (actor == null) continue;
-            float fx = e.isAggroed() ? (player.getX() - e.getX()) : -1f;
-            float fy = e.isAggroed() ? (player.getY() - e.getY()) : 0f;
+            float fx = e.isWindingUpSlam() ? (e.getSlamTargetX() - e.getX())
+                    : (e.isAggroed() ? (player.getX() - e.getX()) : -1f);
+            float fy = e.isWindingUpSlam() ? (e.getSlamTargetY() - e.getY())
+                    : (e.isAggroed() ? (player.getY() - e.getY()) : 0f);
+            float height = (e.isBoss() && e.isAlive() && e.isWindingUpSlam()) ? bossLeapHeight : 0f;
+            if (!e.isAlive() && !e.isBoss()) {
+                Float rem = corpseDecayTimers.get(e);
+                if (rem != null && rem < 1.2f) {
+                    // Gently sink corpse beneath the wet beach sand during final 1.2s
+                    height = -((1.2f - rem) / 1.2f) * 38f;
+                }
+            }
             actor.updateTransformAndPose(
-                    e.getX(), e.getY(), 0f,
+                    e.getX(), e.getY(), height,
                     fx, fy,
-                    e.isAggroed() && !e.isWindingUpSlam() && e.getStunTimer() <= 0f, e.getWalkCycle(),
+                    e.isAlive() && e.isAggroed() && !e.isWindingUpSlam() && e.getStunTimer() <= 0f, e.getWalkCycle(),
                     e.getAttackAnimTimer(), 0.24f,
-                    SkillType.HEAVY_STRIKE, false,
+                    SkillType.HEAVY_STRIKE, 1.0f,
+                    false,
                     e.getBossPhase(), e.isWindingUpSlam(), e.isAlive(), dt
             );
         }
@@ -1171,17 +1351,18 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         oceanScene.modelInstance.transform.idt().translate(0f, MathUtils.sin(stateTime * 1.4f) * 0.05f, surge * 0.5f);
         foamScene.modelInstance.transform.idt().translate(0f, 0f, surge);
 
-        // 4. Flickering dynamic brazier point lights + hero light + Hillock crimson rage light
+        // 4. Blazing flickering brazier firelights + Diablo hero Light Radius + Hillock crimson rage
         for (int i = 0; i < brazierLights.size(); i++) {
-            float fl = 0.85f + 0.15f * MathUtils.sin(stateTime * 12.7f + i * 2.3f);
+            float fl = 0.84f + 0.16f * MathUtils.sin(stateTime * 13.3f + i * 2.3f);
             Vector3 bp = brazierPositions.get(i);
-            brazierLights.get(i).set(1.0f, 0.46f, 0.10f, bp.x, bp.y, bp.z, 26f * fl);
+            brazierLights.get(i).set(1.0f, 0.38f, 0.08f, bp.x, bp.y + 0.2f, bp.z, 54f * fl);
         }
-        heroLight.set(0.92f, 0.72f, 0.48f, player.getX() * S, 2.8f + player.getLeapHeight() * S, -player.getY() * S, 16f);
+        float heroFl = 0.94f + 0.06f * MathUtils.sin(stateTime * 7.2f);
+        heroLight.set(1.0f, 0.64f, 0.34f, player.getX() * S, 3.0f + player.getLeapHeight() * S, -player.getY() * S, 35f * heroFl);
 
         if (hillock != null && hillock.isAlive() && hillock.getBossPhase() >= 2) {
             float pulse = 0.8f + 0.2f * MathUtils.sin(stateTime * 9f);
-            bossRageLight.set(1f, 0.16f, 0.08f, hillock.getX() * S, 2.4f, -hillock.getY() * S, 42f * pulse);
+            bossRageLight.set(1f, 0.14f, 0.06f, hillock.getX() * S, 2.5f, -hillock.getY() * S, 68f * pulse);
         } else {
             bossRageLight.intensity = 0f;
         }
@@ -1346,8 +1527,20 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
         GameAssets assets = game.getAssets();
 
+        // Deep Diablo/PoE gothic storm radial vignette framing the dark beach!
+        hudBatch.setColor(1f, 1f, 1f, 0.88f);
+        hudBatch.draw(assets.getHudVignetteTex(), 0, 0, sw, sh);
+
+        // Low-life crimson heartbeat vignette pulse
+        float lifeFrac = player.getLife() / Math.max(1f, player.getMaxLife());
+        if (lifeFrac < 0.35f && player.isAlive()) {
+            float pulse = (0.35f - lifeFrac) * 1.3f * (0.65f + 0.35f * MathUtils.sin(stateTime * 7.5f));
+            hudBatch.setColor(0.68f, 0.04f, 0.04f, pulse);
+            hudBatch.draw(assets.getHudVignetteTex(), 0, 0, sw, sh);
+        }
+
         // Subtle storm rain streaks & lightning flash over 3D scene
-        hudBatch.setColor(0.70f, 0.78f, 0.88f, 0.16f);
+        hudBatch.setColor(0.65f, 0.74f, 0.86f, 0.18f);
         for (int i = 0; i < 85; i++) {
             float rx = ((i * 107f - stateTime * 195f) % (sw + 200f) + (sw + 200f)) % (sw + 200f) - 100f;
             float ry = ((i * 139f - stateTime * 720f) % (sh + 120f) + (sh + 120f)) % (sh + 120f);
@@ -1588,13 +1781,16 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
     @Override
     public void dispose() {
-        Gdx.input.setInputProcessor(null);
-        sceneManager.dispose();
-        models.dispose();
-        if (diffuseCubemap != null) diffuseCubemap.dispose();
-        if (specularCubemap != null) specularCubemap.dispose();
-        if (brdfLUT != null) brdfLUT.dispose();
-        hudBatch.dispose();
-        shapes.dispose();
+        try {
+            if (Gdx.input != null) Gdx.input.setInputProcessor(null);
+            if (sceneManager != null) sceneManager.dispose();
+            models.dispose();
+            if (diffuseCubemap != null) diffuseCubemap.dispose();
+            if (specularCubemap != null) specularCubemap.dispose();
+            if (brdfLUT != null) brdfLUT.dispose();
+            hudBatch.dispose();
+            shapes.dispose();
+        } catch (Exception ignored) {
+        }
     }
 }
