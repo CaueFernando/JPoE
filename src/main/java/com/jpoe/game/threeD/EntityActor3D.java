@@ -156,6 +156,17 @@ public class EntityActor3D {
         scene.animationController.animate(clip, 0.25f, windowDur, 1, speed, null, 0.08f);
     }
 
+    /** Plays a full non-trimmed ranged/monster Attack clip (e.g., our 6-legged Scarab rear-up & venom spit!). */
+    public void triggerRangedEnemyAttack() {
+        if (!entry.externalGltf() || scene.animationController == null || attackAnimId == null) return;
+        Animation anim = scene.modelInstance.getAnimation(attackAnimId);
+        float dur = (anim != null && anim.duration > 0.1f) ? anim.duration : 1.0f;
+        float speed = 1.45f;
+        activeClip = attackAnimId;
+        actionHoldTimer = dur / speed;
+        scene.animationController.animate(attackAnimId, 0f, dur, 1, speed, null, 0.07f);
+    }
+
     public boolean hasDeathAnimation() {
         return entry.externalGltf() && deathAnimId != null;
     }

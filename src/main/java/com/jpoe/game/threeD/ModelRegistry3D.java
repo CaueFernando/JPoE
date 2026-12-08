@@ -80,15 +80,24 @@ public class ModelRegistry3D implements Disposable {
     private Model foamModel;
     private Model gemModel;
     private Model orbModel;
+    private Model fireOrbModel;
     private Model ringModel;
+    private Model ringGoldModel;
     private Model slashArcModel;
+    private Model slashCrimsonModel;
     private Model beamModel;
+    private Model bloodDropModel;
+    private Model venomDropModel;
+    private Model critSparkModel;
+    private Model debrisRockModel;
+    private Model craterModel;
+    private Model acidPuddleModel;
 
     public void loadAll(Texture sandTileTex, TwilightStrandMap map) {
         loadOrBuild("marauder", 2.15f, this::buildMarauderModel);
         loadOrBuild("zombie", 1.88f, this::buildZombieModel);
         loadOrBuild("zombie2", 1.94f, this::buildZombieModel);
-        loadOrBuild("spitter", 1.30f, this::buildSpitterModel);
+        loadOrBuild("spitter", 1.58f, this::buildSpitterModel);
         loadOrBuild("hillock", 3.60f, this::buildHillockModel);
         loadOrBuild("shipwreck", 5.80f, this::buildShipwreckModel);
         loadOrBuild("iron_gate", 5.60f, this::buildIronGateModel);
@@ -108,9 +117,18 @@ public class ModelRegistry3D implements Disposable {
         foamModel = track(buildFoamModel(map));
         gemModel = track(buildGemModel());
         orbModel = track(buildOrbModel());
-        ringModel = track(buildRingModel());
-        slashArcModel = track(buildSlashArcModel());
+        fireOrbModel = track(buildFireOrbModel());
+        ringModel = track(buildRingModel(1f, 0.28f, 0.10f, 0.80f));
+        ringGoldModel = track(buildRingModel(1f, 0.84f, 0.28f, 0.82f));
+        slashArcModel = track(buildSlashArcModel(1.0f, 0.72f, 0.26f, 1.0f, 0.30f, 0.08f));
+        slashCrimsonModel = track(buildSlashArcModel(1.0f, 0.24f, 0.14f, 0.78f, 0.06f, 0.04f));
         beamModel = track(buildLootBeamModel());
+        bloodDropModel = track(buildBloodDropModel());
+        venomDropModel = track(buildVenomDropModel());
+        critSparkModel = track(buildCritSparkModel());
+        debrisRockModel = track(buildDebrisRockModel());
+        craterModel = track(buildCraterModel());
+        acidPuddleModel = track(buildAcidPuddleModel());
     }
 
     public ModelEntry get(String key) {
@@ -856,54 +874,195 @@ public class ModelRegistry3D implements Disposable {
     private Model buildOrbModel() {
         ModelBuilder mb = new ModelBuilder();
         mb.begin();
-        Material m = pbrEmissive(0.45f, 0.98f, 0.25f, 0.45f, 0.98f, 0.25f, 0.2f);
-        MeshPartBuilder p = mb.part("orb", GL20.GL_TRIANGLES, ATTRS_PN, m);
-        SphereShapeBuilder.build(p, 0.65f, 0.65f, 0.65f, 10, 8);
+        Material core = pbrEmissive(0.75f, 1.0f, 0.45f, 0.65f, 1.0f, 0.30f, 0.15f);
+        Material aura = pbrTransparent(0.28f, 0.92f, 0.16f, 0.45f, 0.32f, 0.96f, 0.14f);
+        MeshPartBuilder pc = mb.part("orb_core", GL20.GL_TRIANGLES, ATTRS_PN, core);
+        SphereShapeBuilder.build(pc, 0.44f, 0.44f, 0.44f, 10, 8);
+        MeshPartBuilder pa = mb.part("orb_aura", GL20.GL_TRIANGLES, ATTRS_PN, aura);
+        SphereShapeBuilder.build(pa, 0.72f, 0.72f, 0.72f, 10, 8);
         return mb.end();
     }
 
-    private Model buildRingModel() {
+    private Model buildFireOrbModel() {
         ModelBuilder mb = new ModelBuilder();
         mb.begin();
-        Material m = pbrTransparent(1f, 0.28f, 0.12f, 0.72f, 1f, 0.28f, 0.12f);
-        MeshPartBuilder p = mb.part("ring", GL20.GL_TRIANGLES, ATTRS_PN, m);
-        int segs = 32;
-        float rIn = 0.86f;
-        float rOut = 1.0f;
+        Material core = pbrEmissive(1.0f, 0.82f, 0.30f, 1.0f, 0.75f, 0.18f, 0.15f);
+        Material aura = pbrTransparent(1.0f, 0.24f, 0.06f, 0.52f, 1.0f, 0.22f, 0.05f);
+        MeshPartBuilder pc = mb.part("forb_core", GL20.GL_TRIANGLES, ATTRS_PN, core);
+        SphereShapeBuilder.build(pc, 0.48f, 0.48f, 0.48f, 10, 8);
+        MeshPartBuilder pa = mb.part("forb_aura", GL20.GL_TRIANGLES, ATTRS_PN, aura);
+        SphereShapeBuilder.build(pa, 0.80f, 0.80f, 0.80f, 10, 8);
+        return mb.end();
+    }
+
+    private Model buildRingModel(float r, float g, float b, float alpha) {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material outer = pbrTransparent(
+                Math.min(1f, r * 1.15f), Math.min(1f, g * 1.25f + 0.18f), Math.min(1f, b * 1.2f + 0.10f),
+                alpha, r, g, b);
+        Material inner = pbrTransparent(r * 0.8f, g * 0.6f, b * 0.5f, alpha * 0.38f, r * 0.7f, g * 0.4f, b * 0.2f);
+        MeshPartBuilder po = mb.part("ring_outer", GL20.GL_TRIANGLES, ATTRS_PN, outer);
+        MeshPartBuilder pi = mb.part("ring_inner", GL20.GL_TRIANGLES, ATTRS_PN, inner);
+        int segs = 36;
         for (int i = 0; i < segs; i++) {
             float a0 = (i / (float) segs) * MathUtils.PI2;
             float a1 = ((i + 1) / (float) segs) * MathUtils.PI2;
-            Vector3 v0 = new Vector3(MathUtils.cos(a0) * rIn, 0.05f, MathUtils.sin(a0) * rIn);
-            Vector3 v1 = new Vector3(MathUtils.cos(a0) * rOut, 0.05f, MathUtils.sin(a0) * rOut);
-            Vector3 v2 = new Vector3(MathUtils.cos(a1) * rOut, 0.05f, MathUtils.sin(a1) * rOut);
-            Vector3 v3 = new Vector3(MathUtils.cos(a1) * rIn, 0.05f, MathUtils.sin(a1) * rIn);
-            p.rect(v0, v1, v2, v3, Vector3.Y);
+            float c0 = MathUtils.cos(a0), s0 = MathUtils.sin(a0);
+            float c1 = MathUtils.cos(a1), s1 = MathUtils.sin(a1);
+            // Bright crisp shockwave rim
+            po.rect(
+                    new Vector3(c0 * 0.88f, 0.07f, s0 * 0.88f),
+                    new Vector3(c0 * 1.00f, 0.05f, s0 * 1.00f),
+                    new Vector3(c1 * 1.00f, 0.05f, s1 * 1.00f),
+                    new Vector3(c1 * 0.88f, 0.07f, s1 * 0.88f),
+                    Vector3.Y);
+            // Softer trailing energy band
+            pi.rect(
+                    new Vector3(c0 * 0.62f, 0.04f, s0 * 0.62f),
+                    new Vector3(c0 * 0.88f, 0.07f, s0 * 0.88f),
+                    new Vector3(c1 * 0.88f, 0.07f, s1 * 0.88f),
+                    new Vector3(c1 * 0.62f, 0.04f, s1 * 0.62f),
+                    Vector3.Y);
         }
         return mb.end();
     }
 
-    private Model buildSlashArcModel() {
+    /** Multi-layered tapered ARPG blade crescent: hot white-gold leading edge + sweeping trail! */
+    private Model buildSlashArcModel(float er, float eg, float eb, float tr, float tg, float tb) {
         ModelBuilder mb = new ModelBuilder();
         mb.begin();
-        Material m = pbrTransparent(1f, 0.30f, 0.12f, 0.80f, 1f, 0.34f, 0.10f);
-        MeshPartBuilder p = mb.part("slash", GL20.GL_TRIANGLES, ATTRS_PN, m);
-        int segs = 18;
-        float startRad = -1.25f;
-        float endRad = 1.25f;
+        Material hotEdge = pbrTransparent(1.0f, 0.95f, 0.82f, 0.92f, er, eg, eb);
+        Material trail = pbrTransparent(tr, tg, tb, 0.56f, tr * 0.9f, tg * 0.8f, tb * 0.7f);
+        MeshPartBuilder pe = mb.part("slash_edge", GL20.GL_TRIANGLES, ATTRS_PN, hotEdge);
+        MeshPartBuilder pt = mb.part("slash_trail", GL20.GL_TRIANGLES, ATTRS_PN, trail);
+
+        int segs = 22;
+        float startRad = -1.42f;
+        float endRad = 1.42f;
         for (int i = 0; i < segs; i++) {
             float t0 = i / (float) segs;
             float t1 = (i + 1) / (float) segs;
             float a0 = MathUtils.lerp(startRad, endRad, t0);
             float a1 = MathUtils.lerp(startRad, endRad, t1);
-            float rIn0 = 0.50f + 0.15f * Math.abs(t0 - 0.5f);
-            float rIn1 = 0.50f + 0.15f * Math.abs(t1 - 0.5f);
-            float rOut = 1.0f;
-            // Arc opens forward along +Z
-            Vector3 v0 = new Vector3(MathUtils.sin(a0) * rIn0, 1.05f, MathUtils.cos(a0) * rIn0);
-            Vector3 v1 = new Vector3(MathUtils.sin(a0) * rOut, 1.05f, MathUtils.cos(a0) * rOut);
-            Vector3 v2 = new Vector3(MathUtils.sin(a1) * rOut, 1.05f, MathUtils.cos(a1) * rOut);
-            Vector3 v3 = new Vector3(MathUtils.sin(a1) * rIn1, 1.05f, MathUtils.cos(a1) * rIn1);
-            p.rect(v0, v1, v2, v3, Vector3.Y);
+            // Taper smoothly to razor-sharp tips at both ends of the crescent!
+            float w0 = MathUtils.sin(t0 * MathUtils.PI);
+            float w1 = MathUtils.sin(t1 * MathUtils.PI);
+            float rOut0 = 0.88f + 0.14f * w0;
+            float rOut1 = 0.88f + 0.14f * w1;
+            float rMid0 = rOut0 - 0.13f * w0;
+            float rMid1 = rOut1 - 0.13f * w1;
+            float rIn0 = rOut0 - 0.52f * w0;
+            float rIn1 = rOut1 - 0.52f * w1;
+
+            float y0 = 1.02f + (t0 - 0.5f) * 0.18f;
+            float y1 = 1.02f + (t1 - 0.5f) * 0.18f;
+
+            // Razor hot leading edge
+            pe.rect(
+                    new Vector3(MathUtils.sin(a0) * rMid0, y0, MathUtils.cos(a0) * rMid0),
+                    new Vector3(MathUtils.sin(a0) * rOut0, y0 + 0.02f, MathUtils.cos(a0) * rOut0),
+                    new Vector3(MathUtils.sin(a1) * rOut1, y1 + 0.02f, MathUtils.cos(a1) * rOut1),
+                    new Vector3(MathUtils.sin(a1) * rMid1, y1, MathUtils.cos(a1) * rMid1),
+                    Vector3.Y);
+            // Sweeping translucent energy wake
+            pt.rect(
+                    new Vector3(MathUtils.sin(a0) * rIn0, y0 - 0.03f, MathUtils.cos(a0) * rIn0),
+                    new Vector3(MathUtils.sin(a0) * rMid0, y0, MathUtils.cos(a0) * rMid0),
+                    new Vector3(MathUtils.sin(a1) * rMid1, y1, MathUtils.cos(a1) * rMid1),
+                    new Vector3(MathUtils.sin(a1) * rIn1, y1 - 0.03f, MathUtils.cos(a1) * rIn1),
+                    Vector3.Y);
+        }
+        return mb.end();
+    }
+
+    private Model buildBloodDropModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material blood = pbrEmissive(0.46f, 0.03f, 0.03f, 0.16f, 0.01f, 0.01f, 0.22f);
+        MeshPartBuilder p = mb.part("blood", GL20.GL_TRIANGLES, ATTRS_PN, blood);
+        SphereShapeBuilder.build(p, 0.14f, 0.10f, 0.20f, 6, 5);
+        return mb.end();
+    }
+
+    private Model buildVenomDropModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material venom = pbrEmissive(0.32f, 0.96f, 0.18f, 0.28f, 0.95f, 0.14f, 0.20f);
+        MeshPartBuilder p = mb.part("venom_drop", GL20.GL_TRIANGLES, ATTRS_PN, venom);
+        SphereShapeBuilder.build(p, 0.15f, 0.11f, 0.22f, 6, 5);
+        return mb.end();
+    }
+
+    private Model buildCritSparkModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material spark = pbrEmissive(1.0f, 0.94f, 0.55f, 1.0f, 0.85f, 0.28f, 0.10f);
+        MeshPartBuilder p = mb.part("spark", GL20.GL_TRIANGLES, ATTRS_PN, spark);
+        BoxShapeBuilder.build(p, 0f, 0f, 0f, 0.06f, 0.06f, 0.34f);
+        return mb.end();
+    }
+
+    private Model buildDebrisRockModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material slate = pbr(0.18f, 0.18f, 0.19f, 0.06f, 0.86f);
+        MeshPartBuilder p = mb.part("debris", GL20.GL_TRIANGLES, ATTRS_PN, slate);
+        ConeShapeBuilder.build(p, 0.24f, 0.28f, 0.20f, 5);
+        return mb.end();
+    }
+
+    /** Jagged dark impact fissure & ember cracks decal left on the ground by Leap Slam / Boss Slam! */
+    private Model buildCraterModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material scorch = pbrTransparent(0.05f, 0.04f, 0.04f, 0.78f, 0.02f, 0.01f, 0.01f);
+        Material crack = pbrTransparent(1.0f, 0.34f, 0.08f, 0.72f, 0.95f, 0.28f, 0.05f);
+        MeshPartBuilder ps = mb.part("crater_scorch", GL20.GL_TRIANGLES, ATTRS_PN, scorch);
+        MeshPartBuilder pc = mb.part("crater_cracks", GL20.GL_TRIANGLES, ATTRS_PN, crack);
+
+        int segs = 14;
+        Vector3 center = new Vector3(0f, 0.032f, 0f);
+        for (int i = 0; i < segs; i++) {
+            float a0 = (i / (float) segs) * MathUtils.PI2;
+            float a1 = ((i + 1) / (float) segs) * MathUtils.PI2;
+            float r0 = (i % 2 == 0) ? 0.95f : 0.74f;
+            float r1 = ((i + 1) % 2 == 0) ? 0.95f : 0.74f;
+            ps.triangle(
+                    center,
+                    new Vector3(MathUtils.cos(a0) * r0, 0.032f, MathUtils.sin(a0) * r0),
+                    new Vector3(MathUtils.cos(a1) * r1, 0.032f, MathUtils.sin(a1) * r1));
+        }
+        // 7 glowing radial fracture spikes
+        for (int i = 0; i < 7; i++) {
+            float ang = (i / 7f) * MathUtils.PI2 + 0.18f;
+            float c = MathUtils.cos(ang), s = MathUtils.sin(ang);
+            float px = -s * 0.06f, pz = c * 0.06f;
+            pc.triangle(
+                    new Vector3(px, 0.042f, pz),
+                    new Vector3(-px, 0.042f, -pz),
+                    new Vector3(c * 1.12f, 0.042f, s * 1.12f));
+        }
+        return mb.end();
+    }
+
+    /** Organic glowing toxic green acid puddle left by Scarab venom impacts & kills! */
+    private Model buildAcidPuddleModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material acid = pbrTransparent(0.24f, 0.88f, 0.16f, 0.64f, 0.22f, 0.82f, 0.12f);
+        MeshPartBuilder p = mb.part("acid_puddle", GL20.GL_TRIANGLES, ATTRS_PN, acid);
+        int segs = 16;
+        Vector3 center = new Vector3(0f, 0.036f, 0f);
+        for (int i = 0; i < segs; i++) {
+            float a0 = (i / (float) segs) * MathUtils.PI2;
+            float a1 = ((i + 1) / (float) segs) * MathUtils.PI2;
+            float r0 = 0.82f + 0.18f * MathUtils.sin(i * 2.3f);
+            float r1 = 0.82f + 0.18f * MathUtils.sin((i + 1) * 2.3f);
+            p.triangle(
+                    center,
+                    new Vector3(MathUtils.cos(a0) * r0, 0.036f, MathUtils.sin(a0) * r0),
+                    new Vector3(MathUtils.cos(a1) * r1, 0.036f, MathUtils.sin(a1) * r1));
         }
         return mb.end();
     }

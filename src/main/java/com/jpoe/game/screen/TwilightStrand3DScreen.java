@@ -74,8 +74,21 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
     private static class Vfx3D {
         Scene scene;
-        float x, y, z, yawDeg, maxScale, life, maxLife;
+        float x, y, z, yawDeg, rollDeg, sweepDeg, maxScale, life, maxLife, delayTimer;
         boolean expandRing;
+        boolean groundDecal;
+        boolean added;
+    }
+
+    private static class Particle3D {
+        Scene scene;
+        float x, y, z;
+        float vx, vy, vz;
+        float gravity;
+        float rotY, rotX, spinY, spinX;
+        float baseScale;
+        float life, maxLife;
+        boolean bounceGround;
     }
 
     private static class FloatingText3D {
@@ -108,6 +121,14 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private final List<Vector3> brazierPositions = new ArrayList<>();
     private PointLightEx heroLight;
     private PointLightEx bossRageLight;
+    private PointLightEx impactFlashLight;
+    private PointLightEx projectileLight;
+    private final Vector3 impactFlashPos = new Vector3();
+    private final Color impactFlashColor = new Color(1f, 0.8f, 0.35f, 1f);
+    private float impactFlashTimer;
+    private float impactFlashMax = 0.12f;
+    private float impactFlashPeak = 80f;
+    private float projectileTrailTimer;
 
     // 3D Scene bindings
     private Scene oceanScene;
@@ -126,6 +147,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private final Map<GroundLoot, Scene> lootGemScenes = new HashMap<>();
     private final Map<GroundLoot, Scene> lootBeamScenes = new HashMap<>();
     private final List<Vfx3D> activeVfx = new ArrayList<>();
+    private final List<Particle3D> activeParticles = new ArrayList<>();
     private final List<FloatingText3D> floatingTexts = new ArrayList<>();
     private final List<PendingSkillHit> pendingHits = new ArrayList<>();
 
@@ -197,7 +219,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
         PBRShaderConfig config = PBRShaderProvider.createDefaultConfig();
         config.numDirectionalLights = 1;
-        config.numPointLights = 6;
+        config.numPointLights = 8;
         config.numBones = 76;
         DepthShader.Config depthConfig = PBRShaderProvider.createDefaultDepthConfig();
         depthConfig.numBones = 76;
@@ -239,6 +261,14 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         bossRageLight = new PointLightEx();
         bossRageLight.set(1f, 0.14f, 0.06f, 0f, -20f, 0f, 0f);
         sceneManager.environment.add(bossRageLight);
+
+        impactFlashLight = new PointLightEx();
+        impactFlashLight.set(1f, 0.78f, 0.32f, 0f, -20f, 0f, 0f);
+        sceneManager.environment.add(impactFlashLight);
+
+        projectileLight = new PointLightEx();
+        projectileLight.set(0.35f, 1f, 0.20f, 0f, -20f, 0f, 0f);
+        sceneManager.environment.add(projectileLight);
 
         // Load drop-in .glb models (if present in ./models/) + procedural PBR fallbacks
         models.loadAll(game.getAssets().getSandTileTex(), map);
@@ -315,7 +345,10 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         for (Scene s : projectileScenes.values()) sceneManager.removeScene(s);
         for (Scene s : lootGemScenes.values()) sceneManager.removeScene(s);
         for (Scene s : lootBeamScenes.values()) sceneManager.removeScene(s);
-        for (Vfx3D v : activeVfx) sceneManager.removeScene(v.scene);
+        for (Vfx3D v : activeVfx) {
+            if (v.added) sceneManager.removeScene(v.scene);
+        }
+        for (Particle3D p : activeParticles) sceneManager.removeScene(p.scene);
 
         enemyActors.clear();
         corpseDecayTimers.clear();
@@ -323,6 +356,8 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         lootGemScenes.clear();
         lootBeamScenes.clear();
         activeVfx.clear();
+        activeParticles.clear();
+        impactFlashTimer = 0f;
         floatingTexts.clear();
         pendingHits.clear();
         enemies.clear();
@@ -775,7 +810,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
             if (h.skill == SkillType.HEAVY_STRIKE) {
                 float yaw = MathUtils.atan2(player.getFacingX(), -player.getFacingY()) * MathUtils.radiansToDegrees;
-                spawnVfxSlash(player.getX(), player.getY(), yaw, 1.85f, 0.17f);
+                spawnVfxSlash(player.getX(), player.getY(), yaw, -20f, 52f, 1.95f, 0.18f, 0f, false);
                 if (h.targetEnemy != null && h.targetEnemy.isAlive()) {
                     float reach = balance.getSkills().getHeavyStrike().getRange() + h.targetEnemy.getRadius() + 28f;
                     if (dist(player.getX(), player.getY(), h.targetEnemy.getX(), h.targetEnemy.getY()) <= reach) {
@@ -789,8 +824,16 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 float yaw = MathUtils.atan2(player.getFacingX(), -player.getFacingY()) * MathUtils.radiansToDegrees;
 
                 game.getAssets().getSounds().play(game.getAssets().getSounds().getCleave(), 0.65f);
-                spawnVfxSlash(player.getX(), player.getY(), yaw, cfg.getRange() * S * 1.08f, 0.26f);
-                spawnVfxRing(player.getX(), player.getY(), cfg.getRange() * S * 0.92f, 0.28f);
+                // Signature PoE double crossed X-slash arcs + sweeping shockwave + fiery spark spray!
+                float arcRad = cfg.getRange() * S * 1.12f;
+                spawnVfxSlash(player.getX(), player.getY(), yaw - 14f, +18f, 68f, arcRad, 0.25f, 0f, false);
+                spawnVfxSlash(player.getX(), player.getY(), yaw + 14f, -18f, -68f, arcRad * 1.05f, 0.25f, 0.045f, true);
+                spawnVfxRing(player.getX(), player.getY(), cfg.getRange() * S * 0.94f, 0.28f, false);
+                triggerImpactFlash(player.getX() + player.getFacingX() * 48f, player.getY() + player.getFacingY() * 48f,
+                        1.0f, 0.44f, 0.14f, 88f, 0.14f);
+                spawnParticleBurst(models.getCritSparkModel(),
+                        player.getX() + player.getFacingX() * 42f, player.getY() + player.getFacingY() * 42f, 1.05f,
+                        player.getFacingX(), player.getFacingY(), 7, 5.2f, 2.2f, 0.28f, 0.85f, false);
 
                 float halfArc = (cfg.getArcDegrees() * 0.5f) * MathUtils.degreesToRadians;
                 boolean hitAny = false;
@@ -848,8 +891,18 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private void executeLeapSlamImpact() {
         var cfg = balance.getSkills().getLeapSlam();
         game.getAssets().getSounds().play(game.getAssets().getSounds().getLeapSlam(), 0.80f);
-        addScreenShake(0.55f);
-        spawnVfxRing(player.getX(), player.getY(), cfg.getImpactRadius() * S * 1.15f, 0.36f);
+        addScreenShake(0.58f);
+
+        float radM = cfg.getImpactRadius() * S;
+        // Double shockwave + cracked ground fissure crater + erupting slate/sand debris + blazing flash!
+        spawnVfxRing(player.getX(), player.getY(), radM * 1.18f, 0.38f, false);
+        spawnVfxRing(player.getX(), player.getY(), radM * 0.72f, 0.26f, true);
+        spawnGroundDecal(models.getCraterModel(), player.getX(), player.getY(), radM * 0.88f, 4.0f);
+        spawnParticleBurst(models.getDebrisRockModel(), player.getX(), player.getY(), 0.25f,
+                0f, 0f, 15, 5.4f, 6.8f, 0.78f, 1.05f, true);
+        spawnParticleBurst(models.getCritSparkModel(), player.getX(), player.getY(), 0.45f,
+                0f, 0f, 10, 6.5f, 4.5f, 0.32f, 1.0f, false);
+        triggerImpactFlash(player.getX(), player.getY(), 1.0f, 0.56f, 0.16f, 145f, 0.22f);
 
         for (Enemy e : enemies) {
             if (!e.isAlive()) continue;
@@ -865,19 +918,39 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         float dx = enemy.getX() - player.getX();
         float dy = enemy.getY() - player.getY();
         float d = Math.max(1f, (float) Math.sqrt(dx * dx + dy * dy));
-        enemy.applyDamage(dmg.amount(), (dx / d) * knockback, (dy / d) * knockback);
+        float dirX = dx / d;
+        float dirY = dy / d;
+        enemy.applyDamage(dmg.amount(), dirX * knockback, dirY * knockback);
         player.applyLifeLeech(dmg.amount());
         totalDamageDealt += Math.round(dmg.amount());
+
+        boolean isScarab = enemy.getType() == EnemyType.SAND_SPITTER;
+        float hitY = enemy.isBoss() ? 1.85f : (isScarab ? 0.65f : 1.18f);
+
+        // Directional 3D ballistic gore (dark crimson blood on zombies/boss, toxic green ichor on Scarab!)
+        spawnParticleBurst(isScarab ? models.getVenomDropModel() : models.getBloodDropModel(),
+                enemy.getX(), enemy.getY(), hitY, dirX, dirY,
+                dmg.critical() ? 12 : 7, dmg.critical() ? 5.2f : 3.8f, 3.6f, 0.58f,
+                enemy.isBoss() ? 1.35f : 1.0f, true);
 
         float textH = enemy.isBoss() ? 3.8f : 2.3f;
         if (dmg.critical()) {
             game.getAssets().getSounds().play(game.getAssets().getSounds().getCritHit(), 0.65f);
             spawnFloatingText3D(enemy.getX(), enemy.getY(), textH, Math.round(dmg.amount()) + "!", new Color(1f, 0.90f, 0.24f, 1f), 1.35f);
+            // Blazing golden critical spark explosion + dramatic dynamic light flash!
+            spawnParticleBurst(models.getCritSparkModel(), enemy.getX(), enemy.getY(), hitY,
+                    dirX, dirY, 13, 7.2f, 4.4f, 0.34f, 1.15f, false);
+            spawnVfxRing(enemy.getX(), enemy.getY(), enemy.isBoss() ? 2.4f : 1.25f, 0.24f, true);
+            triggerImpactFlash(enemy.getX(), enemy.getY(), 1.0f, 0.88f, 0.32f, 120f, 0.16f);
             addScreenShake(0.32f);
             hitStopTimer = 0.032f;
         } else {
             game.getAssets().getSounds().play(game.getAssets().getSounds().getHitMeaty(), 0.55f);
             spawnFloatingText3D(enemy.getX(), enemy.getY(), textH, String.valueOf(Math.round(dmg.amount())), Color.WHITE, 1.0f);
+            spawnParticleBurst(models.getCritSparkModel(), enemy.getX(), enemy.getY(), hitY,
+                    dirX, dirY, 4, 4.6f, 2.8f, 0.22f, 0.72f, false);
+            triggerImpactFlash(enemy.getX(), enemy.getY(),
+                    isScarab ? 0.40f : 1.0f, isScarab ? 1.0f : 0.42f, isScarab ? 0.20f : 0.16f, 58f, 0.10f);
             addScreenShake(0.14f);
         }
 
@@ -903,7 +976,10 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         hitStopTimer = 0.065f;
         addScreenShake(0.65f);
         game.getAssets().getSounds().play(game.getAssets().getSounds().getHillockRoar(), 0.85f);
-        spawnVfxRing(boss.getX(), boss.getY(), 5.0f, 0.55f);
+        spawnVfxRing(boss.getX(), boss.getY(), 5.0f, 0.55f, false);
+        spawnParticleBurst(models.getCritSparkModel(), boss.getX(), boss.getY(), 2.0f,
+                0f, 0f, 18, 7.5f, 6.0f, 0.52f, 1.35f, false);
+        triggerImpactFlash(boss.getX(), boss.getY(), 1f, 0.16f, 0.06f, 170f, 0.35f);
         spawnFloatingText3D(boss.getX(), boss.getY(), 4.2f, "+" + Math.round(heal) + " RAGE!", new Color(1f, 0.32f, 0.20f, 1f), 1.4f);
         showBanner("HILLOCK ENRAGES — PHASE II UNDYING FURY!", 3.8f);
     }
@@ -915,7 +991,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         if (actor != null) {
             if (actor.hasDeathAnimation()) {
                 actor.triggerDeathAnimation();
-                // Regular zombies linger on the beach for 6.5s (playing full Death + lying fallen), then sink into the sand!
+                // Regular mobs (Zombies & Scarabs!) linger for 6.5s playing full Death, then sink into the sand!
                 if (!enemy.isBoss()) {
                     corpseDecayTimers.put(enemy, 6.5f);
                 }
@@ -927,11 +1003,31 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         if (enemy.isBoss()) {
             bossLeapHeight = 0f;
         }
-        spawnVfxRing(enemy.getX(), enemy.getY(), enemy.isBoss() ? 5.2f : 1.5f, 0.42f);
+        boolean isScarab = enemy.getType() == EnemyType.SAND_SPITTER;
+        spawnVfxRing(enemy.getX(), enemy.getY(), enemy.isBoss() ? 5.2f : 1.55f, 0.42f, false);
+        if (isScarab) {
+            // Toxic Scarab ichor burst + glowing acid pool beneath its flipped armored shell!
+            spawnGroundDecal(models.getAcidPuddleModel(), enemy.getX(), enemy.getY(), 1.35f, 4.8f);
+            spawnParticleBurst(models.getVenomDropModel(), enemy.getX(), enemy.getY(), 0.75f,
+                    0f, 0f, 16, 4.8f, 4.6f, 0.72f, 1.25f, true);
+            triggerImpactFlash(enemy.getX(), enemy.getY(), 0.30f, 1.0f, 0.18f, 75f, 0.22f);
+        } else {
+            spawnParticleBurst(models.getBloodDropModel(), enemy.getX(), enemy.getY(),
+                    enemy.isBoss() ? 2.1f : 1.1f, 0f, 0f,
+                    enemy.isBoss() ? 24 : 14, enemy.isBoss() ? 6.5f : 4.2f, 4.8f, 0.78f,
+                    enemy.isBoss() ? 1.6f : 1.15f, true);
+            if (enemy.isBoss()) {
+                spawnGroundDecal(models.getCraterModel(), enemy.getX(), enemy.getY(), 3.2f, 6.5f);
+                triggerImpactFlash(enemy.getX(), enemy.getY(), 1.0f, 0.28f, 0.10f, 180f, 0.35f);
+            }
+        }
 
         if (player.gainXp(enemy.getXpReward())) {
             game.getAssets().getSounds().play(game.getAssets().getSounds().getLevelUp(), 0.72f);
-            spawnVfxRing(player.getX(), player.getY(), 3.6f, 0.55f);
+            spawnVfxRing(player.getX(), player.getY(), 3.6f, 0.55f, true);
+            spawnParticleBurst(models.getCritSparkModel(), player.getX(), player.getY(), 0.6f,
+                    0f, 0f, 18, 3.8f, 7.2f, 0.75f, 1.1f, false);
+            triggerImpactFlash(player.getX(), player.getY(), 1.0f, 0.86f, 0.30f, 130f, 0.30f);
             spawnFloatingText3D(player.getX(), player.getY(), 2.8f, "LEVEL " + player.getLevel() + "!", new Color(1f, 0.90f, 0.35f, 1f), 1.45f);
         }
 
@@ -958,7 +1054,10 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         chest.setOpened(true);
         player.grantBonusPassivePoint();
         game.getAssets().getSounds().play(game.getAssets().getSounds().getLootRare(), 0.70f);
-        spawnVfxRing(chest.getX(), chest.getY(), 2.8f, 0.45f);
+        spawnVfxRing(chest.getX(), chest.getY(), 2.8f, 0.45f, true);
+        spawnParticleBurst(models.getCritSparkModel(), chest.getX(), chest.getY(), 0.8f,
+                0f, 0f, 14, 3.6f, 6.2f, 0.65f, 1.0f, false);
+        triggerImpactFlash(chest.getX(), chest.getY(), 1.0f, 0.84f, 0.32f, 110f, 0.25f);
         spawnFloatingText3D(player.getX(), player.getY(), 3.0f, "+1 PASSIVE POINT!", new Color(0.35f, 0.96f, 0.85f, 1f), 1.25f);
         for (Item item : game.getLootService().rollShipwreckCacheLoot()) {
             spawnGroundLoot(item, chest.getX(), chest.getY(), true);
@@ -1006,7 +1105,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 0.65f);
         spawnFloatingText3D(player.getX(), player.getY(), 2.6f, msg, gl.getItem().getRarity().getTextColor(), 1.05f);
         if (isGem) {
-            spawnVfxRing(player.getX(), player.getY(), 2.6f, 0.42f);
+            spawnVfxRing(player.getX(), player.getY(), 2.6f, 0.42f, true);
             showBanner(msg, 3.6f);
         }
     }
@@ -1112,7 +1211,15 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
                 float sx = boss.getSlamTargetX();
                 float sy = boss.getSlamTargetY();
-                spawnVfxRing(sx, sy, boss.getSlamRadius() * S * 1.15f, 0.45f);
+                float bossRadM = boss.getSlamRadius() * S;
+                spawnVfxRing(sx, sy, bossRadM * 1.18f, 0.48f, false);
+                spawnVfxRing(sx, sy, bossRadM * 0.72f, 0.32f, true);
+                spawnGroundDecal(models.getCraterModel(), sx, sy, bossRadM * 0.92f, 4.8f);
+                spawnParticleBurst(models.getDebrisRockModel(), sx, sy, 0.35f,
+                        0f, 0f, 18, 6.2f, 7.8f, 0.88f, 1.35f, true);
+                spawnParticleBurst(models.getCritSparkModel(), sx, sy, 0.55f,
+                        0f, 0f, 14, 7.4f, 5.2f, 0.42f, 1.25f, false);
+                triggerImpactFlash(sx, sy, 1.0f, 0.30f, 0.08f, 165f, 0.28f);
 
                 if (dist(player.getX(), player.getY(), sx, sy) <= boss.getSlamRadius() + player.getRadius() && !player.isLeaping()) {
                     damagePlayer(boss.getMinDamage(), boss.getMaxDamage(), cfg.getSlamDamageMultiplier(), sx, sy, 220f);
@@ -1178,19 +1285,26 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
     private void fireSpitterAcid(Enemy e, float dx, float dy, float d) {
         e.setAttackTimer(e.getAttackCooldown());
-        e.setAttackAnimTimer(0.25f);
+        e.setAttackAnimTimer(0.45f);
+        EntityActor3D actor = enemyActors.get(e);
+        if (actor != null) {
+            actor.triggerRangedEnemyAttack();
+        }
         float spd = balance.getEnemies().getSandSpitter().getProjectileSpeed();
         float nx = dx / Math.max(1f, d);
         float ny = dy / Math.max(1f, d);
-        spawnProjectile(e.getX() + nx * 20f, e.getY() + ny * 14f, nx * spd, ny * spd,
+        spawnProjectile(e.getX() + nx * 24f, e.getY() + ny * 18f, nx * spd, ny * spd,
                 12f, e.getMinDamage(), e.getMaxDamage(), 1.85f, new Color(0.45f, 0.96f, 0.25f, 1f));
+        spawnParticleBurst(models.getVenomDropModel(), e.getX() + nx * 24f, e.getY() + ny * 18f, 0.85f,
+                nx, ny, 4, 3.2f, 1.8f, 0.32f, 0.65f, false);
         game.getAssets().getSounds().play(game.getAssets().getSounds().getSpitterShoot(), 0.42f);
     }
 
     private void spawnProjectile(float x, float y, float vx, float vy, float radius, float minDmg, float maxDmg, float life, Color color) {
         Projectile p = new Projectile(x, y, vx, vy, radius, minDmg, maxDmg, life, color);
         projectiles.add(p);
-        Scene sc = new Scene(models.getOrbModel());
+        boolean isFire = color.r > 0.8f && color.g < 0.5f;
+        Scene sc = new Scene(isFire ? models.getFireOrbModel() : models.getOrbModel());
         projectileScenes.put(p, sc);
         sceneManager.addScene(sc);
     }
@@ -1204,8 +1318,14 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         float dx = player.getX() - srcX;
         float dy = player.getY() - srcY;
         float d = Math.max(1f, (float) Math.sqrt(dx * dx + dy * dy));
-        player.setKnockVx(player.getKnockVx() + (dx / d) * kb);
-        player.setKnockVy(player.getKnockVy() + (dy / d) * kb);
+        float dirX = dx / d;
+        float dirY = dy / d;
+        player.setKnockVx(player.getKnockVx() + dirX * kb);
+        player.setKnockVy(player.getKnockVy() + dirY * kb);
+
+        spawnParticleBurst(models.getBloodDropModel(), player.getX(), player.getY(), 1.25f,
+                dirX, dirY, 7, 3.8f, 3.2f, 0.52f, 0.95f, true);
+        triggerImpactFlash(player.getX(), player.getY(), 1.0f, 0.16f, 0.10f, 55f, 0.12f);
 
         spawnFloatingText3D(player.getX(), player.getY(), 2.6f, "-" + Math.round(finalDmg), new Color(1f, 0.26f, 0.24f, 1f), 1.1f);
         if (!player.isAlive() && !runRecorded) {
@@ -1215,11 +1335,22 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     }
 
     private void updateProjectiles(float dt) {
+        projectileTrailTimer -= dt;
+        boolean emitTrail = false;
+        if (projectileTrailTimer <= 0f) {
+            projectileTrailTimer = 0.048f;
+            emitTrail = true;
+        }
         Iterator<Projectile> it = projectiles.iterator();
         while (it.hasNext()) {
             Projectile p = it.next();
+            boolean isFire = p.getColor().r > 0.8f && p.getColor().g < 0.5f;
             p.setLifeTimer(p.getLifeTimer() - dt);
             if (p.getLifeTimer() <= 0f || !p.isAlive()) {
+                if (!isFire) {
+                    spawnGroundDecal(models.getAcidPuddleModel(), p.getX(), p.getY(), 0.92f, 2.2f);
+                    spawnParticleBurst(models.getVenomDropModel(), p.getX(), p.getY(), 0.45f, 0f, 0f, 5, 2.8f, 2.5f, 0.42f, 0.75f, true);
+                }
                 Scene sc = projectileScenes.remove(p);
                 if (sc != null) sceneManager.removeScene(sc);
                 it.remove();
@@ -1231,8 +1362,20 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             if (sc != null) {
                 sc.modelInstance.transform.idt().translate(p.getX() * S, 1.05f, -p.getY() * S).rotate(Vector3.Y, stateTime * 220f);
             }
+            if (emitTrail && activeParticles.size() < 90) {
+                spawnParticleBurst(isFire ? models.getCritSparkModel() : models.getVenomDropModel(),
+                        p.getX(), p.getY(), 1.02f, 0f, 0f, 1, 0.7f, 0.5f, 0.24f, 0.52f, false);
+            }
             if (!player.isLeaping() && dist(p.getX(), p.getY(), player.getX(), player.getY()) <= p.getRadius() + player.getRadius()) {
                 damagePlayer(p.getMinDamage(), p.getMaxDamage(), 1f, p.getX(), p.getY(), 55f);
+                if (isFire) {
+                    spawnParticleBurst(models.getCritSparkModel(), p.getX(), p.getY(), 1.05f, 0f, 0f, 9, 5.2f, 3.8f, 0.34f, 0.95f, false);
+                    triggerImpactFlash(p.getX(), p.getY(), 1.0f, 0.38f, 0.08f, 75f, 0.14f);
+                } else {
+                    spawnGroundDecal(models.getAcidPuddleModel(), p.getX(), p.getY(), 1.05f, 2.6f);
+                    spawnParticleBurst(models.getVenomDropModel(), p.getX(), p.getY(), 1.05f, 0f, 0f, 9, 4.2f, 3.4f, 0.50f, 0.90f, true);
+                    triggerImpactFlash(p.getX(), p.getY(), 0.30f, 1.0f, 0.18f, 65f, 0.14f);
+                }
                 if (sc != null) {
                     projectileScenes.remove(p);
                     sceneManager.removeScene(sc);
@@ -1335,10 +1478,16 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                     height = -((1.2f - rem) / 1.2f) * 38f;
                 }
             }
+            float distToPlayer = dist(e.getX(), e.getY(), player.getX(), player.getY());
+            boolean enemyMoving = e.isAlive() && e.isAggroed() && !e.isWindingUpSlam()
+                    && e.getStunTimer() <= 0f && e.getPhaseTransitionTimer() <= 0f
+                    && (e.getType() == EnemyType.SAND_SPITTER
+                        ? (distToPlayer > e.getAttackRange() || distToPlayer < 120f)
+                        : (distToPlayer > e.getAttackRange()));
             actor.updateTransformAndPose(
                     e.getX(), e.getY(), height,
                     fx, fy,
-                    e.isAlive() && e.isAggroed() && !e.isWindingUpSlam() && e.getStunTimer() <= 0f, e.getWalkCycle(),
+                    enemyMoving, e.getWalkCycle(),
                     e.getAttackAnimTimer(), 0.24f,
                     SkillType.HEAVY_STRIKE, 1.0f,
                     false,
@@ -1365,6 +1514,26 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             bossRageLight.set(1f, 0.14f, 0.06f, hillock.getX() * S, 2.5f, -hillock.getY() * S, 68f * pulse);
         } else {
             bossRageLight.intensity = 0f;
+        }
+
+        // Dynamic impact flash light (crits, cleave sparks, leap slam, acid bursts!)
+        if (impactFlashTimer > 0f) {
+            impactFlashTimer = Math.max(0f, impactFlashTimer - dt);
+            float t = impactFlashTimer / Math.max(0.01f, impactFlashMax);
+            impactFlashLight.set(impactFlashColor.r, impactFlashColor.g, impactFlashColor.b,
+                    impactFlashPos.x, impactFlashPos.y, impactFlashPos.z, impactFlashPeak * t * t);
+        } else {
+            impactFlashLight.intensity = 0f;
+        }
+
+        // Active projectile dynamic glow light across the wet beach!
+        if (!projectiles.isEmpty()) {
+            Projectile p = projectiles.get(projectiles.size() - 1);
+            boolean isFire = p.getColor().r > 0.8f && p.getColor().g < 0.5f;
+            projectileLight.set(isFire ? 1.0f : 0.35f, isFire ? 0.36f : 1.0f, isFire ? 0.08f : 0.18f,
+                    p.getX() * S, 1.35f, -p.getY() * S, isFire ? 42f : 32f);
+        } else {
+            projectileLight.intensity = 0f;
         }
 
         // 5. Move indicator ring & Hillock Slam telegraph ring
@@ -1408,10 +1577,18 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             gateScene.modelInstance.calculateTransforms();
         }
 
-        // 7. Update transient 3D VFX (slash arcs, shockwaves)
+        // 7. Update transient 3D VFX (slash arcs, shockwaves, ground craters & acid puddles)
         Iterator<Vfx3D> vi = activeVfx.iterator();
         while (vi.hasNext()) {
             Vfx3D v = vi.next();
+            if (v.delayTimer > 0f) {
+                v.delayTimer -= dt;
+                continue;
+            }
+            if (!v.added) {
+                sceneManager.addScene(v.scene);
+                v.added = true;
+            }
             v.life -= dt;
             if (v.life <= 0f) {
                 sceneManager.removeScene(v.scene);
@@ -1419,11 +1596,64 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 continue;
             }
             float progress = 1f - (v.life / v.maxLife);
-            float sc = v.expandRing ? v.maxScale * (0.20f + 0.80f * progress) : v.maxScale * (0.75f + 0.30f * progress);
-            v.scene.modelInstance.transform.idt()
-                    .translate(v.x, v.y, v.z)
-                    .rotate(Vector3.Y, v.yawDeg)
-                    .scale(sc, 1f, sc);
+            if (v.groundDecal) {
+                // Pop in rapidly, hold steady on the wet sand, then smoothly shrink away during final 30%
+                float pop = Math.min(1f, progress / 0.06f);
+                float fade = progress > 0.70f ? (1f - (progress - 0.70f) / 0.30f) : 1f;
+                float sc = Math.max(0.01f, v.maxScale * pop * fade);
+                v.scene.modelInstance.transform.idt()
+                        .translate(v.x, v.y, v.z)
+                        .rotate(Vector3.Y, v.yawDeg)
+                        .scale(sc, 1f, sc);
+            } else if (v.expandRing) {
+                float ease = 1f - (1f - progress) * (1f - progress);
+                float sc = v.maxScale * (0.18f + 0.86f * ease);
+                float yFlat = Math.max(0.05f, 1f - progress * 0.85f);
+                v.scene.modelInstance.transform.idt()
+                        .translate(v.x, v.y, v.z)
+                        .rotate(Vector3.Y, v.yawDeg)
+                        .scale(sc, yFlat, sc);
+            } else {
+                // Sweeping blade crescent: expands & rotates briskly along its cut plane, then thins out!
+                float sweepYaw = v.yawDeg + (progress - 0.35f) * v.sweepDeg;
+                float sc = v.maxScale * (0.72f + 0.38f * progress) * (progress > 0.72f ? (1f - (progress - 0.72f) / 0.28f) : 1f);
+                v.scene.modelInstance.transform.idt()
+                        .translate(v.x, v.y, v.z)
+                        .rotate(Vector3.Y, sweepYaw)
+                        .rotate(Vector3.Z, v.rollDeg)
+                        .scale(Math.max(0.01f, sc), 1f, Math.max(0.01f, sc));
+            }
+        }
+
+        // 7b. Update 3D ballistic combat particles (blood droplets, venom ichor, crit sparks, slam debris!)
+        Iterator<Particle3D> pi = activeParticles.iterator();
+        while (pi.hasNext()) {
+            Particle3D p = pi.next();
+            p.life -= dt;
+            if (p.life <= 0f) {
+                sceneManager.removeScene(p.scene);
+                pi.remove();
+                continue;
+            }
+            p.vy += p.gravity * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.z += p.vz * dt;
+            if (p.bounceGround && p.y < 0.06f) {
+                p.y = 0.06f;
+                p.vy = -p.vy * 0.28f;
+                p.vx *= 0.58f;
+                p.vz *= 0.58f;
+            }
+            p.rotY += p.spinY * dt;
+            p.rotX += p.spinX * dt;
+            float t = p.life / p.maxLife;
+            float sc = Math.max(0.02f, p.baseScale * (0.25f + 0.75f * t));
+            p.scene.modelInstance.transform.idt()
+                    .translate(p.x, p.y, p.z)
+                    .rotate(Vector3.Y, p.rotY)
+                    .rotate(Vector3.X, p.rotX)
+                    .scale(sc, sc, sc);
         }
 
         // 8. Update floating combat numbers
@@ -1436,33 +1666,113 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         }
     }
 
+    private void triggerImpactFlash(float x2d, float y2d, float r, float g, float b, float peakIntensity, float duration) {
+        if (impactFlashTimer > 0f && peakIntensity < impactFlashPeak * 0.65f) return;
+        impactFlashPos.set(x2d * S, 1.55f, -y2d * S);
+        impactFlashColor.set(r, g, b, 1f);
+        impactFlashPeak = peakIntensity;
+        impactFlashMax = Math.max(0.04f, duration);
+        impactFlashTimer = impactFlashMax;
+    }
+
     private void spawnVfxRing(float x2d, float y2d, float radiusMeters, float duration) {
+        spawnVfxRing(x2d, y2d, radiusMeters, duration, false);
+    }
+
+    private void spawnVfxRing(float x2d, float y2d, float radiusMeters, float duration, boolean gold) {
         Vfx3D v = new Vfx3D();
-        v.scene = new Scene(models.getRingModel());
+        v.scene = new Scene(gold ? models.getRingGoldModel() : models.getRingModel());
         v.x = x2d * S;
-        v.y = 0.08f;
+        v.y = 0.06f;
         v.z = -y2d * S;
+        v.yawDeg = MathUtils.random(0f, 360f);
         v.maxScale = radiusMeters;
         v.maxLife = duration;
         v.life = duration;
         v.expandRing = true;
+        v.added = true;
         sceneManager.addScene(v.scene);
         activeVfx.add(v);
     }
 
-    private void spawnVfxSlash(float x2d, float y2d, float yawDeg, float radiusMeters, float duration) {
+    private void spawnVfxSlash(float x2d, float y2d, float yawDeg, float rollDeg, float sweepDeg,
+                               float radiusMeters, float duration, float delay, boolean crimson) {
         Vfx3D v = new Vfx3D();
-        v.scene = new Scene(models.getSlashArcModel());
+        v.scene = new Scene(crimson ? models.getSlashCrimsonModel() : models.getSlashArcModel());
         v.x = x2d * S;
-        v.y = 0.1f;
+        v.y = 0.14f;
         v.z = -y2d * S;
         v.yawDeg = yawDeg;
+        v.rollDeg = rollDeg;
+        v.sweepDeg = sweepDeg;
         v.maxScale = radiusMeters;
         v.maxLife = duration;
         v.life = duration;
+        v.delayTimer = delay;
         v.expandRing = false;
+        if (delay <= 0f) {
+            sceneManager.addScene(v.scene);
+            v.added = true;
+        }
+        activeVfx.add(v);
+    }
+
+    private void spawnGroundDecal(com.badlogic.gdx.graphics.g3d.Model decalModel, float x2d, float y2d,
+                                  float radiusMeters, float duration) {
+        if (decalModel == null) return;
+        Vfx3D v = new Vfx3D();
+        v.scene = new Scene(decalModel);
+        v.x = x2d * S;
+        v.y = 0.02f;
+        v.z = -y2d * S;
+        v.yawDeg = MathUtils.random(0f, 360f);
+        v.maxScale = radiusMeters;
+        v.maxLife = duration;
+        v.life = duration;
+        v.groundDecal = true;
+        v.added = true;
         sceneManager.addScene(v.scene);
         activeVfx.add(v);
+    }
+
+    private void spawnParticleBurst(com.badlogic.gdx.graphics.g3d.Model model,
+                                    float x2d, float y2d, float startHeightMeters,
+                                    float dirX2d, float dirY2d,
+                                    int count, float speed, float upBoost,
+                                    float lifeSeconds, float scale, boolean bounce) {
+        if (model == null || activeParticles.size() >= 110) return;
+        int allowed = Math.min(count, 110 - activeParticles.size());
+        boolean directional = (Math.abs(dirX2d) > 0.01f || Math.abs(dirY2d) > 0.01f);
+        float baseAng = directional ? MathUtils.atan2(-dirY2d, dirX2d) : 0f;
+        float bx = x2d * S;
+        float bz = -y2d * S;
+
+        for (int i = 0; i < allowed; i++) {
+            Particle3D p = new Particle3D();
+            p.scene = new Scene(model);
+            float ang = directional
+                    ? (baseAng + MathUtils.random(-1.15f, 1.15f))
+                    : MathUtils.random(0f, MathUtils.PI2);
+            float spd = speed * MathUtils.random(0.45f, 1.15f);
+            p.x = bx + MathUtils.random(-0.18f, 0.18f);
+            p.y = startHeightMeters + MathUtils.random(-0.14f, 0.18f);
+            p.z = bz + MathUtils.random(-0.18f, 0.18f);
+            p.vx = MathUtils.cos(ang) * spd;
+            p.vz = MathUtils.sin(ang) * spd;
+            p.vy = upBoost * MathUtils.random(0.45f, 1.20f);
+            p.gravity = bounce ? -17.5f : -9.5f;
+            p.rotY = MathUtils.random(0f, 360f);
+            p.rotX = MathUtils.random(0f, 360f);
+            p.spinY = MathUtils.random(-420f, 420f);
+            p.spinX = MathUtils.random(-360f, 360f);
+            p.baseScale = scale * MathUtils.random(0.65f, 1.25f);
+            p.maxLife = lifeSeconds * MathUtils.random(0.70f, 1.20f);
+            p.life = p.maxLife;
+            p.bounceGround = bounce;
+            p.scene.modelInstance.transform.idt().translate(p.x, p.y, p.z).scale(p.baseScale, p.baseScale, p.baseScale);
+            sceneManager.addScene(p.scene);
+            activeParticles.add(p);
+        }
     }
 
     private void spawnFloatingText3D(float x2d, float y2d, float hMeters, String text, Color color, float scale) {
