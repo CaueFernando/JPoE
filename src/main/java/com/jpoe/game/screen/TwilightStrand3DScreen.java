@@ -651,7 +651,10 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         }
 
         if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
-            if (hudRenderer.isPassiveButtonHit(mouseScreenX, mouseScreenY)) {
+            if (hudRenderer.isPauseButtonHit(mouseScreenX, mouseScreenY)) {
+                hudRenderer.closeSkillPicker();
+                paused = !paused;
+            } else if (hudRenderer.isPassiveButtonHit(mouseScreenX, mouseScreenY)) {
                 hudRenderer.closeSkillPicker();
                 if (inventoryOpen) {
                     inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
@@ -673,11 +676,15 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             } else if (hudRenderer.handleHudSkillClick(mouseScreenX, mouseScreenY, player, game.getAssets())) {
                 // Handled by 6-slot assignable skill bar or skill picker popup!
             } else if (characterSheetOpen && characterSheetOverlay.handleLeftClick(mouseScreenX, mouseScreenY, game.getAssets())) {
-                // Handled inside Character Sheet [C]
+                if (characterSheetOverlay.consumeCloseRequested()) {
+                    characterSheetOpen = false;
+                }
             } else if (inventoryOpen && inventoryOverlay.handleLeftClick(mouseScreenX, mouseScreenY, player,
                     game.getLootService(), game.getAssets(),
                     dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false))) {
-                // Handled inside matrix inventory & sockets [I]
+                if (inventoryOverlay.consumeCloseRequested()) {
+                    inventoryOpen = false;
+                }
             } else {
                 boolean shiftHeld = Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT);
                 GroundLoot clickedLoot = findLootUnderScreenCursor(mouseScreenX, mouseScreenY);
@@ -2486,12 +2493,12 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         hudRenderer.renderHud(hudBatch, shapes, assets, balance, player, hillock, hoveredEnemy,
                 map, enemies, gateUnlocked, currentQuestText(), bannerText, bannerAlpha, stateTime);
 
-        // 3D mode status / external .glb indicator
+        // 3D mode status / external .glb indicator (subtle top-left caption)
         String glbInfo = models.getExternalLoadedNames().isEmpty()
-                ? "3D PBR Mode  |  Scroll: Zoom  |  Drop .glb in ./models/ to override rigs"
-                : "3D PBR Mode  |  Loaded .glb: " + String.join(", ", models.getExternalLoadedNames());
-        assets.getSmallFont().setColor(0.72f, 0.78f, 0.84f, 0.85f);
-        assets.getSmallFont().draw(hudBatch, glbInfo, 20f, sh - 104f);
+                ? "3D PBR Mode  |  Scroll: Zoom"
+                : "3D PBR Mode  |  .glb: " + String.join(", ", models.getExternalLoadedNames());
+        assets.getSmallFont().setColor(0.72f, 0.78f, 0.84f, 0.75f);
+        assets.getSmallFont().draw(hudBatch, glbInfo, 16f, sh - 16f);
 
         if (characterSheetOpen) {
             characterSheetOverlay.render(hudBatch, assets, player, game.getCombatService(), mouseScreenX, mouseScreenY);

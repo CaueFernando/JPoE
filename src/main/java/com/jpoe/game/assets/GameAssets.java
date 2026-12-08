@@ -51,6 +51,9 @@ public class GameAssets implements Disposable {
     private Texture hudGlobeGlassTex;
     private Texture hudStoneBgTex;
     private Texture hudVignetteTex;
+    private Texture hudBottomOrnateTex;
+    private Texture hudTopRightOrnateTex;
+    private Texture hudInvCrestTex;
 
     // Item & Skill icons
     private Texture redGemTex;
@@ -135,6 +138,9 @@ public class GameAssets implements Disposable {
         hudGlobeGlassTex = loadExternalOrFallback("assets/textures/ui/hud_globe_glass.png", () -> createRadialGlow(128, 1f, 1f, 1f));
         hudStoneBgTex = loadExternalOrFallback("assets/textures/ui/hud_stone_bg.png", this::createSolidPixel);
         hudVignetteTex = loadExternalOrFallback("assets/textures/ui/hud_vignette.png", () -> createRadialGlow(128, 0f, 0f, 0f));
+        hudBottomOrnateTex = loadExternalOrFallback("assets/textures/ui/hud_bottom_ornate.png", this::createSolidPixel);
+        hudTopRightOrnateTex = loadExternalOrFallback("assets/textures/ui/hud_topright_ornate.png", this::createSolidPixel);
+        hudInvCrestTex = loadExternalOrFallback("assets/textures/ui/hud_inv_crest.png", this::createSolidPixel);
 
         redGemTex = loadExternalOrFallback("assets/textures/icons/icon_gem_red.png", this::createGemTexture);
         greenGemTex = loadExternalOrFallback("assets/textures/icons/icon_gem_green.png", this::createGemTexture);

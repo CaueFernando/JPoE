@@ -276,6 +276,13 @@ public class EntityActor3D {
             activeClip = cleaveAnimId;
             actionHoldTimer = windowDur / speed;
             scene.animationController.animate(cleaveAnimId, 0.25f, windowDur, 1, speed, null, 0.07f);
+        } else if (skill == SkillType.GROUND_SLAM && slamAnimId != null) {
+            // Dedicated grounded overhead GroundSlam: raise weapon high (0.64s) -> SMASH into sand (0.91s) -> recover (1.58s)!
+            float speed = 1.65f * ias;
+            float windowDur = 0.94f;
+            activeClip = slamAnimId;
+            actionHoldTimer = windowDur / speed;
+            scene.animationController.animate(slamAnimId, 0.64f, windowDur, 1, speed, null, 0.06f);
         } else if ((skill == SkillType.HEAVY_STRIKE || skill == SkillType.BASIC_ATTACK || skill == SkillType.GROUND_SLAM) && attackAnimId != null) {
             // Mixamo Horizontal Melee: active swing window 0.44s..1.68s (dur=1.24s), peak at 1.00s (0.56s into window)
             float speed = 2.55f * ias;
@@ -290,6 +297,13 @@ public class EntityActor3D {
             activeClip = attackAnimId;
             actionHoldTimer = windowDur / speed;
             scene.animationController.animate(attackAnimId, 0.55f, windowDur, 1, speed, null, 0.05f);
+        } else if (skill == SkillType.LEAP_SLAM && slamAnimId != null) {
+            // Airborne overhead smash! Starts high in mid-air (0.36s) and slams straight into the earth on landing (~0.91s)!
+            float speed = 1.55f;
+            float windowDur = 1.20f;
+            activeClip = slamAnimId;
+            actionHoldTimer = windowDur / speed;
+            scene.animationController.animate(slamAnimId, 0.36f, windowDur, 1, speed, null, 0.06f);
         } else if ((skill == SkillType.LEAP_SLAM || skill == SkillType.DASH) && leapAnimId != null) {
             float speed = (skill == SkillType.DASH) ? 4.20f : 3.10f;
             float windowDur = (skill == SkillType.DASH) ? 0.65f : 1.15f;
@@ -299,7 +313,7 @@ public class EntityActor3D {
         }
     }
 
-    /** Exact time in seconds from triggerSkillAnimation() until the weapon reaches peak swing velocity. */
+    /** Exact time in seconds from triggerSkillAnimation() until the weapon reaches peak swing/slam velocity. */
     public float getHitImpactDelay(SkillType skill, float attackSpeedMult) {
         if (!entry.externalGltf()) {
             return 0.06f;
@@ -307,7 +321,10 @@ public class EntityActor3D {
         float ias = Math.max(0.75f, attackSpeedMult);
         return switch (skill) {
             case CLEAVE -> (0.96f - 0.25f) / (2.45f * ias);
-            case HEAVY_STRIKE, BASIC_ATTACK, GROUND_SLAM -> (1.00f - 0.44f) / (2.55f * ias);
+            case GROUND_SLAM -> slamAnimId != null
+                    ? ((0.91f - 0.64f) / (1.65f * ias))   // Exact frame weapon smashes into the sand!
+                    : ((1.00f - 0.44f) / (2.55f * ias));
+            case HEAVY_STRIKE, BASIC_ATTACK -> (1.00f - 0.44f) / (2.55f * ias);
             case FIREBOLT, FROSTBOLT, SPARKS, CHAIN_LIGHTNING -> 0.08f / ias;
             case LEAP_SLAM, DASH, MOVE_ONLY -> 0f;
         };

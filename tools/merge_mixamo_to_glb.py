@@ -69,7 +69,7 @@ def get_hips_y_frame0(action):
     return None
 
 
-def strip_horizontal_root_motion(action, target_hips_y=None):
+def strip_horizontal_root_motion(action, target_hips_y=None, ground_clamp_y=False):
     """Locks horizontal (X, Z) translation on Hips to frame 1 and aligns vertical Y to Idle baseline."""
     fcurves = get_action_fcurves(action)
     locked = 0
@@ -93,8 +93,16 @@ def strip_horizontal_root_motion(action, target_hips_y=None):
                         kp.co[1] += delta
                         kp.handle_left[1] += delta
                         kp.handle_right[1] += delta
-                    fc.update()
                     y_shift = delta
+                if ground_clamp_y:
+                    # Keep feet planted on the ground during overhead Ground Slam (no airborne jump!)
+                    max_y = target_hips_y + 6.0
+                    for kp in fc.keyframe_points:
+                        if kp.co[1] > max_y:
+                            kp.co[1] = max_y
+                            kp.handle_left[1] = max_y
+                            kp.handle_right[1] = max_y
+                fc.update()
     return locked, y_shift
 
 
@@ -151,7 +159,7 @@ def main():
             action.use_fake_user = True
             if base_hips_y is None:
                 base_hips_y = get_hips_y_frame0(action)
-            locked, y_shift = strip_horizontal_root_motion(action, base_hips_y)
+            locked, y_shift = strip_horizontal_root_motion(action, base_hips_y, ground_clamp_y=(clip_name == "GroundSlam"))
             track = base_armature.animation_data.nla_tracks.new()
             track.name = clip_name
             start_frame = int(action.frame_range[0])

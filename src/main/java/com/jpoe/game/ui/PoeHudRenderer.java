@@ -33,19 +33,28 @@ import java.util.Map;
 
 /**
  * Ornate Gothic Path of Exile HUD:
- * - Sculpted Bronze & Glass Crimson Life Globe (bottom-left) & Sapphire Mana Globe (bottom-right)
- * - Animated swirling meniscus surface inside each globe
- * - Dark Basalt Stone & Brass Action Bar with Flasks, 6 Assignable Skill Slots (LMB, RMB, Q, W, E, R)
- *   with PoE Support Gem badges & click-to-assign Skill Picker popup, plus [C], [I], [P] buttons & XP bar
- * - Ornate Top Boss / Target Health Bar, Quest Tracker, Coastal Minimap & Clickable Loot Plates
+ * - Sculpted Dark-Fantasy Bottom Action Bar (Reaper & Priestess Statues overlapping live swirling
+ *   Crimson Life & Sapphire Mana Globes, Twin Flickering Torches, JPoE Griffin Crest)
+ * - 6 Assignable Skill Slots (LMB, RMB, Q, W, E, R) with Support Gem badges & Skill Picker Popup
+ * - 5-Slot Flask Belt Rack, 6 Sculpted Menu Icons ([C], [P], [I], [ESC]) & Violet-Gold XP Bar
+ * - Top-Right Ornate Compass Minimap & Hanging Quests Panel + Boss/Target Health Bar
  */
 public class PoeHudRenderer {
 
+    private static final float HUD_TEX_W = 1024f;
+    private static final float HUD_TEX_H = 270f;
+    private static final float TR_TEX_W = 222f;
+    private static final float TR_TEX_H = 314f;
+
     private final GlyphLayout layout = new GlyphLayout();
     private final Vector3 tmpProj = new Vector3();
+
     private final Rectangle charBtnRect = new Rectangle();
+    private final Rectangle charAltBtnRect = new Rectangle();
     private final Rectangle inventoryBtnRect = new Rectangle();
+    private final Rectangle inventoryAltBtnRect = new Rectangle();
     private final Rectangle passiveBtnRect = new Rectangle();
+    private final Rectangle pauseBtnRect = new Rectangle();
     private final Rectangle actionBarRect = new Rectangle();
     private final Map<HotbarSlot, Rectangle> skillSlotRects = new EnumMap<>(HotbarSlot.class);
 
@@ -62,15 +71,19 @@ public class PoeHudRenderer {
     }
 
     public boolean isCharButtonHit(float screenX, float screenY) {
-        return charBtnRect.contains(screenX, screenY);
+        return charBtnRect.contains(screenX, screenY) || charAltBtnRect.contains(screenX, screenY);
     }
 
     public boolean isInventoryButtonHit(float screenX, float screenY) {
-        return inventoryBtnRect.contains(screenX, screenY);
+        return inventoryBtnRect.contains(screenX, screenY) || inventoryAltBtnRect.contains(screenX, screenY);
     }
 
     public boolean isPassiveButtonHit(float screenX, float screenY) {
         return passiveBtnRect.contains(screenX, screenY);
+    }
+
+    public boolean isPauseButtonHit(float screenX, float screenY) {
+        return pauseBtnRect.contains(screenX, screenY);
     }
 
     public boolean isSkillPickerOpen() {
@@ -99,7 +112,6 @@ public class PoeHudRenderer {
             if (pickerPanelRect.contains(screenX, screenY)) {
                 return true;
             }
-            // Clicking a different skill slot switches the picker to that slot
             for (HotbarSlot slot : HotbarSlot.values()) {
                 if (skillSlotRects.get(slot).contains(screenX, screenY)) {
                     openPickerSlot = (openPickerSlot == slot) ? null : slot;
@@ -186,101 +198,108 @@ public class PoeHudRenderer {
 
         float sw = Gdx.graphics.getWidth();
         float sh = Gdx.graphics.getHeight();
+        float mx = Gdx.input.getX();
+        float my = sh - Gdx.input.getY();
 
-        float globeR = 72f;
-        float lifeCx = 104f;
-        float manaCx = sw - 104f;
-        float globeCy = 96f;
+        // Compute responsive scaling for our 1024x270 sculpted gothic bottom bar
+        float s = Math.min((sw - 12f) / HUD_TEX_W, (sh * 0.295f) / HUD_TEX_H);
+        s = MathUtils.clamp(s, 0.62f, 1.16f);
+        float hudW = HUD_TEX_W * s;
+        float hudH = HUD_TEX_H * s;
+        float hudX = (sw - hudW) * 0.5f;
+        float hudY = 0f;
+
+        // Interactive action bar bounding box (blocks ground clicks inside bottom HUD)
+        actionBarRect.set(hudX + 200f * s, hudY, 624f * s, 210f * s);
+
+        // Globe geometry matching punched transparent orbs in hud_bottom_ornate.png
+        float lifeCx = hudX + 150f * s;
+        float manaCx = hudX + 874f * s;
+        float globeCy = hudY + (HUD_TEX_H - 140f) * s;
+        float globeR = 76.5f * s;
+
         boolean bloodMagic = player.getPassives().bloodMagic();
         float lifeFrac = MathUtils.clamp(player.getLife() / Math.max(1f, player.getMaxLife()), 0f, 1f);
         float manaFrac = bloodMagic ? 0f : MathUtils.clamp(player.getMana() / Math.max(1f, player.getMaxMana()), 0f, 1f);
 
-        // Ambient glow halos behind Life & Mana globes
+        // 1. Ambient additive glow halos behind Life & Mana globes
         batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
-        float lowLifeBoost = lifeFrac < 0.35f ? (0.28f + 0.18f * MathUtils.sin(stateTime * 7f)) : 0.16f;
-        batch.setColor(0.85f, 0.12f, 0.10f, lowLifeBoost);
-        batch.draw(assets.getSoftGlowTex(), lifeCx - 115f, globeCy - 115f, 230f, 230f);
-        batch.setColor(bloodMagic ? 0.55f : 0.14f, bloodMagic ? 0.08f : 0.34f, bloodMagic ? 0.08f : 0.92f, 0.16f);
-        batch.draw(assets.getSoftGlowTex(), manaCx - 115f, globeCy - 115f, 230f, 230f);
+        float lowLifeBoost = lifeFrac < 0.35f ? (0.30f + 0.18f * MathUtils.sin(stateTime * 7f)) : 0.16f;
+        float haloSz = 235f * s;
+        batch.setColor(0.88f, 0.12f, 0.10f, lowLifeBoost);
+        batch.draw(assets.getSoftGlowTex(), lifeCx - haloSz * 0.5f, globeCy - haloSz * 0.5f, haloSz, haloSz);
+        batch.setColor(bloodMagic ? 0.55f : 0.14f, bloodMagic ? 0.08f : 0.36f, bloodMagic ? 0.08f : 0.96f, 0.17f);
+        batch.draw(assets.getSoftGlowTex(), manaCx - haloSz * 0.5f, globeCy - haloSz * 0.5f, haloSz, haloSz);
         batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         batch.setColor(Color.WHITE);
 
-        // 1. Liquid Fill Pass (ShapeRenderer)
+        // 2. Live Swirling Liquid Fill Pass (rendered BEHIND the sculpted statues!)
         batch.end();
         Gdx.gl.glEnable(GL20.GL_BLEND);
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         shapes.setProjectionMatrix(batch.getProjectionMatrix());
 
         drawGlobeLiquid(shapes, lifeCx, globeCy, globeR, lifeFrac,
-                new Color(0.24f, 0.015f, 0.025f, 0.99f), new Color(0.86f, 0.10f, 0.09f, 0.99f),
+                new Color(0.24f, 0.015f, 0.025f, 0.99f), new Color(0.88f, 0.10f, 0.09f, 0.99f),
                 player.getLifeFlaskRemaining() > 0f, stateTime, 0f);
 
         drawGlobeLiquid(shapes, manaCx, globeCy, globeR, manaFrac,
-                new Color(0.025f, 0.07f, 0.34f, 0.99f), new Color(0.14f, 0.42f, 0.92f, 0.99f),
+                new Color(0.02f, 0.07f, 0.36f, 0.99f), new Color(0.14f, 0.44f, 0.96f, 0.99f),
                 !bloodMagic && player.getManaFlaskRemaining() > 0f, stateTime, 2.2f);
 
         batch.begin();
 
-        // 2. Sculpted 3D Glass Glare + Ornate Bronze Gothic Frames over each globe!
-        float frameSize = globeR * 2.66f;
-        batch.setColor(Color.WHITE);
-        batch.draw(assets.getHudGlobeGlassTex(), lifeCx - frameSize * 0.5f, globeCy - frameSize * 0.5f, frameSize, frameSize);
-        batch.draw(assets.getHudGlobeFrameTex(), lifeCx - frameSize * 0.5f, globeCy - frameSize * 0.5f, frameSize, frameSize);
+        // 3. Spherical Crystal Glare over both globes (still behind statue silhouettes!)
+        float glassSz = globeR * 2.15f;
+        batch.setColor(1f, 1f, 1f, 0.85f);
+        batch.draw(assets.getHudGlobeGlassTex(), lifeCx - glassSz * 0.5f, globeCy - glassSz * 0.5f, glassSz, glassSz);
+        batch.draw(assets.getHudGlobeGlassTex(), manaCx - glassSz * 0.5f, globeCy - glassSz * 0.5f, glassSz, glassSz);
 
-        batch.draw(assets.getHudGlobeGlassTex(), manaCx - frameSize * 0.5f, globeCy - frameSize * 0.5f, frameSize, frameSize);
-        batch.setColor(bloodMagic ? new Color(0.75f, 0.48f, 0.44f, 1f) : Color.WHITE);
-        batch.draw(assets.getHudGlobeFrameTex(), manaCx - frameSize * 0.5f, globeCy - frameSize * 0.5f, frameSize, frameSize);
+        // 4. Sculpted Gothic Bottom Action Bar Overlay (Reaper, Priestess, Griffin JPoE Crest, Torches!)
+        batch.setColor(Color.WHITE);
+        batch.draw(assets.getHudBottomOrnateTex(), hudX, hudY, hudW, hudH);
+
+        // Animated flickering firelight glow over the twin gothic torches!
+        batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
+        float torchFlickerL = 0.28f + 0.10f * MathUtils.sin(stateTime * 11.5f) + 0.05f * MathUtils.sin(stateTime * 23f);
+        float torchFlickerR = 0.28f + 0.10f * MathUtils.sin(stateTime * 10.8f + 1.4f) + 0.05f * MathUtils.sin(stateTime * 19f);
+        float torchSz = 68f * s;
+        float torchY = hudY + (HUD_TEX_H - 96f) * s;
+        batch.setColor(1.0f, 0.56f, 0.16f, torchFlickerL);
+        batch.draw(assets.getSoftGlowTex(), hudX + 250f * s - torchSz * 0.5f, torchY - torchSz * 0.5f, torchSz, torchSz);
+        batch.setColor(1.0f, 0.56f, 0.16f, torchFlickerR);
+        batch.draw(assets.getSoftGlowTex(), hudX + 774f * s - torchSz * 0.5f, torchY - torchSz * 0.5f, torchSz, torchSz);
+        batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         batch.setColor(Color.WHITE);
 
-        // Globe numbers & gothic labels
         BitmapFont ui = assets.getUiFont();
         BitmapFont small = assets.getSmallFont();
         BitmapFont heading = assets.getHeadingFont();
 
+        // 5. Crisp Life & Mana Numbers centered on the orbs
+        drawCenteredText(batch, small, "Life", lifeCx, globeCy + 20f * s, new Color(0.98f, 0.90f, 0.80f, 0.95f));
         drawCenteredText(batch, ui, String.format("%.0f / %.0f", player.getLife(), player.getMaxLife()),
-                lifeCx, globeCy + 8f, Color.WHITE);
-        drawCenteredText(batch, small, "LIFE", lifeCx, globeCy - 60f, new Color(0.96f, 0.84f, 0.62f, 0.95f));
+                lifeCx, globeCy + 1f * s, Color.WHITE);
 
         if (bloodMagic) {
-            drawCenteredText(batch, small, "BLOOD", manaCx, globeCy + 12f, new Color(0.95f, 0.36f, 0.28f, 0.98f));
-            drawCenteredText(batch, small, "MAGIC", manaCx, globeCy - 8f, new Color(0.95f, 0.36f, 0.28f, 0.98f));
+            drawCenteredText(batch, small, "BLOOD", manaCx, globeCy + 14f * s, new Color(0.98f, 0.40f, 0.30f, 0.98f));
+            drawCenteredText(batch, small, "MAGIC", manaCx, globeCy - 4f * s, new Color(0.98f, 0.40f, 0.30f, 0.98f));
         } else {
+            drawCenteredText(batch, small, "Mana", manaCx, globeCy + 20f * s, new Color(0.86f, 0.93f, 1.0f, 0.95f));
             drawCenteredText(batch, ui, String.format("%.0f / %.0f", player.getMana(), player.getMaxMana()),
-                    manaCx, globeCy + 8f, Color.WHITE);
-            drawCenteredText(batch, small, "MANA", manaCx, globeCy - 60f, new Color(0.84f, 0.90f, 1f, 0.95f));
+                    manaCx, globeCy + 1f * s, Color.WHITE);
         }
 
-        // 3. Ornate Dark Obsidian Stone Action Bar (Bottom Center)
-        float barW = 800f;
-        float barH = 88f;
-        float barX = (sw - barW) * 0.5f;
-        float barY = 26f;
-        actionBarRect.set(barX, barY, barW, barH);
-        drawGothicPanel(batch, assets, barX, barY, barW, barH);
-
-        // Flask Rack (Life [1] & Mana [2])
-        drawFlaskSlot(batch, assets, barX + 14f, barY + 12f, 50f, 64f, "1",
-                assets.getLifeFlaskTex(),
-                (float) player.getLifeFlaskCharges() / balance.getFlasks().getLifeMaxCharges(),
-                player.getLifeFlaskCharges(), new Color(0.88f, 0.14f, 0.16f, 0.95f), false);
-        drawFlaskSlot(batch, assets, barX + 70f, barY + 12f, 50f, 64f, "2",
-                assets.getManaFlaskTex(),
-                (float) player.getManaFlaskCharges() / balance.getFlasks().getManaMaxCharges(),
-                player.getManaFlaskCharges(), new Color(0.16f, 0.44f, 0.94f, 0.95f), bloodMagic);
-
-        // Ornamental brass pillar divider
-        batch.setColor(0.58f, 0.46f, 0.28f, 0.92f);
-        batch.draw(assets.getWhitePixel(), barX + 130f, barY + 10f, 3f, barH - 20f);
-        batch.setColor(0.14f, 0.10f, 0.08f, 1f);
-        batch.draw(assets.getWhitePixel(), barX + 133f, barY + 10f, 1.5f, barH - 20f);
-        batch.setColor(Color.WHITE);
-
-        // 6 Assignable PoE Skill Slots: LMB, RMB, Q, W, E, R!
+        // 6. 6 Assignable PoE Skill Slots (LMB, RMB, Q, W, E, R) inside the sculpted obsidian skill tray!
+        // Tray bounds in 1024x270: x = 292..732 (w=440), y_top = 82..152 (h=70)
         HotbarSlot[] slots = HotbarSlot.values();
-        float slotSize = 58f;
-        float slotGap = 7f;
-        float slotStartX = barX + 144f;
-        float slotY = barY + 15f;
+        float slotSize = 60f * s;
+        float slotGap = 10f * s;
+        float totalSlotsW = slots.length * slotSize + (slots.length - 1) * slotGap;
+        float trayCenterX = hudX + (292f + 440f * 0.5f) * s;
+        float slotStartX = trayCenterX - totalSlotsW * 0.5f;
+        float slotY = hudY + (HUD_TEX_H - 152f + 5f) * s;
+
         for (int i = 0; i < slots.length; i++) {
             HotbarSlot slot = slots[i];
             float sx = slotStartX + i * (slotSize + slotGap);
@@ -288,59 +307,104 @@ public class PoeHudRenderer {
             drawAssignableSkillSlot(batch, assets, sx, slotY, slotSize, slot, player, stateTime);
         }
 
-        // Brass divider
-        batch.setColor(0.58f, 0.46f, 0.28f, 0.92f);
-        batch.draw(assets.getWhitePixel(), barX + 538f, barY + 10f, 3f, barH - 20f);
-        batch.setColor(Color.WHITE);
+        // 7. 5-Flask Belt Rack inside the sculpted flask trough (x = 410..614, y_top = 160..226)
+        float flaskW = 36f * s;
+        float flaskH = 58f * s;
+        float flaskGap = 4f * s;
+        float flaskStartX = hudX + 414f * s;
+        float flaskY = hudY + (HUD_TEX_H - 226f + 4f) * s;
 
-        // Character Sheet [C] button
-        charBtnRect.set(barX + 550f, barY + 15f, 74f, 58f);
-        drawBorderedRect(batch, assets, charBtnRect.x, charBtnRect.y, charBtnRect.width, charBtnRect.height,
-                new Color(0.12f, 0.10f, 0.09f, 0.96f), new Color(0.62f, 0.50f, 0.30f, 0.96f), 1.8f);
-        drawCenteredText(batch, small, "STATS", charBtnRect.x + 37f, barY + 54f, new Color(0.92f, 0.84f, 0.62f, 1f));
-        drawCenteredText(batch, ui, "[ C ]", charBtnRect.x + 37f, barY + 34f, Color.WHITE);
+        drawFlaskSlot(batch, assets, flaskStartX, flaskY, flaskW, flaskH, "1",
+                assets.getLifeFlaskTex(),
+                (float) player.getLifeFlaskCharges() / balance.getFlasks().getLifeMaxCharges(),
+                player.getLifeFlaskCharges(), new Color(0.90f, 0.14f, 0.16f, 0.95f), false);
 
-        // Inventory [I] button
-        inventoryBtnRect.set(barX + 630f, barY + 15f, 74f, 58f);
-        drawBorderedRect(batch, assets, inventoryBtnRect.x, inventoryBtnRect.y, inventoryBtnRect.width, inventoryBtnRect.height,
-                new Color(0.12f, 0.10f, 0.09f, 0.96f), new Color(0.62f, 0.50f, 0.30f, 0.96f), 1.8f);
-        drawCenteredText(batch, small, "ITEMS", inventoryBtnRect.x + 37f, barY + 54f, new Color(0.92f, 0.84f, 0.62f, 1f));
-        drawCenteredText(batch, ui, "[ I ]", inventoryBtnRect.x + 37f, barY + 34f, Color.WHITE);
+        drawFlaskSlot(batch, assets, flaskStartX + (flaskW + flaskGap), flaskY, flaskW, flaskH, "2",
+                assets.getManaFlaskTex(),
+                (float) player.getManaFlaskCharges() / balance.getFlasks().getManaMaxCharges(),
+                player.getManaFlaskCharges(), new Color(0.16f, 0.44f, 0.96f, 0.95f), bloodMagic);
 
-        // Passives [P] button (pulsing golden-teal aura when points are unspent!)
-        passiveBtnRect.set(barX + 710f, barY + 15f, 76f, 58f);
+        for (int f = 2; f < 5; f++) {
+            float fx = flaskStartX + f * (flaskW + flaskGap);
+            drawEmptyFlaskSlot(batch, assets, fx, flaskY, flaskW, flaskH, String.valueOf(f + 1));
+        }
+
+        // 8. 6 Sculpted Bronze Menu Buttons (integrated directly over the baked icon art!)
+        float btnY = hudY + (HUD_TEX_H - 216f) * s;
+        float btnW = 34f * s;
+        float btnH = 35f * s;
+
+        charBtnRect.set(hudX + 248f * s, btnY, btnW, btnH);          // Helmet -> [C] Stats
+        passiveBtnRect.set(hudX + 286f * s, btnY, btnW, btnH);       // Book -> [P] Passive Tree
+        inventoryBtnRect.set(hudX + 324f * s, btnY, btnW, btnH);     // Bag/Pillars -> [I] Inventory
+
+        inventoryAltBtnRect.set(hudX + 666f * s, btnY, btnW, btnH);  // Hammer -> [I] Gear/Craft
+        charAltBtnRect.set(hudX + 704f * s, btnY, btnW, btnH);       // Scales -> [C] Stats
+        pauseBtnRect.set(hudX + 742f * s, btnY, btnW, btnH);         // Gear -> [ESC] Pause Menu
+
+        // Pulsing golden aura + point badge on Passive Tree Book button when points are unspent!
         int pts = player.getUnspentPassivePoints();
-        float pulse = pts > 0 ? (0.65f + 0.35f * MathUtils.sin(stateTime * 6f)) : 0f;
-        Color pBg = pts > 0
-                ? new Color(0.20f + 0.14f * pulse, 0.15f + 0.09f * pulse, 0.06f, 0.98f)
-                : new Color(0.12f, 0.10f, 0.09f, 0.96f);
-        Color pBorder = pts > 0
-                ? new Color(1.0f, 0.86f, 0.36f, 1f)
-                : new Color(0.62f, 0.50f, 0.30f, 0.96f);
-        drawBorderedRect(batch, assets, passiveBtnRect.x, passiveBtnRect.y, passiveBtnRect.width, passiveBtnRect.height, pBg, pBorder, pts > 0 ? 2.4f : 1.8f);
-        drawCenteredText(batch, small, pts > 0 ? ("TREE +" + pts) : "TREE",
-                passiveBtnRect.x + 38f, barY + 54f, pts > 0 ? new Color(0.38f, 0.98f, 0.86f, 1f) : new Color(0.92f, 0.84f, 0.62f, 1f));
-        drawCenteredText(batch, ui, "[ P ]", passiveBtnRect.x + 38f, barY + 34f, Color.WHITE);
+        if (pts > 0) {
+            float pulse = 0.60f + 0.40f * MathUtils.sin(stateTime * 6.5f);
+            batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
+            batch.setColor(1.0f, 0.80f, 0.24f, 0.35f + 0.30f * pulse);
+            batch.draw(assets.getSoftGlowTex(), passiveBtnRect.x - 14f * s, passiveBtnRect.y - 14f * s,
+                    passiveBtnRect.width + 28f * s, passiveBtnRect.height + 28f * s);
+            batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
 
-        // 4. Ornate Bottom Experience Bar with segment ticks (just like PoE's 10-segment XP bar!)
-        float xpBarY = 6f;
-        float xpBarW = Math.min(sw - 380f, 760f);
-        float xpBarX = (sw - xpBarW) * 0.5f;
+            batch.setColor(1.0f, 0.88f, 0.38f, 0.85f + 0.15f * pulse);
+            drawHollowRect(batch, assets, passiveBtnRect.x, passiveBtnRect.y, passiveBtnRect.width, passiveBtnRect.height, 2.0f);
+            drawCenteredText(batch, small, "+" + pts, passiveBtnRect.x + passiveBtnRect.width * 0.5f,
+                    passiveBtnRect.y + passiveBtnRect.height + 13f, new Color(0.42f, 0.98f, 0.86f, 1f));
+        }
+
+        // Hover highlights & crisp floating labels on all 6 sculpted menu buttons
+        drawMenuButtonHover(batch, assets, charBtnRect, "[C] Stats", mx, my);
+        drawMenuButtonHover(batch, assets, passiveBtnRect, pts > 0 ? ("[P] Passives (+" + pts + ")") : "[P] Passive Tree", mx, my);
+        drawMenuButtonHover(batch, assets, inventoryBtnRect, "[I] Inventory", mx, my);
+        drawMenuButtonHover(batch, assets, inventoryAltBtnRect, "[I] Craft & Gear", mx, my);
+        drawMenuButtonHover(batch, assets, charAltBtnRect, "[C] Character", mx, my);
+        drawMenuButtonHover(batch, assets, pauseBtnRect, "[ESC] Pause", mx, my);
+
+        // 9. Live Level Badge (x = 22..88, y_top = 236..256) & Violet-Gold Experience Bar (x = 96..976, y_top = 238..253)
+        float lvCx = hudX + 55f * s;
+        float lvTextY = hudY + (HUD_TEX_H - 239f) * s;
+        drawCenteredText(batch, small, "Lv. " + player.getLevel(), lvCx, lvTextY, new Color(0.96f, 0.86f, 0.56f, 1f));
+
+        float xpX = hudX + 97f * s;
+        float xpY = hudY + (HUD_TEX_H - 253f) * s;
+        float xpW = 878f * s;
+        float xpH = 14f * s;
         float xpFrac = MathUtils.clamp((float) player.getXp() / Math.max(1, player.getXpToNextLevel()), 0f, 1f);
-        drawBorderedRect(batch, assets, xpBarX, xpBarY, xpBarW, 14f,
-                new Color(0.05f, 0.05f, 0.06f, 0.96f), new Color(0.54f, 0.44f, 0.26f, 0.95f), 1.2f);
-        batch.setColor(0.82f, 0.68f, 0.26f, 0.94f);
-        batch.draw(assets.getWhitePixel(), xpBarX + 1.5f, xpBarY + 1.5f, (xpBarW - 3f) * xpFrac, 11f);
-        // 10% segment notch dividers
-        batch.setColor(0.08f, 0.06f, 0.05f, 0.72f);
-        for (int s = 1; s < 10; s++) {
-            batch.draw(assets.getWhitePixel(), xpBarX + (xpBarW * s / 10f), xpBarY + 1f, 1.5f, 12f);
+        float fillW = xpW * xpFrac;
+
+        if (fillW > 1f) {
+            // Royal amethyst-violet base fill matching Image 1
+            batch.setColor(0.44f, 0.22f, 0.72f, 0.96f);
+            batch.draw(assets.getWhitePixel(), xpX, xpY, fillW, xpH);
+            // Bright luminous upper lavender energy band
+            batch.setColor(0.74f, 0.54f, 0.98f, 0.72f);
+            batch.draw(assets.getWhitePixel(), xpX, xpY + xpH * 0.48f, fillW, xpH * 0.36f);
+            // Leading radiant spark tip
+            batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
+            batch.setColor(0.95f, 0.84f, 1.0f, 0.55f);
+            batch.draw(assets.getSoftGlowTex(), xpX + fillW - 14f * s, xpY - 6f * s, 28f * s, xpH + 12f * s);
+            batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+        }
+
+        // Subtle 10% PoE segment notches
+        batch.setColor(0.08f, 0.05f, 0.10f, 0.55f);
+        for (int seg = 1; seg < 10; seg++) {
+            batch.draw(assets.getWhitePixel(), xpX + (xpW * seg / 10f), xpY, 1.4f, xpH);
         }
         batch.setColor(Color.WHITE);
-        drawCenteredText(batch, small, "Lv " + player.getLevel() + " Marauder   (" + player.getXp() + " / " + player.getXpToNextLevel() + " XP)",
-                sw * 0.5f, xpBarY + 12f, new Color(0.98f, 0.95f, 0.86f, 0.98f));
 
-        // 5. Ornate Top Boss / Target Health Bar
+        int xpPct = Math.round(xpFrac * 100f);
+        drawCenteredText(batch, small,
+                "EXP  " + player.getXp() + " / " + player.getXpToNextLevel() + "  (" + xpPct + "%)",
+                xpX + xpW * 0.5f, xpY + xpH - 1f, new Color(0.98f, 0.95f, 0.90f, 0.96f));
+
+        // 10. Ornate Top Boss / Target Health Bar
         Enemy barTarget = null;
         if (boss != null && boss.isAlive() && (boss.isAggroed() || boss == hoveredEnemy)) {
             barTarget = boss;
@@ -351,23 +415,10 @@ public class PoeHudRenderer {
             renderTargetBar(batch, assets, barTarget, sw, sh, stateTime);
         }
 
-        // 6. Top-Left Gothic Quest Tracker
-        float qW = 354f;
-        float qH = 76f;
-        float qX = 18f;
-        float qY = sh - qH - 18f;
-        drawGothicPanel(batch, assets, qX, qY, qW, qH);
-        ui.setColor(0.95f, 0.80f, 0.44f, 1f);
-        ui.draw(batch, "ENEMY AT THE GATE", qX + 14f, qY + qH - 13f);
-        small.setColor(0.92f, 0.90f, 0.84f, 1f);
-        small.draw(batch, questObjective, qX + 14f, qY + qH - 37f);
-        small.setColor(0.68f, 0.65f, 0.60f, 0.95f);
-        small.draw(batch, "Click Skill Bar to Bind  |  [C] Stats  |  [I] Gear/Gems  |  [P] Tree", qX + 14f, qY + 18f);
+        // 11. Top-Right Ornate Gothic Minimap + Hanging Quests Panel (from Image 1!)
+        renderTopRightMinimapAndQuests(batch, assets, player, enemies, map, gateUnlocked, questObjective, sw, sh, stateTime);
 
-        // 7. Top-Right Zone Title & Coastal Minimap
-        renderMinimap(batch, assets, player, enemies, map, gateUnlocked, sw, sh);
-
-        // 8. Center Notification Banner
+        // 12. Center Notification Banner
         if (bannerAlpha > 0.01f && bannerText != null && !bannerText.isBlank()) {
             layout.setText(heading, bannerText);
             float bw = layout.width + 54f;
@@ -375,18 +426,38 @@ public class PoeHudRenderer {
             float bx = (sw - bw) * 0.5f;
             float by = sh * 0.76f;
             drawBorderedRect(batch, assets, bx, by, bw, bh,
-                    new Color(0.06f, 0.05f, 0.045f, 0.90f * bannerAlpha),
+                    new Color(0.06f, 0.05f, 0.045f, 0.92f * bannerAlpha),
                     new Color(0.90f, 0.72f, 0.36f, 0.96f * bannerAlpha), 1.8f);
             heading.setColor(0.98f, 0.88f, 0.58f, bannerAlpha);
             heading.draw(batch, bannerText, bx + 27f, by + 31f);
             heading.setColor(Color.WHITE);
         }
 
-        // 9. PoE Skill Picker Popup (when user clicks any of the 6 skill slots!)
+        // 13. PoE Skill Picker Popup (floats neatly above the sculpted gothic action bar!)
         if (openPickerSlot != null) {
-            renderSkillPickerPopup(batch, assets, player);
+            renderSkillPickerPopup(batch, assets, player, hudY + hudH * 0.82f);
         }
 
+        batch.setColor(Color.WHITE);
+    }
+
+    private void drawMenuButtonHover(SpriteBatch batch, GameAssets assets, Rectangle rect, String label, float mx, float my) {
+        if (!rect.contains(mx, my)) return;
+        batch.setColor(1.0f, 0.88f, 0.52f, 0.22f);
+        batch.draw(assets.getWhitePixel(), rect.x, rect.y, rect.width, rect.height);
+        batch.setColor(1.0f, 0.88f, 0.52f, 0.95f);
+        drawHollowRect(batch, assets, rect.x, rect.y, rect.width, rect.height, 1.8f);
+
+        BitmapFont small = assets.getSmallFont();
+        layout.setText(small, label);
+        float tw = layout.width + 14f;
+        float th = 22f;
+        float tx = rect.x + rect.width * 0.5f - tw * 0.5f;
+        float ty = rect.y + rect.height + 8f;
+        drawBorderedRect(batch, assets, tx, ty, tw, th,
+                new Color(0.05f, 0.045f, 0.05f, 0.96f), new Color(0.86f, 0.72f, 0.38f, 0.96f), 1.2f);
+        small.setColor(0.98f, 0.90f, 0.64f, 1f);
+        small.draw(batch, label, tx + 7f, ty + 15.5f);
         batch.setColor(Color.WHITE);
     }
 
@@ -396,83 +467,73 @@ public class PoeHudRenderer {
         shapes.begin(ShapeRenderer.ShapeType.Filled);
 
         // Dark recessed obsidian interior
-        shapes.setColor(0.05f, 0.045f, 0.05f, 0.98f);
-        shapes.circle(cx, cy, r, 48);
+        shapes.setColor(0.05f, 0.04f, 0.05f, 0.99f);
+        shapes.circle(cx, cy, r, 52);
 
         // Swirling liquid clipped inside sphere with animated meniscus wave!
         float baseFillTop = (cy - r) + (2f * r * fillFrac);
         float pulse = pulsing ? (0.14f * MathUtils.sin(time * 9.5f)) : 0f;
-        int steps = 48;
+        int steps = 52;
         float stepH = (2f * r) / steps;
         for (int i = 0; i < steps; i++) {
             float y0 = (cy - r) + i * stepH;
             float wave = (fillFrac > 0.03f && fillFrac < 0.97f)
-                    ? MathUtils.sin(time * 3.4f + phase + i * 0.2f) * 2.5f
+                    ? MathUtils.sin(time * 3.4f + phase + i * 0.2f) * 2.6f
                     : 0f;
             float top = baseFillTop + wave;
             if (y0 >= top) break;
 
             float ym = y0 + stepH * 0.5f;
             float dy = ym - cy;
-            if (Math.abs(dy) >= r - 1f) continue;
-            float halfW = (float) Math.sqrt((r - 1f) * (r - 1f) - dy * dy);
+            if (Math.abs(dy) >= r - 0.8f) continue;
+            float halfW = (float) Math.sqrt((r - 0.8f) * (r - 0.8f) - dy * dy);
             float t = (float) i / steps;
-            // Bright frothy meniscus shimmer near liquid surface
             float surfaceDist = Math.max(0f, top - y0);
-            float surfaceGlow = (surfaceDist < 6f && fillFrac > 0.04f) ? 0.22f * (1f - surfaceDist / 6f) : 0f;
+            float surfaceGlow = (surfaceDist < 6.5f && fillFrac > 0.04f) ? 0.24f * (1f - surfaceDist / 6.5f) : 0f;
 
             float rr = MathUtils.clamp(MathUtils.lerp(deepLiquid.r, brightLiquid.r, t) + pulse + surfaceGlow, 0f, 1f);
             float gg = MathUtils.clamp(MathUtils.lerp(deepLiquid.g, brightLiquid.g, t) + pulse + surfaceGlow, 0f, 1f);
             float bb = MathUtils.clamp(MathUtils.lerp(deepLiquid.b, brightLiquid.b, t) + pulse + surfaceGlow, 0f, 1f);
-            shapes.setColor(rr, gg, bb, 0.98f);
-            shapes.rect(cx - halfW, y0, halfW * 2f, Math.min(stepH + 0.8f, top - y0));
+            shapes.setColor(rr, gg, bb, 0.99f);
+            shapes.rect(cx - halfW, y0, halfW * 2f, Math.min(stepH + 0.9f, top - y0));
         }
         shapes.end();
-    }
-
-    private void drawGothicPanel(SpriteBatch batch, GameAssets assets, float x, float y, float w, float h) {
-        batch.setColor(0.95f, 0.94f, 0.92f, 0.96f);
-        batch.draw(assets.getHudStoneBgTex(), x, y, w, h);
-
-        // Double beveled obsidian + antique bronze border
-        batch.setColor(0.06f, 0.05f, 0.045f, 1f);
-        drawHollowRect(batch, assets, x - 2f, y - 2f, w + 4f, h + 4f, 2f);
-        batch.setColor(0.66f, 0.54f, 0.32f, 0.96f);
-        drawHollowRect(batch, assets, x, y, w, h, 2f);
-        batch.setColor(0.28f, 0.22f, 0.14f, 0.9f);
-        drawHollowRect(batch, assets, x + 3f, y + 3f, w - 6f, h - 6f, 1f);
-
-        // Corner brass studs
-        batch.setColor(0.86f, 0.72f, 0.44f, 1f);
-        float cs = 5f;
-        batch.draw(assets.getWhitePixel(), x + 3f, y + 3f, cs, cs);
-        batch.draw(assets.getWhitePixel(), x + w - 3f - cs, y + 3f, cs, cs);
-        batch.draw(assets.getWhitePixel(), x + 3f, y + h - 3f - cs, cs, cs);
-        batch.draw(assets.getWhitePixel(), x + w - 3f - cs, y + h - 3f - cs, cs, cs);
-        batch.setColor(Color.WHITE);
     }
 
     private void drawFlaskSlot(SpriteBatch batch, GameAssets assets, float x, float y, float w, float h,
                                String key, Texture icon, float fillRatio, int charges, Color liquidColor, boolean disabled) {
         drawBorderedRect(batch, assets, x, y, w, h,
-                new Color(0.07f, 0.065f, 0.07f, 0.96f), new Color(0.56f, 0.46f, 0.28f, 0.96f), 1.6f);
+                new Color(0.06f, 0.055f, 0.065f, 0.96f), new Color(0.58f, 0.46f, 0.28f, 0.96f), 1.4f);
 
         float clampedFill = disabled ? 0f : MathUtils.clamp(fillRatio, 0f, 1f);
         float fillH = (h - 4f) * clampedFill;
         if (fillH > 0f) {
-            batch.setColor(liquidColor.r, liquidColor.g, liquidColor.b, 0.34f);
+            batch.setColor(liquidColor.r, liquidColor.g, liquidColor.b, 0.38f);
             batch.draw(assets.getWhitePixel(), x + 2f, y + 2f, w - 4f, fillH);
         }
         batch.setColor(disabled ? new Color(0.32f, 0.30f, 0.30f, 0.65f)
                 : (charges >= 10 ? Color.WHITE : new Color(0.50f, 0.50f, 0.52f, 0.85f)));
-        batch.draw(icon, x + 8f, y + 6f, w - 16f, h - 12f);
+        batch.draw(icon, x + 3f, y + 5f, w - 6f, h - 10f);
         batch.setColor(Color.WHITE);
 
         BitmapFont small = assets.getSmallFont();
-        small.setColor(0.96f, 0.88f, 0.62f, 1f);
-        small.draw(batch, key, x + 5f, y + h - 4f);
-        small.setColor(disabled ? new Color(0.6f, 0.35f, 0.35f, 0.9f) : Color.WHITE);
-        small.draw(batch, disabled ? "--" : String.valueOf(charges), x + w - 21f, y + 15f);
+        small.setColor(0.98f, 0.88f, 0.58f, 1f);
+        small.draw(batch, key, x + 3f, y + h - 3f);
+        drawCenteredText(batch, small, disabled ? "--" : String.valueOf(charges),
+                x + w * 0.5f, y + 13f, disabled ? new Color(0.6f, 0.35f, 0.35f, 0.9f) : Color.WHITE);
+    }
+
+    private void drawEmptyFlaskSlot(SpriteBatch batch, GameAssets assets, float x, float y, float w, float h, String key) {
+        drawBorderedRect(batch, assets, x, y, w, h,
+                new Color(0.05f, 0.048f, 0.055f, 0.88f), new Color(0.36f, 0.30f, 0.20f, 0.85f), 1.2f);
+        // Subtle silhouette of an empty glass flask outline
+        batch.setColor(0.18f, 0.16f, 0.15f, 0.55f);
+        batch.draw(assets.getWhitePixel(), x + w * 0.35f, y + h * 0.68f, w * 0.30f, h * 0.16f);
+        batch.draw(assets.getWhitePixel(), x + w * 0.22f, y + h * 0.16f, w * 0.56f, h * 0.50f);
+        batch.setColor(Color.WHITE);
+        BitmapFont small = assets.getSmallFont();
+        small.setColor(0.52f, 0.48f, 0.42f, 0.85f);
+        small.draw(batch, key, x + 3f, y + h - 3f);
     }
 
     private void drawAssignableSkillSlot(SpriteBatch batch, GameAssets assets, float x, float y, float size,
@@ -487,8 +548,8 @@ public class PoeHudRenderer {
 
         Color border = pickerSelected
                 ? new Color(1.0f, 0.90f, 0.42f, 1f)
-                : (unlocked ? new Color(0.76f, 0.62f, 0.38f, 1f) : new Color(0.32f, 0.29f, 0.28f, 0.92f));
-        drawBorderedRect(batch, assets, x, y, size, size, new Color(0.055f, 0.055f, 0.065f, 0.98f), border, pickerSelected ? 2.4f : 1.8f);
+                : (unlocked ? new Color(0.76f, 0.62f, 0.36f, 1f) : new Color(0.36f, 0.30f, 0.24f, 0.92f));
+        drawBorderedRect(batch, assets, x, y, size, size, new Color(0.055f, 0.05f, 0.06f, 0.98f), border, pickerSelected ? 2.4f : 1.7f);
 
         BitmapFont small = assets.getSmallFont();
         if (bound != null) {
@@ -508,22 +569,21 @@ public class PoeHudRenderer {
             }
             batch.setColor(Color.WHITE);
 
-            // Iconic PoE Support Gem badges (M, F, A, E, C, L) in top-right of skill slot!
+            // Iconic PoE Support Gem badges (M, F, A, E, C, L) in top-right of skill slot
             if (unlocked) {
                 SkillSupportSummary sup = player.getSupportSummary(bound);
                 List<SupportGemType> linked = sup.supports();
                 for (int i = 0; i < Math.min(3, linked.size()); i++) {
-                    SupportGemType s = linked.get(i);
+                    SupportGemType sGem = linked.get(i);
                     float bx = x + size - 15f - i * 13f;
                     float by = y + size - 16f;
                     drawBorderedRect(batch, assets, bx, by, 13f, 14f,
-                            s.getColor().getFillColor(), s.getColor().getRingColor(), 1.0f);
+                            sGem.getColor().getFillColor(), sGem.getColor().getRingColor(), 1.0f);
                     small.setColor(Color.WHITE);
-                    small.draw(batch, s.getBadgeLetter(), bx + 2.5f, by + 12f);
+                    small.draw(batch, sGem.getBadgeLetter(), bx + 2.5f, by + 12f);
                 }
             }
         } else {
-            // Subtle "+" hint on empty assignable slots!
             boolean hasUnboundGem = false;
             for (SkillType st : player.getSocketedActiveSkills()) {
                 if (!player.isSkillBoundAnywhere(st)) {
@@ -531,14 +591,17 @@ public class PoeHudRenderer {
                     break;
                 }
             }
-            float p = hasUnboundGem ? (0.55f + 0.45f * MathUtils.sin(stateTime * 5.5f)) : 0.25f;
-            drawCenteredText(batch, assets.getUiFont(), "+", x + size * 0.5f, y + size * 0.56f,
-                    hasUnboundGem ? new Color(0.42f, 0.96f, 0.80f, p) : new Color(0.45f, 0.42f, 0.38f, 0.55f));
+            float p = hasUnboundGem ? (0.55f + 0.45f * MathUtils.sin(stateTime * 5.5f)) : 0.28f;
+            drawCenteredText(batch, assets.getUiFont(), "+", x + size * 0.5f, y + size * 0.58f,
+                    hasUnboundGem ? new Color(0.42f, 0.96f, 0.80f, p) : new Color(0.48f, 0.44f, 0.38f, 0.60f));
         }
 
-        // Hotkey label (LMB / RMB / Q / W / E / R)
-        small.setColor(unlocked ? new Color(0.98f, 0.90f, 0.60f, 1f) : new Color(0.62f, 0.58f, 0.54f, 0.92f));
-        small.draw(batch, slot.getLabel(), x + 4f, y + 14f);
+        // Hotkey label plate (LMB / RMB / Q / W / E / R)
+        batch.setColor(0.05f, 0.04f, 0.04f, 0.78f);
+        batch.draw(assets.getWhitePixel(), x + 2f, y + 2f, 28f, 14f);
+        batch.setColor(Color.WHITE);
+        small.setColor(unlocked ? new Color(0.98f, 0.90f, 0.58f, 1f) : new Color(0.62f, 0.58f, 0.54f, 0.92f));
+        small.draw(batch, slot.getLabel(), x + 4f, y + 13.5f);
 
         if (bound != null && !unlocked) {
             drawCenteredText(batch, small, "NO GEM", x + size * 0.5f, y + size * 0.56f, new Color(0.95f, 0.32f, 0.30f, 0.98f));
@@ -547,12 +610,12 @@ public class PoeHudRenderer {
         } else if (bound != null && manaCost > 0f) {
             small.setColor(player.getPassives().bloodMagic()
                     ? new Color(1f, 0.36f, 0.32f, 0.98f)
-                    : new Color(0.48f, 0.76f, 1f, 0.98f));
-            small.draw(batch, String.format("%.0f", manaCost), x + size - 17f, y + 14f);
+                    : new Color(0.48f, 0.78f, 1f, 0.98f));
+            small.draw(batch, String.format("%.0f", manaCost), x + size - 17f, y + 13.5f);
         }
     }
 
-    private void renderSkillPickerPopup(SpriteBatch batch, GameAssets assets, Player player) {
+    private void renderSkillPickerPopup(SpriteBatch batch, GameAssets assets, Player player, float anchorTopY) {
         Rectangle anchor = skillSlotRects.get(openPickerSlot);
         List<SkillType> options = player.getAssignableSkills(openPickerSlot);
         boolean allowClear = (openPickerSlot != HotbarSlot.LMB);
@@ -562,7 +625,7 @@ public class PoeHudRenderer {
         float popW = 248f;
         float popH = 34f + totalRows * rowH + 8f;
         float popX = MathUtils.clamp(anchor.x + anchor.width * 0.5f - popW * 0.5f, 16f, Gdx.graphics.getWidth() - popW - 16f);
-        float popY = actionBarRect.y + actionBarRect.height + 8f;
+        float popY = anchorTopY + 8f;
         pickerPanelRect.set(popX, popY, popW, popH);
 
         drawBorderedRect(batch, assets, popX, popY, popW, popH,
@@ -602,7 +665,7 @@ public class PoeHudRenderer {
             SkillSupportSummary sup = player.getSupportSummary(st);
             if (!sup.supports().isEmpty()) {
                 StringBuilder sb = new StringBuilder();
-                for (SupportGemType s : sup.supports()) sb.append("[").append(s.getBadgeLetter()).append("]");
+                for (SupportGemType sGem : sup.supports()) sb.append("[").append(sGem.getBadgeLetter()).append("]");
                 small.setColor(0.38f, 0.96f, 0.80f, 1f);
                 small.draw(batch, sb.toString(), rr.x + rr.width - 10f - sb.length() * 6.5f, rr.y + 22f);
             }
@@ -638,7 +701,6 @@ public class PoeHudRenderer {
         float rageGlow = p2 ? (0.10f * MathUtils.sin(stateTime * 8f)) : 0f;
         batch.setColor(p2 ? Math.min(1f, 0.92f + rageGlow) : 0.78f, p2 ? 0.14f : 0.11f, 0.10f, 1f);
         batch.draw(assets.getWhitePixel(), x, y, w * ratio, h);
-        // Glossy top sheen on health fill
         batch.setColor(1f, 0.65f, 0.55f, 0.24f);
         batch.draw(assets.getWhitePixel(), x, y + h * 0.55f, w * ratio, h * 0.42f);
         batch.setColor(Color.WHITE);
@@ -659,48 +721,118 @@ public class PoeHudRenderer {
         }
     }
 
-    private void renderMinimap(SpriteBatch batch, GameAssets assets, Player player, List<Enemy> enemies,
-                               TwilightStrandMap map, boolean gateUnlocked, float sw, float sh) {
-        float mw = 248f;
-        float mh = 80f;
-        float mx = sw - mw - 18f;
-        float my = sh - mh - 42f;
+    /**
+     * Renders the sculpted Top-Right Gothic Compass Minimap & Hanging Quests Scroll from Image 1!
+     */
+    private void renderTopRightMinimapAndQuests(SpriteBatch batch, GameAssets assets, Player player, List<Enemy> enemies,
+                                                TwilightStrandMap map, boolean gateUnlocked, String questObjective,
+                                                float sw, float sh, float stateTime) {
+        float trS = Math.min(1.16f, (sh * 0.44f) / TR_TEX_H);
+        float trW = TR_TEX_W * trS;
+        float trH = TR_TEX_H * trS;
+        float trX = sw - trW - 10f;
+        float trY = sh - trH - 6f;
 
-        drawGothicPanel(batch, assets, mx, my, mw, mh);
+        batch.setColor(Color.WHITE);
+        batch.draw(assets.getHudTopRightOrnateTex(), trX, trY, trW, trH);
 
-        assets.getUiFont().setColor(0.92f, 0.82f, 0.58f, 1f);
-        assets.getUiFont().draw(batch, "The Twilight Strand", mx + 2f, sh - 16f);
+        // 1. Live Coastal Minimap inside the sculpted upper frame (x = 34..182, y_top = 28..124)
+        float mmX = trX + 36f * trS;
+        float mmY = trY + (TR_TEX_H - 122f) * trS;
+        float mmW = 144f * trS;
+        float mmH = 92f * trS;
 
-        float sx = mw / TwilightStrandMap.WORLD_WIDTH;
-        float sy = mh / TwilightStrandMap.WORLD_HEIGHT;
+        // Subtle coastal sand corridor silhouette inside dark obsidian minimap
+        batch.setColor(0.24f, 0.21f, 0.18f, 0.62f);
+        batch.draw(assets.getWhitePixel(), mmX + 3f, mmY + mmH * 0.22f, mmW - 6f, mmH * 0.54f);
+        batch.setColor(0.10f, 0.16f, 0.22f, 0.42f);
+        batch.draw(assets.getWhitePixel(), mmX + 3f, mmY + 3f, mmW - 6f, mmH * 0.18f);
 
-        batch.setColor(0.28f, 0.25f, 0.21f, 0.55f);
-        batch.draw(assets.getWhitePixel(), mx + 5f, my + 18f, mw - 10f, mh - 32f);
+        float sx = (mmW - 8f) / TwilightStrandMap.WORLD_WIDTH;
+        float sy = (mmH - 16f) / TwilightStrandMap.WORLD_HEIGHT;
+        float ox = mmX + 4f;
+        float oy = mmY + 12f;
 
         MapProp chest = map.getShipwreckChest();
         if (chest != null && !chest.isOpened()) {
             batch.setColor(0.98f, 0.82f, 0.28f, 1f);
-            batch.draw(assets.getWhitePixel(), mx + chest.getX() * sx - 3f, my + chest.getY() * sy - 3f, 6f, 6f);
+            batch.draw(assets.getWhitePixel(), ox + chest.getX() * sx - 3f, oy + chest.getY() * sy - 3f, 6f, 6f);
         }
 
         MapProp gate = map.getIronGate();
-        batch.setColor(gateUnlocked ? new Color(1f, 0.88f, 0.30f, 1f) : new Color(0.55f, 0.55f, 0.60f, 0.9f));
-        batch.draw(assets.getWhitePixel(), mx + gate.getX() * sx - 4f, my + gate.getY() * sy - 4f, 8f, 8f);
+        batch.setColor(gateUnlocked ? new Color(1f, 0.88f, 0.30f, 1f) : new Color(0.55f, 0.58f, 0.64f, 0.9f));
+        batch.draw(assets.getWhitePixel(), ox + gate.getX() * sx - 3.5f, oy + gate.getY() * sy - 3.5f, 7f, 7f);
 
         for (Enemy e : enemies) {
             if (!e.isAlive()) continue;
             if (e.isBoss()) {
-                batch.setColor(1f, 0.38f, 0.14f, 1f);
-                batch.draw(assets.getWhitePixel(), mx + e.getX() * sx - 4f, my + e.getY() * sy - 4f, 8f, 8f);
+                float p = 0.72f + 0.28f * MathUtils.sin(stateTime * 6f);
+                batch.setColor(1f, 0.38f, 0.14f, p);
+                batch.draw(assets.getWhitePixel(), ox + e.getX() * sx - 4f, oy + e.getY() * sy - 4f, 8f, 8f);
             } else {
-                batch.setColor(0.88f, 0.20f, 0.20f, 0.88f);
-                batch.draw(assets.getWhitePixel(), mx + e.getX() * sx - 2f, my + e.getY() * sy - 2f, 4f, 4f);
+                batch.setColor(0.88f, 0.22f, 0.20f, 0.88f);
+                batch.draw(assets.getWhitePixel(), ox + e.getX() * sx - 2f, oy + e.getY() * sy - 2f, 4f, 4f);
             }
         }
 
-        batch.setColor(0.32f, 0.96f, 0.46f, 1f);
-        batch.draw(assets.getWhitePixel(), mx + player.getX() * sx - 3.5f, my + player.getY() * sy - 3.5f, 7f, 7f);
+        batch.setColor(0.32f, 0.98f, 0.48f, 1f);
+        batch.draw(assets.getWhitePixel(), ox + player.getX() * sx - 3.5f, oy + player.getY() * sy - 3.5f, 7f, 7f);
         batch.setColor(Color.WHITE);
+
+        BitmapFont small = assets.getSmallFont();
+        drawCenteredText(batch, small, "The Twilight Strand", mmX + mmW * 0.5f, mmY + 13f, new Color(0.88f, 0.80f, 0.58f, 0.92f));
+
+        // 2. Hanging Quests Panel (inner obsidian canvas: x = 14..204, y_top = 168..286)
+        float qX = trX + 20f * trS;
+        float qTopY = trY + (TR_TEX_H - 172f) * trS;
+        float qBottomY = trY + (TR_TEX_H - 282f) * trS;
+        float qMaxW = 178f * trS;
+
+        small.setColor(0.98f, 0.82f, 0.40f, 1f);
+        small.draw(batch, "!  Enemy at the Gate", qX, qTopY);
+
+        // Word-wrap the current quest objective neatly inside the hanging scroll
+        List<String> lines = wrapText(small, questObjective, qMaxW - 14f);
+        float ly = qTopY - 22f;
+        for (int i = 0; i < Math.min(3, lines.size()); i++) {
+            if (i == 0) {
+                batch.setColor(0.86f, 0.74f, 0.44f, 0.95f);
+                drawHollowRect(batch, assets, qX + 2f, ly - 10f, 8f, 8f, 1.2f);
+                batch.setColor(Color.WHITE);
+            }
+            small.setColor(0.90f, 0.88f, 0.82f, 0.96f);
+            small.draw(batch, lines.get(i), qX + 14f, ly);
+            ly -= 16f;
+        }
+
+        // Secondary objective / status reminder + compact hotkeys at bottom of quest scroll
+        float hintY = Math.max(qBottomY + 26f, ly - 10f);
+        small.setColor(0.54f, 0.76f, 0.96f, 0.95f);
+        small.draw(batch, "Click Skill Bar to Bind", qX + 2f, hintY);
+        small.setColor(0.70f, 0.66f, 0.58f, 0.92f);
+        small.draw(batch, "[C] Stats  [I] Gear  [P] Tree", qX + 2f, hintY - 16f);
+        batch.setColor(Color.WHITE);
+    }
+
+    private List<String> wrapText(BitmapFont font, String text, float maxW) {
+        List<String> out = new ArrayList<>();
+        if (text == null || text.isBlank()) return out;
+        String[] words = text.split("\\s+");
+        StringBuilder cur = new StringBuilder();
+        for (String w : words) {
+            String candidate = cur.isEmpty() ? w : cur + " " + w;
+            layout.setText(font, candidate);
+            if (layout.width > maxW && !cur.isEmpty()) {
+                out.add(cur.toString());
+                cur.setLength(0);
+                cur.append(w);
+            } else {
+                cur.setLength(0);
+                cur.append(candidate);
+            }
+        }
+        if (!cur.isEmpty()) out.add(cur.toString());
+        return out;
     }
 
     private void drawCenteredText(SpriteBatch batch, BitmapFont font, String text, float cx, float y, Color color) {

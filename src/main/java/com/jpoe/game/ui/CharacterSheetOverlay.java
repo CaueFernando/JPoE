@@ -22,21 +22,44 @@ import java.util.List;
  */
 public class CharacterSheetOverlay {
 
-    private static final float PANEL_W = 428f;
-    private static final float PANEL_H = 616f;
+    private static final float PANEL_W = 430f;
+    private static final float PANEL_H = 562f;
 
     private final GlyphLayout layout = new GlyphLayout();
     private final Rectangle panelRect = new Rectangle();
+    private final Rectangle crestRect = new Rectangle();
+    private final Rectangle closeBtnRect = new Rectangle();
     private final List<Rectangle> skillTabRects = new ArrayList<>();
     private final List<SkillType> displayedSkills = new ArrayList<>();
 
     private SkillType selectedSkill = SkillType.HEAVY_STRIKE;
+    private boolean closeRequested = false;
+
+    public boolean consumeCloseRequested() {
+        if (closeRequested) {
+            closeRequested = false;
+            return true;
+        }
+        return false;
+    }
 
     private void computeLayout(Player player) {
         float sh = Gdx.graphics.getHeight();
         float px = 20f;
-        float py = Math.max(122f, (sh - PANEL_H) * 0.5f + 34f);
+        float py = Math.max(212f, (sh - PANEL_H) * 0.5f + 54f);
         panelRect.set(px, py, PANEL_W, PANEL_H);
+
+        // Matching Gothic Cathedral Crest crowning the Character Sheet window
+        float crestW = PANEL_W + 24f;
+        float crestH = crestW * (84f / 396f);
+        float crestX = px - 12f;
+        float crestY = py + PANEL_H - crestH * 0.48f;
+        crestRect.set(crestX, crestY, crestW, crestH);
+        closeBtnRect.set(
+                crestX + (358f / 396f) * crestW,
+                crestY + ((84f - 80f) / 84f) * crestH,
+                (30f / 396f) * crestW,
+                (30f / 84f) * crestH);
 
         displayedSkills.clear();
         if (player != null) {
@@ -57,16 +80,21 @@ public class CharacterSheetOverlay {
         float tabW = (PANEL_W - 32f - gap * (n - 1)) / n;
         float tabY = py + PANEL_H - 118f;
         for (int i = 0; i < n; i++) {
-            skillTabRects.add(new Rectangle(px + 16f + i * (tabW + gap), tabY, tabW, 42f));
+            skillTabRects.add(new Rectangle(px + 16f + i * (tabW + gap), tabY, tabW, 38f));
         }
     }
 
     public boolean isPointInside(float sx, float sy) {
         computeLayout(null);
-        return panelRect.contains(sx, sy);
+        return panelRect.contains(sx, sy) || closeBtnRect.contains(sx, sy);
     }
 
     public boolean handleLeftClick(float sx, float sy, GameAssets assets) {
+        if (closeBtnRect.contains(sx, sy)) {
+            closeRequested = true;
+            assets.getSounds().play(assets.getSounds().getLootPickup(), 0.4f);
+            return true;
+        }
         if (!panelRect.contains(sx, sy)) return false;
 
         for (int i = 0; i < skillTabRects.size() && i < displayedSkills.size(); i++) {
@@ -89,20 +117,31 @@ public class CharacterSheetOverlay {
         drawDoubleFrame(batch, assets, panelRect.x, panelRect.y, panelRect.width, panelRect.height,
                 new Color(0.68f, 0.56f, 0.34f, 0.98f));
 
+        // Sculpted Gothic Cathedral Crest crowning the top of Character Sheet
+        batch.setColor(Color.WHITE);
+        batch.draw(assets.getHudInvCrestTex(), crestRect.x, crestRect.y, crestRect.width, crestRect.height);
+        if (closeBtnRect.contains(mouseX, mouseY)) {
+            batch.setColor(1f, 0.85f, 0.48f, 0.30f);
+            batch.draw(assets.getWhitePixel(), closeBtnRect.x + 2f, closeBtnRect.y + 2f, closeBtnRect.width - 4f, closeBtnRect.height - 4f);
+            batch.setColor(Color.WHITE);
+        }
+
         BitmapFont heading = assets.getHeadingFont();
         BitmapFont ui = assets.getUiFont();
         BitmapFont small = assets.getSmallFont();
 
-        heading.setColor(0.94f, 0.82f, 0.54f, 1f);
-        heading.draw(batch, "CHARACTER  SHEET", panelRect.x + 20f, panelRect.y + panelRect.height - 18f);
-        small.setColor(0.66f, 0.63f, 0.58f, 1f);
-        small.draw(batch, "[C] Close", panelRect.x + panelRect.width - 74f, panelRect.y + panelRect.height - 22f);
+        String titleText = "CHARACTER  SHEET";
+        heading.setColor(0.96f, 0.88f, 0.66f, 1f);
+        layout.setText(heading, titleText);
+        heading.draw(batch, titleText,
+                crestRect.x + (crestRect.width - layout.width) * 0.5f,
+                crestRect.y + crestRect.height * 0.36f);
 
         // Subtitle: Class, Level, Attributes
-        small.setColor(0.84f, 0.80f, 0.72f, 1f);
+        small.setColor(0.86f, 0.82f, 0.72f, 1f);
         small.draw(batch, String.format("Lv %d Marauder   |   STR %d   DEX %d   INT %d",
                 player.getLevel(), player.getStrength(), player.getDexterity(), player.getIntelligence()),
-                panelRect.x + 20f, panelRect.y + panelRect.height - 52f);
+                panelRect.x + 20f, panelRect.y + panelRect.height - 62f);
 
         // 1. Dynamic Skill Selector Tabs for ALL currently socketed Active Skill Gems!
         for (int i = 0; i < displayedSkills.size() && i < skillTabRects.size(); i++) {
@@ -118,7 +157,7 @@ public class CharacterSheetOverlay {
                     : (unlocked ? new Color(0.46f, 0.38f, 0.24f, 0.92f) : new Color(0.25f, 0.22f, 0.22f, 0.75f));
             drawBox(batch, assets, r.x, r.y, r.width, r.height, bg, border, active ? 2.0f : 1.2f);
 
-            float iconSz = r.width >= 76f ? 28f : 32f;
+            float iconSz = r.width >= 76f ? 26f : 30f;
             float iconX = r.width >= 76f ? (r.x + 5f) : (r.x + (r.width - iconSz) * 0.5f);
             batch.setColor(unlocked ? Color.WHITE : new Color(0.35f, 0.35f, 0.38f, 0.85f));
             batch.draw(assets.getSkillIcon(st), iconX, r.y + (r.height - iconSz) * 0.5f, iconSz, iconSz);
@@ -139,22 +178,22 @@ public class CharacterSheetOverlay {
                     default -> st.getDisplayName();
                 };
                 small.setColor(unlocked ? (active ? new Color(1f, 0.92f, 0.62f, 1f) : Color.WHITE) : new Color(0.50f, 0.46f, 0.44f, 1f));
-                small.draw(batch, shortName, r.x + 36f, r.y + 27f);
+                small.draw(batch, shortName, r.x + 35f, r.y + 24f);
             }
         }
 
         SkillSheetStats stats = combatService.computeSkillStats(player, selectedSkill);
 
         // 2. OFFENCE SECTION (Selected Skill)
-        float offTop = panelRect.y + panelRect.height - 132f;
-        float offH = 266f;
+        float offTop = panelRect.y + panelRect.height - 128f;
+        float offH = 240f;
         float offY = offTop - offH;
         drawBox(batch, assets, panelRect.x + 16f, offY, PANEL_W - 32f, offH,
                 new Color(0.05f, 0.048f, 0.058f, 0.96f), new Color(0.48f, 0.38f, 0.24f, 0.92f), 1.4f);
 
         float lx = panelRect.x + 28f;
         float rx = panelRect.x + PANEL_W - 28f;
-        float cy = offTop - 16f;
+        float cy = offTop - 13f;
 
         ui.setColor(0.96f, 0.80f, 0.42f, 1f);
         ui.draw(batch, "OFFENCE — " + selectedSkill.getDisplayName().toUpperCase(), lx, cy);
@@ -166,41 +205,41 @@ public class CharacterSheetOverlay {
             drawRightText(batch, ui, String.format("DPS: %.1f", stats.estimatedDps()), rx, cy);
         }
 
-        cy -= 28f;
+        cy -= 25f;
         drawStatRow(batch, small, lx, rx, cy, "Combined Damage",
                 String.format("%.0f - %.0f", stats.totalMin(), stats.totalMax()), Color.WHITE);
-        cy -= 21f;
+        cy -= 19f;
         drawStatRow(batch, small, lx, rx, cy, "Physical Damage",
                 String.format("%.0f - %.0f  (+%.0f%% inc)", stats.physMin(), stats.physMax(), player.getIncreasedPhysicalDamage() * 100f),
                 new Color(0.90f, 0.86f, 0.78f, 1f));
-        cy -= 21f;
+        cy -= 19f;
         drawStatRow(batch, small, lx, rx, cy, "Fire Damage",
                 stats.fireMax() > 0.1f ? String.format("%.0f - %.0f", stats.fireMin(), stats.fireMax()) : "0",
                 stats.fireMax() > 0.1f ? new Color(1.0f, 0.50f, 0.20f, 1f) : new Color(0.45f, 0.44f, 0.44f, 1f));
-        cy -= 21f;
+        cy -= 19f;
         drawStatRow(batch, small, lx, rx, cy, "Cold / Lightning Damage",
                 String.format("%.0f-%.0f  /  %.0f-%.0f", stats.coldMin(), stats.coldMax(), stats.lightningMin(), stats.lightningMax()),
                 (stats.coldMax() + stats.lightningMax() > 0.1f) ? new Color(0.56f, 0.84f, 1.0f, 1f) : new Color(0.45f, 0.44f, 0.44f, 1f));
-        cy -= 21f;
+        cy -= 19f;
         drawStatRow(batch, small, lx, rx, cy, "Attacks per Second",
                 String.format("%.2f /s", stats.attacksPerSecond()), new Color(0.76f, 0.94f, 0.76f, 1f));
-        cy -= 21f;
+        cy -= 19f;
         String critText = player.getPassives().resoluteTechnique()
                 ? "0% (Resolute Technique)"
                 : String.format("%.1f%%   (x%.0f%% Multi)", stats.critChance() * 100f, stats.critMultiplier() * 100f);
         drawStatRow(batch, small, lx, rx, cy, "Critical Strike", critText, new Color(1.0f, 0.88f, 0.36f, 1f));
-        cy -= 21f;
+        cy -= 19f;
         drawStatRow(batch, small, lx, rx, cy, "Area of Effect / Leech",
                 String.format("%.0f%% AoE   |   %.1f%% Leech", stats.aoeRadiusPercent(), stats.lifeLeechPercent()),
                 new Color(0.54f, 0.86f, 0.98f, 1f));
-        cy -= 21f;
+        cy -= 19f;
         String costLabel = player.getPassives().bloodMagic() ? "Life Cost (Blood Magic)" : "Mana Cost";
         drawStatRow(batch, small, lx, rx, cy, costLabel,
                 String.format("%.0f", stats.manaCost()),
                 player.getPassives().bloodMagic() ? new Color(0.96f, 0.36f, 0.30f, 1f) : new Color(0.46f, 0.72f, 1.0f, 1f));
 
         // Linked Support Gems strip inside Offence box!
-        cy -= 24f;
+        cy -= 22f;
         small.setColor(0.84f, 0.76f, 0.54f, 1f);
         small.draw(batch, "Linked Supports:", lx, cy);
         if (stats.linkedSupports().isEmpty()) {
@@ -218,40 +257,40 @@ public class CharacterSheetOverlay {
         }
 
         // 3. DEFENCE & SURVIVABILITY SECTION
-        float defTop = offY - 12f;
-        float defH = defTop - (panelRect.y + 18f);
-        float defY = panelRect.y + 18f;
+        float defTop = offY - 10f;
+        float defY = panelRect.y + 14f;
+        float defH = defTop - defY;
         drawBox(batch, assets, panelRect.x + 16f, defY, PANEL_W - 32f, defH,
                 new Color(0.05f, 0.048f, 0.058f, 0.96f), new Color(0.42f, 0.36f, 0.25f, 0.92f), 1.4f);
 
-        cy = defTop - 16f;
+        cy = defTop - 13f;
         ui.setColor(0.96f, 0.80f, 0.42f, 1f);
         ui.draw(batch, "DEFENCE  &  CHARACTER", lx, cy);
 
-        cy -= 26f;
+        cy -= 24f;
         drawStatRow(batch, small, lx, rx, cy, "Maximum Life",
                 String.format("%.0f  (+%.1f/s regen)", player.getMaxLife(), player.getLifeRegenPerSec()),
                 new Color(0.98f, 0.44f, 0.40f, 1f));
-        cy -= 21f;
+        cy -= 19f;
         drawStatRow(batch, small, lx, rx, cy, "Maximum Mana",
                 player.getPassives().bloodMagic()
                         ? "0 (Blood Magic)"
                         : String.format("%.0f  (+%.1f/s regen)", player.getMaxMana(), player.getManaRegenPerSec()),
                 new Color(0.46f, 0.72f, 1.0f, 1f));
-        cy -= 21f;
+        cy -= 19f;
         drawStatRow(batch, small, lx, rx, cy, "Armour (Est. Phys DR)",
                 String.format("%.0f  (%.0f%% reduction)", player.getTotalArmor(), player.getEstimatedPhysDamageReduction() * 100f),
                 new Color(0.88f, 0.86f, 0.80f, 1f));
-        cy -= 21f;
+        cy -= 19f;
         drawStatRow(batch, small, lx, rx, cy, "Elemental Resistances",
                 String.format("Fire %.0f%%  |  Cold %.0f%%  |  Light %.0f%%",
                         player.getFireResistance(), player.getColdResistance(), player.getLightningResistance()),
                 new Color(0.96f, 0.74f, 0.42f, 1f));
-        cy -= 21f;
+        cy -= 19f;
         drawStatRow(batch, small, lx, rx, cy, "Movement Speed",
                 String.format("%.0f  (+%.0f%%)", player.getTotalMoveSpeed(), player.getMoveSpeedBonusPercent() * 100f),
                 new Color(0.76f, 0.94f, 0.76f, 1f));
-        cy -= 21f;
+        cy -= 19f;
 
         List<String> keystones = new ArrayList<>();
         if (player.getPassives().resoluteTechnique()) keystones.add("Resolute Technique");

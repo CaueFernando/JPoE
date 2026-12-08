@@ -350,7 +350,10 @@ public class TwilightStrandScreen extends ScreenAdapter {
 
         // Input: Left Click (HUD Buttons -> Skill Bar -> Character Sheet -> Inventory -> World)
         if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
-            if (hudRenderer.isPassiveButtonHit(mouseScreenX, mouseScreenY)) {
+            if (hudRenderer.isPauseButtonHit(mouseScreenX, mouseScreenY)) {
+                hudRenderer.closeSkillPicker();
+                paused = !paused;
+            } else if (hudRenderer.isPassiveButtonHit(mouseScreenX, mouseScreenY)) {
                 hudRenderer.closeSkillPicker();
                 if (inventoryOpen) {
                     inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
@@ -372,11 +375,15 @@ public class TwilightStrandScreen extends ScreenAdapter {
             } else if (hudRenderer.handleHudSkillClick(mouseScreenX, mouseScreenY, player, game.getAssets())) {
                 // Handled by HUD skill bar / picker
             } else if (characterSheetOpen && characterSheetOverlay.handleLeftClick(mouseScreenX, mouseScreenY, game.getAssets())) {
-                // Handled by Character Sheet [C]
+                if (characterSheetOverlay.consumeCloseRequested()) {
+                    characterSheetOpen = false;
+                }
             } else if (inventoryOpen && inventoryOverlay.handleLeftClick(mouseScreenX, mouseScreenY, player,
                     game.getLootService(), game.getAssets(),
                     dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false))) {
-                // Handled inside matrix inventory
+                if (inventoryOverlay.consumeCloseRequested()) {
+                    inventoryOpen = false;
+                }
             } else {
                 GroundLoot clickedLoot = findLootUnderScreenCursor(mouseScreenX, mouseScreenY);
                 if (clickedLoot != null) {
