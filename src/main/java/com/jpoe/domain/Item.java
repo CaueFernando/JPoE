@@ -1,5 +1,7 @@
 package com.jpoe.domain;
 
+import com.jpoe.engine.modifier.Modifier;
+import com.jpoe.engine.modifier.StatType;
 import lombok.Builder;
 import lombok.Data;
 
@@ -192,5 +194,26 @@ public class Item {
             if (!s.isEmpty()) return true;
         }
         return false;
+    }
+
+    /**
+     * Emits all active stat modifiers granted by this equipped item into the unified Modifier Engine.
+     */
+    public List<Modifier> toModifiers() {
+        String src = "item:" + (id != null ? id : name);
+        List<Modifier> out = new ArrayList<>();
+        if (bonusLife != 0f) out.add(Modifier.flat(StatType.MAX_LIFE, bonusLife, src));
+        if (bonusMana != 0f) out.add(Modifier.flat(StatType.MAX_MANA, bonusMana, src));
+        if (bonusArmor != 0f) out.add(Modifier.flat(StatType.ARMOUR, bonusArmor, src));
+        if (fireResistance != 0f) out.add(Modifier.flat(StatType.FIRE_RESISTANCE, fireResistance, src));
+        if (coldResistance != 0f) out.add(Modifier.flat(StatType.COLD_RESISTANCE, coldResistance, src));
+        if (lightningResistance != 0f) out.add(Modifier.flat(StatType.LIGHTNING_RESISTANCE, lightningResistance, src));
+        if (physicalDamagePercent != 0f) out.add(Modifier.increased(StatType.PHYSICAL_DAMAGE, physicalDamagePercent, src));
+        if (attackSpeedBonus != 0f) out.add(Modifier.increased(StatType.ATTACK_SPEED, attackSpeedBonus, src));
+        if (critChanceBonus != 0f) out.add(Modifier.flat(StatType.CRIT_CHANCE, critChanceBonus, src));
+        if (bonusFireMax > 0f) out.add(Modifier.flatRange(StatType.FIRE_DAMAGE, bonusFireMin, bonusFireMax, src));
+        if (bonusColdMax > 0f) out.add(Modifier.flatRange(StatType.COLD_DAMAGE, bonusColdMin, bonusColdMax, src));
+        if (bonusLightningMax > 0f) out.add(Modifier.flatRange(StatType.LIGHTNING_DAMAGE, bonusLightningMin, bonusLightningMax, src));
+        return out;
     }
 }

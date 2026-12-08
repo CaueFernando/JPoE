@@ -7,8 +7,13 @@ import com.jpoe.domain.Item;
 import com.jpoe.domain.ItemType;
 import com.jpoe.domain.PassiveTotals;
 import com.jpoe.domain.SkillSupportSummary;
+import com.jpoe.domain.SkillTag;
 import com.jpoe.domain.SkillType;
 import com.jpoe.domain.SupportGemType;
+import com.jpoe.engine.modifier.Modifier;
+import com.jpoe.engine.modifier.ModifierContext;
+import com.jpoe.engine.modifier.ModifierEngine;
+import com.jpoe.engine.modifier.StatType;
 import com.jpoe.service.PassiveTreeService;
 import lombok.Getter;
 import lombok.Setter;
@@ -40,10 +45,16 @@ public class Player {
     private int xp = 0;
     private int xpToNextLevel = 80;
 
-    // Resources
+    // Resources (Life, Mana, Energy Shield)
     private float life;
     private float mana;
+    private float energyShield;
+    private float esRechargeDelayTimer = 0f;
     private boolean alive = true;
+
+    // Shared Modifier Engine & external modifiers (auras, party auras, buffs)
+    private final ModifierEngine modifierEngine = new ModifierEngine();
+    private final List<Modifier> externalModifiers = new ArrayList<>();
 
     // Flasks
     private int lifeFlaskCharges;
@@ -107,6 +118,7 @@ public class Player {
         this.moveTargetY = startY;
         this.life = getMaxLife();
         this.mana = getMaxMana();
+        this.energyShield = getMaxEnergyShield();
         this.lifeFlaskCharges = balance.getFlasks().getLifeMaxCharges();
         this.manaFlaskCharges = balance.getFlasks().getManaMaxCharges();
 
@@ -257,77 +269,165 @@ public class Player {
         return null;
     }
 
-    // ==================== STATS, ATTRIBUTES & DEFENCES (CHARACTER SHEET) ====================
+    // ==================== MODIFIER ENGINE & FULL ATTRIBUTE SYSTEM ====================
+
+    public ModifierContext buildModifierContext(Set<SkillTag> skillTags) {
+        float maxL = Math.max(1f, life);
+        float maxEs = getMaxEnergyShieldRaw();
+        return ModifierContext.builder()
+                .skillTags(skillTags != null ? skillTags : Set.of())
+                .dualWielding(false)
+                .holdingShield(false)
+                .twoHanded(false)
+                .activeAuraCount(0)
+                .lifeRatio(Math.min(1f, life / maxL))
+                .energyShieldRatio(maxEs > 0f ? Math.min(1f, energyShield / maxEs) : 1f)
+                .build();
+    }
+
+    /** Collects raw modifiers from equipped gear, allocated passives, and external buffs/auras. */
+    public List<Modifier> collectRawModifiers() {
+        List<Modifier> mods = new ArrayList<>();
+        for (Item eq : getEquippedItems()) {
+            mods.addAll(eq.toModifiers());
+        }
+        if (passives != null && passives.modifiers() != null) {
+            mods.addAll(passives.modifiers());
+        }
+        if (!externalModifiers.isEmpty()) {
+            mods.addAll(externalModifiers);
+        }
+        return mods;
+    }
+
+    /** Collects all modifiers including inherent STR / DEX / INT attribute bonuses. */
+    public List<Modifier> collectAllModifiers() {
+        List<Modifier> raw = collectRawModifiers();
+        int str = getStrength();
+        int dex = getDexterity();
+        int intel = getIntelligence();
+        raw.addAll(modifierEngine.deriveAttributeModifiers(str, dex, intel));
+        return raw;
+    }
+
+    public boolean hasKeystone(StatType keystoneFlag) {
+        return modifierEngine.evaluateFlag(keystoneFlag, collectRawModifiers(), ModifierContext.DEFAULT);
+    }
 
     public int getStrength() {
-        return 32 + (level - 1) * 4 + (allocatedPassives.size() - 1) * 5;
+        float base = 32f + (level - 1) * 4f + Math.max(0, allocatedPassives.size() - 1) * 5f;
+        return Math.round(modifierEngine.evaluate(StatType.STRENGTH, base, collectRawModifiers(), ModifierContext.DEFAULT));
     }
 
     public int getDexterity() {
-        return 14 + (level - 1) * 2;
+        float base = 14f + (level - 1) * 2f;
+        return Math.round(modifierEngine.evaluate(StatType.DEXTERITY, base, collectRawModifiers(), ModifierContext.DEFAULT));
     }
 
     public int getIntelligence() {
-        return 14 + (level - 1) * 2;
+        float base = 14f + (level - 1) * 2f;
+        return Math.round(modifierEngine.evaluate(StatType.INTELLIGENCE, base, collectRawModifiers(), ModifierContext.DEFAULT));
     }
 
     public float getMaxLife() {
+        List<Modifier> mods = collectAllModifiers();
+        if (modifierEngine.evaluateFlag(StatType.CHAOS_INOCULATION, mods, ModifierContext.DEFAULT)) {
+            return 1f;
+        }
         float base = balance.getPlayer().getBaseMaxLife() + (level - 1) * balance.getPlayer().getLifePerLevel();
-        float bonus = passives.bonusLife();
-        if (equippedArmor != null) bonus += equippedArmor.getBonusLife();
-        if (equippedRing != null) bonus += equippedRing.getBonusLife();
-        return Math.round((base + bonus) * (1f + passives.lifePercent()));
+        return Math.max(1f, Math.round(modifierEngine.evaluate(StatType.MAX_LIFE, base, mods, ModifierContext.DEFAULT)));
     }
 
     public float getMaxMana() {
-        if (passives.bloodMagic()) {
+        List<Modifier> mods = collectAllModifiers();
+        if (passives.bloodMagic() || modifierEngine.evaluateFlag(StatType.BLOOD_MAGIC, mods, ModifierContext.DEFAULT)) {
             return 0f;
         }
         float base = balance.getPlayer().getBaseMaxMana() + (level - 1) * balance.getPlayer().getManaPerLevel();
-        float bonus = passives.bonusMana();
-        if (equippedArmor != null) bonus += equippedArmor.getBonusMana();
-        if (equippedRing != null) bonus += equippedRing.getBonusMana();
-        return base + bonus;
+        return Math.max(0f, Math.round(modifierEngine.evaluate(StatType.MAX_MANA, base, mods, ModifierContext.DEFAULT)));
+    }
+
+    private float getMaxEnergyShieldRaw() {
+        List<Modifier> mods = collectAllModifiers();
+        return Math.max(0f, Math.round(modifierEngine.evaluate(StatType.MAX_ENERGY_SHIELD, 0f, mods, ModifierContext.DEFAULT)));
+    }
+
+    public float getMaxEnergyShield() {
+        return getMaxEnergyShieldRaw();
     }
 
     public float getLifeRegenPerSec() {
-        if (passives.vaalPact()) return 0f;
-        return balance.getPlayer().getLifeRegenPerSec() + passives.bonusLifeRegen();
+        List<Modifier> mods = collectAllModifiers();
+        if (passives.vaalPact()
+                || modifierEngine.evaluateFlag(StatType.VAAL_PACT, mods, ModifierContext.DEFAULT)
+                || modifierEngine.evaluateFlag(StatType.ZEALOTS_OATH, mods, ModifierContext.DEFAULT)) {
+            return 0f;
+        }
+        return Math.max(0f, modifierEngine.evaluate(StatType.LIFE_REGEN, balance.getPlayer().getLifeRegenPerSec(), mods, ModifierContext.DEFAULT));
+    }
+
+    public float getEnergyShieldRegenPerSec() {
+        List<Modifier> mods = collectAllModifiers();
+        float esRegen = Math.max(0f, modifierEngine.evaluate(StatType.ENERGY_SHIELD_REGEN, 0f, mods, ModifierContext.DEFAULT));
+        if (modifierEngine.evaluateFlag(StatType.ZEALOTS_OATH, mods, ModifierContext.DEFAULT)
+                && !passives.vaalPact()
+                && !modifierEngine.evaluateFlag(StatType.VAAL_PACT, mods, ModifierContext.DEFAULT)) {
+            esRegen += Math.max(0f, modifierEngine.evaluate(StatType.LIFE_REGEN, balance.getPlayer().getLifeRegenPerSec(), mods, ModifierContext.DEFAULT));
+        }
+        return esRegen;
     }
 
     public float getManaRegenPerSec() {
-        if (passives.bloodMagic()) return 0f;
-        return balance.getPlayer().getManaRegenPerSec();
+        List<Modifier> mods = collectAllModifiers();
+        if (passives.bloodMagic() || modifierEngine.evaluateFlag(StatType.BLOOD_MAGIC, mods, ModifierContext.DEFAULT)) {
+            return 0f;
+        }
+        return Math.max(0f, modifierEngine.evaluate(StatType.MANA_REGEN, balance.getPlayer().getManaRegenPerSec(), mods, ModifierContext.DEFAULT));
     }
 
     public float getTotalArmor() {
-        float armor = balance.getPlayer().getBaseArmor() + passives.bonusArmor();
-        if (equippedArmor != null) armor += equippedArmor.getBonusArmor();
-        return armor;
+        List<Modifier> mods = collectAllModifiers();
+        float armour = Math.max(0f, modifierEngine.evaluate(StatType.ARMOUR, balance.getPlayer().getBaseArmor(), mods, ModifierContext.DEFAULT));
+        if (modifierEngine.evaluateFlag(StatType.IRON_REFLEXES, mods, ModifierContext.DEFAULT)) {
+            float convertedEv = Math.max(0f, modifierEngine.evaluate(StatType.EVASION, 0f, mods, ModifierContext.DEFAULT));
+            armour += convertedEv;
+        }
+        return armour;
+    }
+
+    public float getTotalEvasion() {
+        List<Modifier> mods = collectAllModifiers();
+        if (modifierEngine.evaluateFlag(StatType.IRON_REFLEXES, mods, ModifierContext.DEFAULT)) {
+            return 0f;
+        }
+        return Math.max(0f, modifierEngine.evaluate(StatType.EVASION, 0f, mods, ModifierContext.DEFAULT));
+    }
+
+    public float getBlockChance() {
+        List<Modifier> mods = collectAllModifiers();
+        return Math.min(ModifierEngine.HARD_CAP_BLOCK,
+                Math.max(0f, modifierEngine.evaluate(StatType.BLOCK_CHANCE, 0f, mods, ModifierContext.DEFAULT)));
     }
 
     /** Estimated PoE Physical Damage Reduction against a typical Act 1 ~20-dmg hit. */
     public float getEstimatedPhysDamageReduction() {
-        float armor = Math.max(0f, getTotalArmor());
-        return Math.min(0.75f, armor / (armor + 5f * 20f));
+        return modifierEngine.computeArmourPhysicalMitigation(getTotalArmor(), 20f);
     }
 
     public float getFireResistance() {
-        float res = 0f;
-        for (Item eq : getEquippedItems()) res += eq.getFireResistance();
-        return Math.min(75f, res);
+        return modifierEngine.evaluateResistance(StatType.FIRE_RESISTANCE, StatType.MAX_FIRE_RESISTANCE, 0f, collectAllModifiers(), ModifierContext.DEFAULT);
     }
 
     public float getColdResistance() {
-        float res = 0f;
-        for (Item eq : getEquippedItems()) res += eq.getColdResistance();
-        return Math.min(75f, res);
+        return modifierEngine.evaluateResistance(StatType.COLD_RESISTANCE, StatType.MAX_COLD_RESISTANCE, 0f, collectAllModifiers(), ModifierContext.DEFAULT);
     }
 
     public float getLightningResistance() {
-        float res = 0f;
-        for (Item eq : getEquippedItems()) res += eq.getLightningResistance();
-        return Math.min(75f, res);
+        return modifierEngine.evaluateResistance(StatType.LIGHTNING_RESISTANCE, StatType.MAX_LIGHTNING_RESISTANCE, 0f, collectAllModifiers(), ModifierContext.DEFAULT);
+    }
+
+    public float getChaosResistance() {
+        return modifierEngine.evaluateResistance(StatType.CHAOS_RESISTANCE, StatType.MAX_CHAOS_RESISTANCE, 0f, collectAllModifiers(), ModifierContext.DEFAULT);
     }
 
     public float getWeaponMinDamage() {
@@ -375,60 +475,90 @@ public class Player {
     }
 
     public float getIncreasedPhysicalDamage() {
-        float pct = passives.physicalDamagePercent();
-        if (equippedWeapon != null) pct += equippedWeapon.getPhysicalDamagePercent();
-        if (equippedRing != null) pct += equippedRing.getPhysicalDamagePercent();
-        return pct;
+        return Math.max(0f, modifierEngine.evaluate(StatType.PHYSICAL_DAMAGE, 1f, collectAllModifiers(), ModifierContext.DEFAULT) - 1f);
     }
 
     public float getTotalAttackSpeedMultiplier() {
-        float bonus = passives.attackSpeedPercent();
-        if (equippedWeapon != null) bonus += equippedWeapon.getAttackSpeedBonus();
-        return 1f + bonus;
+        return Math.max(0.25f, modifierEngine.evaluate(StatType.ATTACK_SPEED, 1f, collectAllModifiers(), ModifierContext.DEFAULT));
+    }
+
+    public float getTotalCastSpeedMultiplier() {
+        return Math.max(0.25f, modifierEngine.evaluate(StatType.CAST_SPEED, 1f, collectAllModifiers(), ModifierContext.DEFAULT));
     }
 
     public float getSkillAttackSpeedMultiplier(SkillType skill) {
         SkillSupportSummary sup = getSupportSummary(skill);
-        return getTotalAttackSpeedMultiplier() + sup.increasedAttackSpeed();
+        float base = (skill != null && skill.isSpell()) ? getTotalCastSpeedMultiplier() : getTotalAttackSpeedMultiplier();
+        return base + sup.increasedAttackSpeed();
     }
 
     public float getSkillAoEMultiplier(SkillType skill) {
-        return getSupportSummary(skill).aoeRadiusMultiplier();
+        float globalAoe = modifierEngine.evaluate(StatType.AREA_OF_EFFECT, 1f, collectAllModifiers(), buildModifierContext(skill != null ? skill.getTags() : Set.of()));
+        return Math.max(0.4f, globalAoe * getSupportSummary(skill).aoeRadiusMultiplier());
+    }
+
+    public int getProjectileCount(SkillType skill) {
+        float extra = modifierEngine.evaluate(StatType.PROJECTILE_COUNT, 1f, collectAllModifiers(), buildModifierContext(skill != null ? skill.getTags() : Set.of()));
+        return Math.max(1, Math.round(extra));
+    }
+
+    public float getProjectileSpeedMultiplier(SkillType skill) {
+        return Math.max(0.3f, modifierEngine.evaluate(StatType.PROJECTILE_SPEED, 1f, collectAllModifiers(), buildModifierContext(skill != null ? skill.getTags() : Set.of())));
+    }
+
+    public float getSkillDurationMultiplier(SkillType skill) {
+        return Math.max(0.25f, modifierEngine.evaluate(StatType.SKILL_DURATION, 1f, collectAllModifiers(), buildModifierContext(skill != null ? skill.getTags() : Set.of())));
+    }
+
+    public float getAuraEffectMultiplier() {
+        return Math.max(0.1f, modifierEngine.evaluate(StatType.AURA_EFFECT, 1f, collectAllModifiers(), ModifierContext.DEFAULT));
+    }
+
+    public float getAuraAreaMultiplier() {
+        return Math.max(0.25f, modifierEngine.evaluate(StatType.AURA_AREA, 1f, collectAllModifiers(), ModifierContext.DEFAULT));
     }
 
     public float getTotalMoveSpeed() {
-        return balance.getPlayer().getMoveSpeed() * (1f + passives.moveSpeedPercent());
+        return modifierEngine.evaluate(StatType.MOVEMENT_SPEED, balance.getPlayer().getMoveSpeed(), collectAllModifiers(), ModifierContext.DEFAULT);
     }
 
     public float getMoveSpeedBonusPercent() {
-        return passives.moveSpeedPercent();
+        return Math.max(-0.5f, (getTotalMoveSpeed() / Math.max(1f, balance.getPlayer().getMoveSpeed())) - 1f);
     }
 
     public float getTotalCritChance() {
-        if (passives.resoluteTechnique()) {
+        List<Modifier> mods = collectAllModifiers();
+        if (passives.resoluteTechnique() || modifierEngine.evaluateFlag(StatType.RESOLUTE_TECHNIQUE, mods, ModifierContext.DEFAULT)) {
             return 0f;
         }
-        float crit = balance.getPlayer().getBaseCritChance() + passives.critChanceBonus();
-        if (equippedWeapon != null) crit += equippedWeapon.getCritChanceBonus();
-        if (equippedRing != null) crit += equippedRing.getCritChanceBonus();
-        return Math.min(0.85f, crit);
+        float crit = modifierEngine.evaluate(StatType.CRIT_CHANCE, balance.getPlayer().getBaseCritChance(), mods, ModifierContext.DEFAULT);
+        return Math.min(0.95f, Math.max(0f, crit));
     }
 
     public float getSkillCritChance(SkillType skill) {
-        if (passives.resoluteTechnique()) return 0f;
-        return Math.min(0.90f, getTotalCritChance() + getSupportSummary(skill).critChanceBonus());
+        if (passives.resoluteTechnique() || hasKeystone(StatType.RESOLUTE_TECHNIQUE)) return 0f;
+        return Math.min(0.95f, getTotalCritChance() + getSupportSummary(skill).critChanceBonus());
     }
 
     public float getTotalCritMultiplier() {
-        return balance.getPlayer().getCritMultiplier() + passives.critMultiplierBonus();
+        List<Modifier> mods = collectAllModifiers();
+        if (modifierEngine.evaluateFlag(StatType.ELEMENTAL_OVERLOAD, mods, ModifierContext.DEFAULT)) {
+            return 1.0f;
+        }
+        return Math.max(1.0f, modifierEngine.evaluate(StatType.CRIT_MULTIPLIER, balance.getPlayer().getCritMultiplier(), mods, ModifierContext.DEFAULT));
     }
 
     public float getSkillCritMultiplier(SkillType skill) {
+        if (hasKeystone(StatType.ELEMENTAL_OVERLOAD)) return 1.0f;
         return getTotalCritMultiplier() + getSupportSummary(skill).critMultiplierBonus();
     }
 
     public float getLifeLeechPercent() {
-        return passives.lifeLeechPercent();
+        return Math.max(0f, modifierEngine.evaluate(StatType.LIFE_LEECH, 0f, collectAllModifiers(), ModifierContext.DEFAULT));
+    }
+
+    public float getManaLeechPercent() {
+        return Math.max(0f, modifierEngine.evaluate(StatType.MANA_LEECH, 0f, collectAllModifiers(), ModifierContext.DEFAULT));
     }
 
     public float getSkillLifeLeechPercent(SkillType skill) {
@@ -444,6 +574,10 @@ public class Player {
         float leechPct = getSkillLifeLeechPercent(skill);
         if (leechPct > 0f) {
             life = Math.min(getMaxLife(), life + damageDealt * leechPct);
+        }
+        float manaLeechPct = getManaLeechPercent();
+        if (manaLeechPct > 0f && !passives.bloodMagic() && !hasKeystone(StatType.BLOOD_MAGIC)) {
+            mana = Math.min(getMaxMana(), mana + damageDealt * manaLeechPct);
         }
     }
 
@@ -564,14 +698,41 @@ public class Player {
             xpToNextLevel = Math.round(xpToNextLevel * 1.55f);
             life = getMaxLife();
             mana = getMaxMana();
+            energyShield = getMaxEnergyShield();
             leveledUp = true;
         }
         return leveledUp;
     }
 
     public void takeDamage(float amount) {
-        if (!alive) return;
-        life = Math.max(0f, life - amount);
+        takeDamage(amount, false);
+    }
+
+    public void takeDamage(float amount, boolean chaosDamage) {
+        if (!alive || amount <= 0f) return;
+        float remaining = amount;
+        esRechargeDelayTimer = 2.5f;
+
+        // Chaos damage bypasses Energy Shield (unless Chaos Inoculation renders player immune)
+        if (chaosDamage && hasKeystone(StatType.CHAOS_INOCULATION)) {
+            return;
+        }
+        if (!chaosDamage && energyShield > 0f) {
+            float absorbed = Math.min(energyShield, remaining);
+            energyShield -= absorbed;
+            remaining -= absorbed;
+        }
+
+        // Mind Over Matter: 30% of damage to Life is taken from Mana before Life
+        if (remaining > 0f && hasKeystone(StatType.MIND_OVER_MATTER) && mana > 0f) {
+            float toMana = Math.min(mana, remaining * 0.30f);
+            mana -= toMana;
+            remaining -= toMana;
+        }
+
+        if (remaining > 0f) {
+            life = Math.max(0f, life - remaining);
+        }
         hitFlashTimer = 0.16f;
         if (life <= 0f) {
             alive = false;
@@ -661,6 +822,7 @@ public class Player {
     private void clampResources() {
         life = Math.min(life, getMaxLife());
         mana = Math.min(mana, getMaxMana());
+        energyShield = Math.min(energyShield, getMaxEnergyShield());
     }
 
     public void updateTimers(float dt) {
@@ -671,17 +833,30 @@ public class Player {
         }
         if (attackAnimTimer > 0f) attackAnimTimer = Math.max(0f, attackAnimTimer - dt);
         if (hitFlashTimer > 0f) hitFlashTimer = Math.max(0f, hitFlashTimer - dt);
+        if (esRechargeDelayTimer > 0f) esRechargeDelayTimer = Math.max(0f, esRechargeDelayTimer - dt);
 
         if (!alive) return;
 
-        if (!passives.vaalPact()) {
-            float regen = balance.getPlayer().getLifeRegenPerSec() + passives.bonusLifeRegen();
-            life = Math.min(getMaxLife(), life + regen * dt);
+        float lifeRegen = getLifeRegenPerSec();
+        if (lifeRegen > 0f) {
+            life = Math.min(getMaxLife(), life + lifeRegen * dt);
         }
-        if (!passives.bloodMagic()) {
-            mana = Math.min(getMaxMana(), mana + balance.getPlayer().getManaRegenPerSec() * dt);
-        } else {
+        float manaRegen = getManaRegenPerSec();
+        if (manaRegen > 0f) {
+            mana = Math.min(getMaxMana(), mana + manaRegen * dt);
+        } else if (passives.bloodMagic() || hasKeystone(StatType.BLOOD_MAGIC)) {
             mana = 0f;
+        }
+
+        float maxEs = getMaxEnergyShield();
+        if (maxEs > 0f && energyShield < maxEs) {
+            float esRegen = getEnergyShieldRegenPerSec();
+            if (esRechargeDelayTimer <= 0f) {
+                esRegen += maxEs * 0.20f; // PoE base ES recharge: 20% of max ES per second after delay
+            }
+            if (esRegen > 0f) {
+                energyShield = Math.min(maxEs, energyShield + esRegen * dt);
+            }
         }
 
         if (lifeFlaskRemaining > 0f) {

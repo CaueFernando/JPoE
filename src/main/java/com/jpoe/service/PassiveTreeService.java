@@ -3,8 +3,11 @@ package com.jpoe.service;
 import com.jpoe.domain.PassiveNode;
 import com.jpoe.domain.PassiveNodeType;
 import com.jpoe.domain.PassiveTotals;
+import com.jpoe.engine.modifier.Modifier;
+import com.jpoe.engine.modifier.StatType;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -291,9 +294,14 @@ public class PassiveTreeService {
         float critChance = 0f, critMult = 0f, leech = 0f;
         boolean rt = false, bm = false, vp = false;
 
+        List<Modifier> collectedMods = new ArrayList<>();
+
         for (String id : allocatedIds) {
             PassiveNode n = nodes.get(id);
             if (n == null) continue;
+            List<Modifier> nodeMods = n.toModifiers();
+            collectedMods.addAll(nodeMods);
+
             bonusLife += n.getBonusLife();
             lifePct += n.getLifePercent();
             bonusMana += n.getBonusMana();
@@ -309,12 +317,17 @@ public class PassiveTreeService {
             rt |= n.isResoluteTechnique();
             bm |= n.isBloodMagic();
             vp |= n.isVaalPact();
+            for (Modifier m : nodeMods) {
+                if (m.stat() == StatType.RESOLUTE_TECHNIQUE) rt = true;
+                if (m.stat() == StatType.BLOOD_MAGIC) bm = true;
+                if (m.stat() == StatType.VAAL_PACT) vp = true;
+            }
         }
 
         return new PassiveTotals(
                 bonusLife, lifePct, bonusMana, bonusArmor, bonusLifeRegen,
                 physPct, morePhys, ias, ms, critChance, critMult, leech,
-                rt, bm, vp
+                rt, bm, vp, List.copyOf(collectedMods)
         );
     }
 }

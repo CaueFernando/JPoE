@@ -19,6 +19,8 @@ public record SkillSheetStats(
         float coldMax,
         float lightningMin,
         float lightningMax,
+        float chaosMin,
+        float chaosMax,
         float attacksPerSecond,
         float critChance,
         float critMultiplier,
