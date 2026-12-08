@@ -15,10 +15,12 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.jpoe.config.GameBalanceProperties;
 import com.jpoe.domain.DamageResult;
+import com.jpoe.domain.HotbarSlot;
 import com.jpoe.domain.Item;
 import com.jpoe.domain.ItemRarity;
 import com.jpoe.domain.RunRecord;
 import com.jpoe.domain.SkillType;
+import com.jpoe.domain.SupportGemType;
 import com.jpoe.game.JpoeGame;
 import com.jpoe.game.assets.GameAssets;
 import com.jpoe.game.entity.Enemy;
@@ -26,6 +28,7 @@ import com.jpoe.game.entity.EnemyType;
 import com.jpoe.game.entity.GroundLoot;
 import com.jpoe.game.entity.Player;
 import com.jpoe.game.entity.Projectile;
+import com.jpoe.game.ui.CharacterSheetOverlay;
 import com.jpoe.game.ui.InventoryOverlay;
 import com.jpoe.game.ui.PassiveTreeOverlay;
 import com.jpoe.game.ui.PoeHudRenderer;
@@ -62,6 +65,7 @@ public class TwilightStrandScreen extends ScreenAdapter {
     private final ParticleSystem particles = new ParticleSystem();
     private final PoeHudRenderer hudRenderer = new PoeHudRenderer();
     private final InventoryOverlay inventoryOverlay = new InventoryOverlay();
+    private final CharacterSheetOverlay characterSheetOverlay = new CharacterSheetOverlay();
     private final PassiveTreeOverlay passiveTreeOverlay = new PassiveTreeOverlay();
 
     private Player player;
@@ -93,6 +97,7 @@ public class TwilightStrandScreen extends ScreenAdapter {
     private int totalDamageDealt;
     private boolean gateUnlocked;
     private boolean inventoryOpen;
+    private boolean characterSheetOpen;
     private boolean passiveTreeOpen;
     private boolean paused;
     private boolean victory;
@@ -240,11 +245,16 @@ public class TwilightStrandScreen extends ScreenAdapter {
 
     private void handleGlobalHotkeys() {
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-            if (passiveTreeOpen) {
+            if (hudRenderer.isSkillPickerOpen()) {
+                hudRenderer.closeSkillPicker();
+            } else if (passiveTreeOpen) {
                 passiveTreeOpen = false;
-            } else if (inventoryOpen) {
-                inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
-                inventoryOpen = false;
+            } else if (inventoryOpen || characterSheetOpen) {
+                if (inventoryOpen) {
+                    inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
+                    inventoryOpen = false;
+                }
+                characterSheetOpen = false;
             } else if (!victory && player.isAlive()) {
                 paused = !paused;
             } else {
@@ -252,18 +262,28 @@ public class TwilightStrandScreen extends ScreenAdapter {
             }
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.P) && !paused && !victory && player.isAlive()) {
+            hudRenderer.closeSkillPicker();
             passiveTreeOpen = !passiveTreeOpen;
-            if (passiveTreeOpen && inventoryOpen) {
-                inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
-                inventoryOpen = false;
+            if (passiveTreeOpen) {
+                if (inventoryOpen) {
+                    inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
+                    inventoryOpen = false;
+                }
+                characterSheetOpen = false;
             }
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.I) && !paused && !victory && player.isAlive()) {
+            hudRenderer.closeSkillPicker();
             if (inventoryOpen) {
                 inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
             }
             inventoryOpen = !inventoryOpen;
             if (inventoryOpen) passiveTreeOpen = false;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.C) && !paused && !victory && player.isAlive()) {
+            hudRenderer.closeSkillPicker();
+            characterSheetOpen = !characterSheetOpen;
+            if (characterSheetOpen) passiveTreeOpen = false;
         }
         if ((victory || !player.isAlive() || paused) && Gdx.input.isKeyJustPressed(Input.Keys.R)) {
             resetRun();
@@ -295,38 +315,64 @@ public class TwilightStrandScreen extends ScreenAdapter {
             }
         }
 
-        // Input: Skills (RMB Cleave, Q/Space Leap Slam)
-        boolean mouseBlockedByUi = inventoryOpen && (mouseScreenX > Gdx.graphics.getWidth() - 520f || inventoryOverlay.isHoldingItem());
+        // Input: Skills (RMB, Q, W, E, R via assignable PoE Hotbar!)
+        boolean mouseOverInv = inventoryOpen && (inventoryOverlay.isPointInside(mouseScreenX, mouseScreenY) || inventoryOverlay.isHoldingItem());
+        boolean mouseOverChar = characterSheetOpen && characterSheetOverlay.isPointInside(mouseScreenX, mouseScreenY);
+        boolean mouseBlockedByUi = mouseOverInv || mouseOverChar || hudRenderer.isSkillPickerOpen();
 
         if (inventoryOpen && Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) {
             if (inventoryOverlay.handleRightClick(mouseScreenX, mouseScreenY, player, game.getAssets())) {
                 mouseBlockedByUi = true;
             }
         }
+        if (hudRenderer.isSkillPickerOpen() && Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) {
+            hudRenderer.closeSkillPicker();
+            mouseBlockedByUi = true;
+        }
 
         if (!mouseBlockedByUi) {
             if (Gdx.input.isButtonPressed(Input.Buttons.RIGHT)) {
-                tryUseCleave(mouseWorld.x, mouseWorld.y);
+                castSlot2D(HotbarSlot.RMB, mouseWorld.x, mouseWorld.y);
             }
             if (Gdx.input.isKeyJustPressed(Input.Keys.Q) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {
-                tryUseLeapSlam(mouseWorld.x, mouseWorld.y);
+                castSlot2D(HotbarSlot.Q, mouseWorld.x, mouseWorld.y);
+            }
+            if (Gdx.input.isKeyJustPressed(Input.Keys.W)) {
+                castSlot2D(HotbarSlot.W, mouseWorld.x, mouseWorld.y);
+            }
+            if (Gdx.input.isKeyJustPressed(Input.Keys.E)) {
+                castSlot2D(HotbarSlot.E, mouseWorld.x, mouseWorld.y);
+            }
+            if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
+                castSlot2D(HotbarSlot.R, mouseWorld.x, mouseWorld.y);
             }
         }
 
-        // Input: Left Click (HUD Buttons -> Matrix Inventory -> Loot Label -> Chest -> Gate -> Enemy -> Move)
+        // Input: Left Click (HUD Buttons -> Skill Bar -> Character Sheet -> Inventory -> World)
         if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
             if (hudRenderer.isPassiveButtonHit(mouseScreenX, mouseScreenY)) {
+                hudRenderer.closeSkillPicker();
                 if (inventoryOpen) {
                     inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
                     inventoryOpen = false;
                 }
+                characterSheetOpen = false;
                 passiveTreeOpen = !passiveTreeOpen;
+            } else if (hudRenderer.isCharButtonHit(mouseScreenX, mouseScreenY)) {
+                hudRenderer.closeSkillPicker();
+                characterSheetOpen = !characterSheetOpen;
+                if (characterSheetOpen) passiveTreeOpen = false;
             } else if (hudRenderer.isInventoryButtonHit(mouseScreenX, mouseScreenY)) {
+                hudRenderer.closeSkillPicker();
                 if (inventoryOpen) {
                     inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
                 }
                 inventoryOpen = !inventoryOpen;
                 if (inventoryOpen) passiveTreeOpen = false;
+            } else if (hudRenderer.handleHudSkillClick(mouseScreenX, mouseScreenY, player, game.getAssets())) {
+                // Handled by HUD skill bar / picker
+            } else if (characterSheetOpen && characterSheetOverlay.handleLeftClick(mouseScreenX, mouseScreenY, game.getAssets())) {
+                // Handled by Character Sheet [C]
             } else if (inventoryOpen && inventoryOverlay.handleLeftClick(mouseScreenX, mouseScreenY, player,
                     game.getLootService(), game.getAssets(),
                     dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false))) {
@@ -1301,7 +1347,10 @@ public class TwilightStrandScreen extends ScreenAdapter {
         hudRenderer.renderHud(hudBatch, shapes, assets, balance, player, hillock, hoveredEnemy,
                 map, enemies, gateUnlocked, currentQuestText(), bannerText, bannerAlpha, stateTime);
 
-        // Inventory panel [I] & Passive Skill Tree [P]
+        // Character Sheet [C], Inventory [I] & Passive Skill Tree [P]
+        if (characterSheetOpen) {
+            characterSheetOverlay.render(hudBatch, assets, player, game.getCombatService(), mouseScreenX, mouseScreenY);
+        }
         if (inventoryOpen) {
             inventoryOverlay.render(hudBatch, assets, player, mouseScreenX, mouseScreenY);
         }
@@ -1493,6 +1542,17 @@ public class TwilightStrandScreen extends ScreenAdapter {
     private boolean isCursorOnGate(float wx, float wy) {
         MapProp gate = map.getIronGate();
         return gate != null && dist(wx, wy, gate.getX(), gate.getY() + 90f) < 125f;
+    }
+
+    private void castSlot2D(HotbarSlot slot, float aimX, float aimY) {
+        SkillType bound = player.getBoundSkill(slot);
+        if (bound == SkillType.CLEAVE) {
+            tryUseCleave(aimX, aimY);
+        } else if (bound == SkillType.LEAP_SLAM) {
+            tryUseLeapSlam(aimX, aimY);
+        } else if ((bound == SkillType.HEAVY_STRIKE || bound == SkillType.BASIC_ATTACK) && hoveredEnemy != null) {
+            attackTarget = hoveredEnemy;
+        }
     }
 
     private void faceToward(float tx, float ty) {

@@ -6,33 +6,39 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
+import com.jpoe.domain.GemColor;
 import com.jpoe.domain.InventoryGrid;
 import com.jpoe.domain.Item;
 import com.jpoe.domain.ItemRarity;
+import com.jpoe.domain.ItemSocket;
 import com.jpoe.domain.ItemType;
+import com.jpoe.domain.SkillSupportSummary;
 import com.jpoe.domain.SkillType;
+import com.jpoe.domain.SupportGemType;
 import com.jpoe.game.assets.GameAssets;
 import com.jpoe.game.entity.Player;
 import com.jpoe.service.LootService;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
- * Authentic Diablo / Path of Exile Matrix Inventory & Paper-Doll Equipment UI [I]:
+ * Authentic Diablo / Path of Exile Matrix Inventory, Equipment & Live Gem Socketing UI [I]:
  * - 10x5 Matrix Grid where items occupy real [gridW x gridH] blocks (1x1, 1x3, 2x3)
- * - Left-Click to pick up onto cursor, drag/place with live green/amber/red footprint preview,
- *   1-item swap, or click outside panel to drop back onto the beach floor!
- * - Right-Click gear to quick-equip, or Right-Click Currency Orbs (Transmutation, Alchemy,
- *   Augmentation, Chaos Orb) to craft/reroll gear live!
+ * - Real colored & linked Sockets (R/G/B) directly on equipped Weapon & Body Armour!
+ * - Left-Click a Gem onto a matching socket to socket/swap; Right-Click a socketed Gem to unsocket;
+ *   Right-Click a Gem in the grid to quick-socket into matching equipped gear!
+ * - Right-Click Currency Orbs (Transmutation, Alchemy, Augmentation, Chaos, Chromatic, Fusing) to craft gear live!
  */
 public class InventoryOverlay {
 
     private static final float CELL_SIZE = 44f;
     private static final float PANEL_W = 492f;
-    private static final float PANEL_H = 608f;
+    private static final float PANEL_H = 616f;
 
     private final GlyphLayout layout = new GlyphLayout();
     private final Rectangle panelRect = new Rectangle();
@@ -45,9 +51,15 @@ public class InventoryOverlay {
     private Item activeCraftingOrb;
     private String statusBanner = "";
     private float statusBannerTimer = 0f;
+    private float animTime = 0f;
 
     public boolean isHoldingItem() {
         return heldItem != null || activeCraftingOrb != null;
+    }
+
+    public boolean isPointInside(float sx, float sy) {
+        computeLayout();
+        return panelRect.contains(sx, sy);
     }
 
     public void cancelTransientState(Player player, Consumer<Item> onDropToGround) {
@@ -63,19 +75,47 @@ public class InventoryOverlay {
     private void computeLayout() {
         float sw = Gdx.graphics.getWidth();
         float sh = Gdx.graphics.getHeight();
-        float px = sw - PANEL_W - 22f;
+        float px = sw - PANEL_W - 20f;
         float py = Math.max(122f, (sh - PANEL_H) * 0.5f + 34f);
         panelRect.set(px, py, PANEL_W, PANEL_H);
 
         float gw = InventoryGrid.DEFAULT_COLS * CELL_SIZE;
         float gh = InventoryGrid.DEFAULT_ROWS * CELL_SIZE;
-        gridRect.set(px + (PANEL_W - gw) * 0.5f, py + 22f, gw, gh);
+        gridRect.set(px + (PANEL_W - gw) * 0.5f, py + 20f, gw, gh);
 
-        // Paper-doll equipment slots in upper half (proportional to 2x3, 2x3, 1x1!)
         float equipTop = py + PANEL_H - 64f;
-        weaponSlotRect.set(px + 42f, equipTop - 134f, 88f, 132f);
-        armorSlotRect.set(px + 184f, equipTop - 134f, 96f, 132f);
-        ringSlotRect.set(px + 330f, equipTop - 60f, 52f, 52f);
+        weaponSlotRect.set(px + 34f, equipTop - 138f, 92f, 136f);
+        armorSlotRect.set(px + 158f, equipTop - 138f, 102f, 136f);
+        ringSlotRect.set(px + 292f, equipTop - 58f, 52f, 52f);
+    }
+
+    /** Computes PoE zig-zag socket rectangles inside an item slot (size 24px for equipped, 12px for grid). */
+    private List<Rectangle> computeSocketRects(Rectangle itemRect, int count, float size) {
+        List<Rectangle> rects = new ArrayList<>(count);
+        if (count <= 0) return rects;
+        float cx = itemRect.x + itemRect.width * 0.5f;
+        float cy = itemRect.y + itemRect.height * 0.5f;
+        float dx = Math.min(size * 0.85f, itemRect.width * 0.24f);
+        float dy = Math.min(size * 0.90f, itemRect.height * 0.22f);
+
+        if (count == 1) {
+            rects.add(new Rectangle(cx - size * 0.5f, cy - size * 0.5f, size, size));
+        } else if (count == 2) {
+            rects.add(new Rectangle(cx - size * 0.5f, cy + dy - size * 0.5f, size, size));
+            rects.add(new Rectangle(cx - size * 0.5f, cy - dy - size * 0.5f, size, size));
+        } else if (count == 3) {
+            // Classic PoE 3-socket zig-zag (0 top-left -> 1 top-right -> 2 bottom-right)
+            rects.add(new Rectangle(cx - dx - size * 0.5f, cy + dy - size * 0.5f, size, size));
+            rects.add(new Rectangle(cx + dx - size * 0.5f, cy + dy - size * 0.5f, size, size));
+            rects.add(new Rectangle(cx + dx - size * 0.5f, cy - dy - size * 0.5f, size, size));
+        } else {
+            // Classic PoE 4-socket zig-zag (0 top-left -> 1 top-right -> 2 bottom-right -> 3 bottom-left)
+            rects.add(new Rectangle(cx - dx - size * 0.5f, cy + dy - size * 0.5f, size, size));
+            rects.add(new Rectangle(cx + dx - size * 0.5f, cy + dy - size * 0.5f, size, size));
+            rects.add(new Rectangle(cx + dx - size * 0.5f, cy - dy - size * 0.5f, size, size));
+            rects.add(new Rectangle(cx - dx - size * 0.5f, cy - dy - size * 0.5f, size, size));
+        }
+        return rects;
     }
 
     public boolean handleLeftClick(float sx, float sy, Player player, LootService lootService,
@@ -100,16 +140,21 @@ public class InventoryOverlay {
             return false;
         }
 
-        // If Currency Crafting mode is active -> apply orb to clicked gear!
         if (activeCraftingOrb != null) {
             return handleCraftApplyClick(sx, sy, player, lootService, assets);
         }
 
-        // 1. Check Equipment Slots (Weapon / Armor / Ring)
+        // 1. Check Equipment Slots (including direct Gem Socketing when holding a Gem!)
         if (weaponSlotRect.contains(sx, sy)) {
+            if (heldItem != null && heldItem.isGem() && player.getEquippedWeapon() != null) {
+                return trySocketHeldGemIntoGear(sx, sy, weaponSlotRect, player.getEquippedWeapon(), player, assets);
+            }
             return interactEquipSlot(ItemType.WEAPON, player, assets);
         }
         if (armorSlotRect.contains(sx, sy)) {
+            if (heldItem != null && heldItem.isGem() && player.getEquippedArmor() != null) {
+                return trySocketHeldGemIntoGear(sx, sy, armorSlotRect, player.getEquippedArmor(), player, assets);
+            }
             return interactEquipSlot(ItemType.ARMOR, player, assets);
         }
         if (ringSlotRect.contains(sx, sy)) {
@@ -132,13 +177,57 @@ public class InventoryOverlay {
                 int[] targetCell = computeDropCell(sx, sy, heldItem);
                 Item result = grid.placeOrSwap(heldItem, targetCell[0], targetCell[1]);
                 if (result != heldItem) {
-                    heldItem = result; // null if placed cleanly, or swapped item now on cursor!
+                    heldItem = result;
                     assets.getSounds().play(assets.getSounds().getLootPickup(), 0.55f);
                 }
             }
             return true;
         }
 
+        return true;
+    }
+
+    private boolean trySocketHeldGemIntoGear(float sx, float sy, Rectangle slotRect, Item gear, Player player, GameAssets assets) {
+        if (!gear.hasSockets()) {
+            setStatus(gear.getName() + " has no Gem Sockets!", 2.5f);
+            return true;
+        }
+        List<Rectangle> sRects = computeSocketRects(slotRect, gear.getSockets().size(), 26f);
+        int clickedIdx = -1;
+        for (int i = 0; i < sRects.size(); i++) {
+            Rectangle r = sRects.get(i);
+            // Slightly generous hit area around each socket circle
+            if (sx >= r.x - 4f && sx <= r.x + r.width + 4f && sy >= r.y - 4f && sy <= r.y + r.height + 4f) {
+                clickedIdx = i;
+                break;
+            }
+        }
+        // If user clicked the gear generally, pick first matching empty socket automatically!
+        if (clickedIdx < 0) {
+            clickedIdx = gear.findFirstMatchingEmptySocket(heldItem);
+        }
+        if (clickedIdx < 0) {
+            setStatus("Needs a " + heldItem.getGemColor().name() + " socket (or use Chromatic Orb)!", 2.8f);
+            return true;
+        }
+        if (!gear.canSocketGemAt(clickedIdx, heldItem)) {
+            GemColor needed = gear.getSockets().get(clickedIdx).getColor();
+            setStatus("Socket #" + (clickedIdx + 1) + " requires a " + needed.name() + " Gem!", 2.6f);
+            return true;
+        }
+
+        Item gem = heldItem;
+        Item swapped = gear.socketGemAt(clickedIdx, gem);
+        heldItem = swapped;
+        assets.getSounds().play(assets.getSounds().getGemSocket(), 0.72f);
+
+        if (gem.isSkillGem() && !player.isSkillBoundAnywhere(gem.getGrantedSkill())) {
+            setStatus("Socketed " + gem.getName() + "! Click LMB/RMB/Q/W/E/R on HUD to assign!", 4.2f);
+        } else if (gem.isSupportGem()) {
+            setStatus("Linked " + gem.getName() + " into " + gear.getName() + "!", 3.2f);
+        } else {
+            setStatus("Socketed " + gem.getName() + "!", 2.5f);
+        }
         return true;
     }
 
@@ -160,6 +249,19 @@ public class InventoryOverlay {
             return true;
         }
 
+        // 1. Authentic PoE: Right-Click a socketed gem on Equipped Weapon or Armour to UNSOCKET it!
+        if (weaponSlotRect.contains(sx, sy) && player.getEquippedWeapon() != null) {
+            if (tryUnsocketFromGear(sx, sy, weaponSlotRect, player.getEquippedWeapon(), player, assets)) {
+                return true;
+            }
+        }
+        if (armorSlotRect.contains(sx, sy) && player.getEquippedArmor() != null) {
+            if (tryUnsocketFromGear(sx, sy, armorSlotRect, player.getEquippedArmor(), player, assets)) {
+                return true;
+            }
+        }
+
+        // 2. Right-Click inside 10x5 Matrix Grid (Craft Orb / Quick-Socket Gem / Quick-Equip Gear)
         if (gridRect.contains(sx, sy)) {
             int col = (int) ((sx - gridRect.x) / CELL_SIZE);
             int row = (int) ((gridRect.y + gridRect.height - sy) / CELL_SIZE);
@@ -170,6 +272,18 @@ public class InventoryOverlay {
                     activeCraftingOrb = item;
                     setStatus("CRAFTING: Left-Click compatible gear to apply " + item.getName(), 4f);
                     assets.getSounds().play(assets.getSounds().getGemSocket(), 0.55f);
+                } else if (item.isGem()) {
+                    String msg = player.quickSocketGemFromGrid(item);
+                    if (msg != null) {
+                        assets.getSounds().play(assets.getSounds().getGemSocket(), 0.72f);
+                        if (item.isSkillGem() && !player.isSkillBoundAnywhere(item.getGrantedSkill())) {
+                            setStatus(msg + " — Click HUD skill slot to assign!", 4.0f);
+                        } else {
+                            setStatus(msg, 3.0f);
+                        }
+                    } else {
+                        setStatus("No empty " + item.getGemColor().name() + " socket on equipped Gear!", 2.8f);
+                    }
                 } else if (item.isEquippable()) {
                     if (player.quickEquipFromGrid(item)) {
                         assets.getSounds().play(assets.getSounds().getLootPickup(), 0.6f);
@@ -179,6 +293,26 @@ public class InventoryOverlay {
             }
         }
         return true;
+    }
+
+    private boolean tryUnsocketFromGear(float sx, float sy, Rectangle slotRect, Item gear, Player player, GameAssets assets) {
+        if (!gear.hasSockets()) return false;
+        List<Rectangle> sRects = computeSocketRects(slotRect, gear.getSockets().size(), 26f);
+        for (int i = 0; i < sRects.size(); i++) {
+            Rectangle r = sRects.get(i);
+            if (sx >= r.x - 4f && sx <= r.x + r.width + 4f && sy >= r.y - 4f && sy <= r.y + r.height + 4f) {
+                Item removed = gear.unsocketGemAt(i);
+                if (removed != null) {
+                    if (!player.getInventoryGrid().autoAdd(removed)) {
+                        heldItem = removed;
+                    }
+                    assets.getSounds().play(assets.getSounds().getLootPickup(), 0.55f);
+                    setStatus("Unsocketed " + removed.getName(), 2.4f);
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private boolean handleCraftApplyClick(float sx, float sy, Player player, LootService lootService, GameAssets assets) {
@@ -205,19 +339,25 @@ public class InventoryOverlay {
         if (craftedOpt.isPresent()) {
             Item crafted = craftedOpt.get();
             player.getInventoryGrid().remove(activeCraftingOrb);
-            if (equippedTarget) {
-                player.replaceEquippedItem(target, crafted);
-            } else if (gridTarget != null) {
-                int c = gridTarget.col();
-                int r = gridTarget.row();
-                player.getInventoryGrid().removePlaced(gridTarget);
-                player.getInventoryGrid().placeAt(crafted, c, r);
+            if (crafted != target) {
+                if (equippedTarget) {
+                    player.replaceEquippedItem(target, crafted);
+                } else if (gridTarget != null) {
+                    int c = gridTarget.col();
+                    int r = gridTarget.row();
+                    player.getInventoryGrid().removePlaced(gridTarget);
+                    player.getInventoryGrid().placeAt(crafted, c, r);
+                }
             }
             assets.getSounds().play(assets.getSounds().getLootRare(), 0.72f);
-            setStatus("CRAFTED: " + crafted.getName() + "!", 3.2f);
+            setStatus("CRAFTED: " + crafted.getName() + (crafted.hasSockets() ? " [" + crafted.getSocketString() + "]" : "") + "!", 3.2f);
             activeCraftingOrb = null;
         } else {
-            setStatus("Cannot apply " + activeCraftingOrb.getName() + " to " + target.getRarity().getDisplayName() + " item!", 2.5f);
+            if (activeCraftingOrb.getName().contains("Chromatic") && target.hasAnySocketedGem()) {
+                setStatus("Unsocket gems first (RMB) before using Chromatic Orb!", 3.0f);
+            } else {
+                setStatus("Cannot apply " + activeCraftingOrb.getName() + " to " + target.getName() + "!", 2.5f);
+            }
         }
         return true;
     }
@@ -272,72 +412,92 @@ public class InventoryOverlay {
 
     public void render(SpriteBatch batch, GameAssets assets, Player player, float mouseX, float mouseY) {
         computeLayout();
+        float dt = Gdx.graphics.getDeltaTime();
+        animTime += dt;
         if (statusBannerTimer > 0f) {
-            statusBannerTimer = Math.max(0f, statusBannerTimer - Gdx.graphics.getDeltaTime());
+            statusBannerTimer = Math.max(0f, statusBannerTimer - dt);
         }
 
-        // 1. Dark Basalt Stone Panel + Double Beveled Antique Gold Frame
+        // 1. Dark Obsidian Stone Panel + Double Beveled Antique Gold Frame
         batch.setColor(0.95f, 0.94f, 0.92f, 0.97f);
         batch.draw(assets.getHudStoneBgTex(), panelRect.x, panelRect.y, panelRect.width, panelRect.height);
         drawDoubleFrame(batch, assets, panelRect.x, panelRect.y, panelRect.width, panelRect.height,
                 new Color(0.68f, 0.56f, 0.34f, 0.98f));
 
         BitmapFont heading = assets.getHeadingFont();
-        BitmapFont ui = assets.getUiFont();
         BitmapFont small = assets.getSmallFont();
 
         heading.setColor(0.94f, 0.82f, 0.54f, 1f);
-        heading.draw(batch, "INVENTORY  &  GEAR", panelRect.x + 22f, panelRect.y + panelRect.height - 18f);
+        heading.draw(batch, "INVENTORY  &  SOCKETS", panelRect.x + 22f, panelRect.y + panelRect.height - 18f);
         small.setColor(0.66f, 0.63f, 0.58f, 1f);
         small.draw(batch, "[I] Close", panelRect.x + panelRect.width - 74f, panelRect.y + panelRect.height - 22f);
 
         Item hoveredItem = null;
 
-        // 2. Paper-Doll Equipment Slots
-        if (renderEquipSlot(batch, assets, weaponSlotRect, "WEAPON", player.getEquippedWeapon(),
-                ItemType.WEAPON, mouseX, mouseY, player, true)) {
-            hoveredItem = player.getEquippedWeapon();
-        }
-        if (renderEquipSlot(batch, assets, armorSlotRect, "ARMOUR", player.getEquippedArmor(),
-                ItemType.ARMOR, mouseX, mouseY, player, false)) {
-            hoveredItem = player.getEquippedArmor();
-        }
-        if (renderEquipSlot(batch, assets, ringSlotRect, "RING", player.getEquippedRing(),
-                ItemType.RING, mouseX, mouseY, player, false)) {
-            hoveredItem = player.getEquippedRing();
-        }
+        // 2. Paper-Doll Equipment Slots WITH Interactive Colored Sockets & Golden Links!
+        Item hovWeapon = renderEquipSlot(batch, assets, weaponSlotRect, "WEAPON", player.getEquippedWeapon(),
+                ItemType.WEAPON, mouseX, mouseY);
+        if (hovWeapon != null) hoveredItem = hovWeapon;
 
-        // Socketed Active Skill Gems Display (Right side below Ring)
-        float gemBoxX = ringSlotRect.x - 16f;
+        Item hovArmor = renderEquipSlot(batch, assets, armorSlotRect, "ARMOUR", player.getEquippedArmor(),
+                ItemType.ARMOR, mouseX, mouseY);
+        if (hovArmor != null) hoveredItem = hovArmor;
+
+        Item hovRing = renderEquipSlot(batch, assets, ringSlotRect, "RING", player.getEquippedRing(),
+                ItemType.RING, mouseX, mouseY);
+        if (hovRing != null) hoveredItem = hovRing;
+
+        // Live Active Socketed Skills & Links Summary Box (Right side below Ring)
+        float gemBoxX = ringSlotRect.x - 12f;
         float gemBoxY = weaponSlotRect.y;
-        drawBox(batch, assets, gemBoxX, gemBoxY, 152f, 62f,
-                new Color(0.06f, 0.055f, 0.06f, 0.94f), new Color(0.42f, 0.36f, 0.24f, 0.9f), 1.2f);
-        small.setColor(0.74f, 0.68f, 0.54f, 1f);
-        small.draw(batch, "SOCKETED GEMS", gemBoxX + 10f, gemBoxY + 54f);
-        drawGemBadge(batch, assets, gemBoxX + 12f, gemBoxY + 10f, "RMB", player.isSkillUnlocked(SkillType.CLEAVE));
-        drawGemBadge(batch, assets, gemBoxX + 82f, gemBoxY + 10f, "Q", player.isSkillUnlocked(SkillType.LEAP_SLAM));
+        float gemBoxW = panelRect.x + panelRect.width - gemBoxX - 20f;
+        float gemBoxH = 74f;
+        drawBox(batch, assets, gemBoxX, gemBoxY, gemBoxW, gemBoxH,
+                new Color(0.055f, 0.05f, 0.06f, 0.96f), new Color(0.46f, 0.38f, 0.24f, 0.92f), 1.3f);
+        small.setColor(0.86f, 0.76f, 0.52f, 1f);
+        small.draw(batch, "ACTIVE LINKS", gemBoxX + 10f, gemBoxY + gemBoxH - 8f);
 
-        // 3. Compact Character Stats Strip
-        float statY = weaponSlotRect.y - 68f;
-        drawBox(batch, assets, gridRect.x, statY, gridRect.width, 54f,
-                new Color(0.06f, 0.055f, 0.06f, 0.96f), new Color(0.42f, 0.36f, 0.25f, 0.92f), 1.3f);
+        float ly = gemBoxY + gemBoxH - 26f;
+        int shown = 0;
+        for (SkillType st : player.getSocketedActiveSkills()) {
+            SkillSupportSummary sum = player.getSupportSummary(st);
+            if (!sum.available()) continue;
+            if (shown >= 3) break;
+            shown++;
+            StringBuilder sb = new StringBuilder(st.getDisplayName());
+            if (!sum.supports().isEmpty()) {
+                sb.append(" [");
+                for (SupportGemType sup : sum.supports()) sb.append(sup.getBadgeLetter());
+                sb.append("]");
+            }
+            small.setColor(sum.supports().isEmpty() ? new Color(0.86f, 0.84f, 0.78f, 1f) : new Color(0.36f, 0.96f, 0.78f, 1f));
+            small.draw(batch, sb.toString(), gemBoxX + 10f, ly);
+            ly -= 15f;
+        }
+        if (shown == 0) {
+            small.setColor(0.62f, 0.56f, 0.50f, 1f);
+            small.draw(batch, "Socket a Red Gem!", gemBoxX + 10f, ly);
+        }
+
+        // 3. Compact Character Summary Strip (pointing to full [C] Character Sheet!)
+        float statY = weaponSlotRect.y - 62f;
+        drawBox(batch, assets, gridRect.x, statY, gridRect.width, 48f,
+                new Color(0.055f, 0.05f, 0.06f, 0.96f), new Color(0.42f, 0.36f, 0.25f, 0.92f), 1.3f);
         small.setColor(0.90f, 0.86f, 0.76f, 1f);
-        small.draw(batch, String.format("Lv %d Marauder   |   Life: %.0f   |   Armour: %.0f   |   Leech: %.0f%%",
-                player.getLevel(), player.getMaxLife(), player.getTotalArmor(), player.getLifeLeechPercent() * 100f),
-                gridRect.x + 12f, statY + 42f);
-        small.setColor(0.76f, 0.80f, 0.88f, 1f);
-        small.draw(batch, String.format("Dmg: %.0f-%.0f (+%.0f%%)   |   Crit: %.0f%%   |   APS: %.2f",
-                player.getWeaponMinDamage(), player.getWeaponMaxDamage(),
-                player.getIncreasedPhysicalDamage() * 100f,
-                player.getTotalCritChance() * 100f,
-                1f / player.getSkillMaxCooldown(SkillType.HEAVY_STRIKE)),
-                gridRect.x + 12f, statY + 20f);
+        small.draw(batch, String.format("Lv %d Marauder  |  Life %.0f  |  Armour %.0f  |  Res %d/%d/%d%%",
+                player.getLevel(), player.getMaxLife(), player.getTotalArmor(),
+                Math.round(player.getFireResistance()), Math.round(player.getColdResistance()), Math.round(player.getLightningResistance())),
+                gridRect.x + 10f, statY + 38f);
+        small.setColor(0.68f, 0.82f, 0.96f, 1f);
+        small.draw(batch, "Drag Gems into matching R/G/B sockets  |  RMB Socket = Unsocket  |  [C] Full Stats",
+                gridRect.x + 10f, statY + 18f);
 
         // Status / Crafting Prompt Line above Grid
         String hint = (activeCraftingOrb != null)
-                ? "CRAFT MODE (" + activeCraftingOrb.getName() + "): Left-Click gear  |  Right-Click cancel"
-                : (statusBannerTimer > 0f ? statusBanner : "LMB: Drag / Swap / Drop outside   |   RMB: Quick-Equip or Use Orb");
-        small.setColor(activeCraftingOrb != null ? new Color(1f, 0.86f, 0.34f, 1f) : new Color(0.74f, 0.70f, 0.62f, 0.95f));
+                ? "CRAFT MODE (" + activeCraftingOrb.getName() + "): Left-Click gear  |  RMB cancel"
+                : (statusBannerTimer > 0f ? statusBanner : "LMB: Drag/Socket/Drop  |  RMB: Quick-Socket Gem, Equip Gear, or Use Orb");
+        small.setColor(activeCraftingOrb != null ? new Color(1f, 0.86f, 0.34f, 1f)
+                : (statusBannerTimer > 0f ? new Color(0.42f, 0.96f, 0.78f, 1f) : new Color(0.74f, 0.70f, 0.62f, 0.95f)));
         small.draw(batch, hint, gridRect.x, gridRect.y + gridRect.height + 20f);
 
         // 4. 10x5 Diablo / Path of Exile Matrix Grid
@@ -345,7 +505,6 @@ public class InventoryOverlay {
                 new Color(0.04f, 0.04f, 0.045f, 0.98f), new Color(0.56f, 0.46f, 0.28f, 0.96f), 1.8f);
 
         InventoryGrid grid = player.getInventoryGrid();
-        // Individual recessed matrix cells
         for (int c = 0; c < grid.getCols(); c++) {
             for (int r = 0; r < grid.getRows(); r++) {
                 float cx = gridRect.x + c * CELL_SIZE;
@@ -373,12 +532,15 @@ public class InventoryOverlay {
 
             drawItemIconFit(batch, assets.getItemIcon(item.getIconKey()), ix + 4f, iy + 4f, iw - 8f, ih - 8f);
 
-            // Overlay red sockets on weapons/armor in grid
-            if (item.getRedSockets() > 0 && item.getGridHeight() >= 2) {
-                drawSocketDot(batch, assets, ix + iw * 0.5f - 6f, iy + ih * 0.5f + 8f, false);
-                if (item.getRedSockets() >= 2) {
-                    drawSocketDot(batch, assets, ix + iw * 0.5f - 6f, iy + ih * 0.5f - 14f, false);
-                }
+            // Tiny badge letter on Support Gems in grid so you spot M/F/A/E/C/L instantly!
+            if (item.isSupportGem()) {
+                small.setColor(Color.WHITE);
+                small.draw(batch, item.getSupportGemType().getBadgeLetter(), ix + iw - 14f, iy + 15f);
+            }
+
+            // Miniature Sockets & Links overlay on weapons/armour inside grid!
+            if (item.hasSockets()) {
+                drawSocketsOverlay(batch, assets, new Rectangle(ix + 2f, iy + 2f, iw - 4f, ih - 4f), item, 13f, -1, -1, false);
             }
         }
 
@@ -394,11 +556,11 @@ public class InventoryOverlay {
 
             Color previewCol;
             if (!inBounds || overlaps.size() > 1) {
-                previewCol = new Color(0.92f, 0.16f, 0.14f, 0.36f); // Red = blocked
+                previewCol = new Color(0.92f, 0.16f, 0.14f, 0.36f);
             } else if (overlaps.size() == 1) {
-                previewCol = new Color(0.96f, 0.72f, 0.16f, 0.36f); // Amber = 1-item PoE swap
+                previewCol = new Color(0.96f, 0.72f, 0.16f, 0.36f);
             } else {
-                previewCol = new Color(0.18f, 0.88f, 0.42f, 0.34f); // Emerald = clean fit
+                previewCol = new Color(0.18f, 0.88f, 0.42f, 0.34f);
             }
 
             for (int dc = 0; dc < w; dc++) {
@@ -430,7 +592,7 @@ public class InventoryOverlay {
             batch.setColor(Color.WHITE);
         }
 
-        // 7. Ornate Path of Exile Hover Tooltip (when cursor isn't carrying an item)
+        // 7. Ornate Path of Exile Hover Tooltip (Socketed Gem OR Gear item!)
         if (heldItem == null && hoveredItem != null) {
             renderTooltip(batch, assets, hoveredItem, mouseX, mouseY);
         }
@@ -438,16 +600,18 @@ public class InventoryOverlay {
         batch.setColor(Color.WHITE);
     }
 
-    private boolean renderEquipSlot(SpriteBatch batch, GameAssets assets, Rectangle rect, String label,
-                                    Item item, ItemType expectedType, float mx, float my, Player player, boolean showWeaponLinks) {
+    /** Renders an Equipment Slot + its interactive Sockets & Links; returns hovered Gem or Gear for tooltip! */
+    private Item renderEquipSlot(SpriteBatch batch, GameAssets assets, Rectangle rect, String label,
+                                 Item item, ItemType expectedType, float mx, float my) {
         boolean hov = rect.contains(mx, my);
-        boolean validDropHighlight = heldItem != null && heldItem.getType() == expectedType;
+        boolean validGearHighlight = heldItem != null && heldItem.getType() == expectedType;
+        boolean validGemHighlight = heldItem != null && heldItem.isGem() && item != null && item.hasSockets();
 
         Color bg = item != null ? rarityCellFill(item.getRarity(), hov) : new Color(0.06f, 0.055f, 0.065f, 0.96f);
-        if (validDropHighlight && hov) {
+        if (validGearHighlight && hov) {
             bg = new Color(0.16f, 0.52f, 0.24f, 0.72f);
         }
-        Color border = validDropHighlight
+        Color border = validGearHighlight
                 ? new Color(0.32f, 0.95f, 0.56f, 1f)
                 : (item != null ? item.getRarity().getTextColor() : new Color(0.38f, 0.33f, 0.25f, 0.92f));
 
@@ -458,42 +622,76 @@ public class InventoryOverlay {
         layout.setText(small, label);
         small.draw(batch, label, rect.x + (rect.width - layout.width) * 0.5f, rect.y + rect.height + 16f);
 
+        Item hoveredSocketGem = null;
         if (item != null) {
             drawItemIconFit(batch, assets.getItemIcon(item.getIconKey()),
                     rect.x + 6f, rect.y + 6f, rect.width - 12f, rect.height - 12f);
 
-            // Visual Linked Red Gem Sockets right over Weapon!
-            if (showWeaponLinks) {
-                boolean hasCleave = player.isSkillUnlocked(SkillType.CLEAVE);
-                boolean hasLeap = player.isSkillUnlocked(SkillType.LEAP_SLAM);
-                float sx = rect.x + rect.width * 0.5f - 8f;
-                float sy1 = rect.y + rect.height * 0.58f;
-                float sy2 = rect.y + rect.height * 0.28f;
-                batch.setColor(0.85f, 0.72f, 0.38f, 0.95f);
-                batch.draw(assets.getWhitePixel(), sx + 6.5f, sy2 + 12f, 3f, sy1 - sy2 - 12f);
-                drawSocketDot(batch, assets, sx, sy1, hasCleave);
-                drawSocketDot(batch, assets, sx, sy2, hasLeap);
-                batch.setColor(Color.WHITE);
+            if (item.hasSockets()) {
+                hoveredSocketGem = drawSocketsOverlay(batch, assets, rect, item, 26f, mx, my, validGemHighlight);
             }
         }
-        return hov && item != null;
+        if (hoveredSocketGem != null) return hoveredSocketGem;
+        return (hov && item != null) ? item : null;
     }
 
-    private void drawGemBadge(SpriteBatch batch, GameAssets assets, float x, float y, String hotkey, boolean active) {
-        drawBox(batch, assets, x, y, 58f, 28f,
-                active ? new Color(0.24f, 0.06f, 0.08f, 0.95f) : new Color(0.08f, 0.08f, 0.09f, 0.9f),
-                active ? new Color(0.95f, 0.34f, 0.30f, 1f) : new Color(0.32f, 0.28f, 0.28f, 0.8f), 1.2f);
-        if (active) {
-            batch.draw(assets.getRedGemTex(), x + 4f, y + 4f, 20f, 20f);
+    private Item drawSocketsOverlay(SpriteBatch batch, GameAssets assets, Rectangle rect, Item item,
+                                    float sockSize, float mx, float my, boolean highlightForHeldGem) {
+        List<ItemSocket> sockets = item.getSockets();
+        List<Rectangle> rects = computeSocketRects(rect, sockets.size(), sockSize);
+
+        // 1. Draw golden metallic PoE Link Bars FIRST so sockets sit cleanly on top!
+        for (int i = 0; i < sockets.size() - 1; i++) {
+            if (!sockets.get(i).isLinkedToNext()) continue;
+            Rectangle a = rects.get(i);
+            Rectangle b = rects.get(i + 1);
+            float ax = a.x + a.width * 0.5f;
+            float ay = a.y + a.height * 0.5f;
+            float bx = b.x + b.width * 0.5f;
+            float by = b.y + b.height * 0.5f;
+            float barThick = Math.max(3f, sockSize * 0.22f);
+
+            batch.setColor(0.92f, 0.78f, 0.36f, 0.98f);
+            if (Math.abs(ax - bx) > Math.abs(ay - by)) {
+                float minX = Math.min(ax, bx);
+                batch.draw(assets.getWhitePixel(), minX, ay - barThick * 0.5f, Math.abs(bx - ax), barThick);
+            } else {
+                float minY = Math.min(ay, by);
+                batch.draw(assets.getWhitePixel(), ax - barThick * 0.5f, minY, barThick, Math.abs(by - ay));
+            }
         }
-        assets.getSmallFont().setColor(active ? Color.WHITE : new Color(0.45f, 0.42f, 0.40f, 0.9f));
-        assets.getSmallFont().draw(batch, hotkey, x + 28f, y + 19f);
-    }
 
-    private void drawSocketDot(SpriteBatch batch, GameAssets assets, float x, float y, boolean filled) {
-        drawBox(batch, assets, x, y, 16f, 16f,
-                filled ? new Color(0.86f, 0.12f, 0.16f, 0.98f) : new Color(0.14f, 0.06f, 0.07f, 0.94f),
-                filled ? new Color(1f, 0.56f, 0.44f, 1f) : new Color(0.76f, 0.30f, 0.28f, 0.95f), 1.5f);
+        // 2. Draw colored Socket Rings & Socketed Gems!
+        Item hoveredGem = null;
+        float pulse = 0.65f + 0.35f * MathUtils.sin(animTime * 8f);
+        for (int i = 0; i < sockets.size(); i++) {
+            ItemSocket s = sockets.get(i);
+            Rectangle r = rects.get(i);
+            boolean hovSock = mx >= 0 && r.contains(mx, my);
+            boolean matchingHeld = highlightForHeldGem && heldItem != null && s.acceptsGem(heldItem);
+
+            Color ringCol = matchingHeld
+                    ? new Color(1f, 0.94f, 0.54f, 0.85f + 0.15f * pulse)
+                    : (hovSock ? Color.WHITE : s.getColor().getRingColor());
+            Color fillCol = s.isEmpty() ? s.getColor().getFillColor() : new Color(0.06f, 0.06f, 0.07f, 0.96f);
+
+            drawBox(batch, assets, r.x, r.y, r.width, r.height, fillCol, ringCol, matchingHeld ? 2.4f : (sockSize >= 20f ? 2.0f : 1.2f));
+
+            if (!s.isEmpty()) {
+                Item gem = s.getSocketedGem();
+                float pad = Math.max(1.5f, sockSize * 0.10f);
+                drawItemIconFit(batch, assets.getItemIcon(gem.getIconKey()), r.x + pad, r.y + pad, r.width - pad * 2f, r.height - pad * 2f);
+                if (hovSock) {
+                    hoveredGem = gem;
+                }
+            } else if (sockSize >= 20f) {
+                BitmapFont small = assets.getSmallFont();
+                small.setColor(s.getColor().getRingColor());
+                small.draw(batch, s.getColor().getCode(), r.x + r.width * 0.5f - 4f, r.y + r.height * 0.5f + 5f);
+            }
+        }
+        batch.setColor(Color.WHITE);
+        return hoveredGem;
     }
 
     private void drawItemIconFit(SpriteBatch batch, Texture tex, float x, float y, float boxW, float boxH) {
@@ -521,17 +719,17 @@ public class InventoryOverlay {
     }
 
     private void renderTooltip(SpriteBatch batch, GameAssets assets, Item item, float mx, float my) {
-        float w = 310f;
+        float w = 330f;
         float lineH = 20f;
         boolean hasBaseStats = item.getType() == ItemType.WEAPON || item.getBonusArmor() > 0f;
-        float h = 84f + (hasBaseStats ? 22f : 0f) + item.getAffixes().size() * lineH;
+        boolean hasSockets = item.hasSockets();
+        float h = 88f + (hasBaseStats ? 22f : 0f) + (hasSockets ? 20f : 0f) + item.getAffixes().size() * lineH;
         float x = Math.max(14f, panelRect.x - w - 16f);
         float y = Math.min(Gdx.graphics.getHeight() - h - 14f, Math.max(120f, my - h * 0.5f));
 
         Color rarityCol = item.getRarity().getTextColor();
         drawBox(batch, assets, x, y, w, h, new Color(0.035f, 0.035f, 0.045f, 0.97f), rarityCol, 1.8f);
 
-        // PoE-style tinted header banner
         Color hdrBg = item.getRarity().getBackgroundColor();
         batch.setColor(hdrBg.r, hdrBg.g, hdrBg.b, 0.95f);
         batch.draw(assets.getWhitePixel(), x + 2f, y + h - 46f, w - 4f, 44f);
@@ -563,16 +761,31 @@ public class InventoryOverlay {
             cy -= 22f;
         }
 
-        small.setColor(item.getRarity() == ItemRarity.UNIQUE ? new Color(0.95f, 0.62f, 0.34f, 1f) : new Color(0.56f, 0.70f, 1f, 1f));
+        if (hasSockets) {
+            small.setColor(0.94f, 0.82f, 0.44f, 1f);
+            small.draw(batch, "Sockets: " + item.getSocketString(), x + 14f, cy);
+            cy -= 20f;
+        }
+
+        small.setColor(item.isGem()
+                ? new Color(0.42f, 0.94f, 0.84f, 1f)
+                : (item.getRarity() == ItemRarity.UNIQUE ? new Color(0.95f, 0.62f, 0.34f, 1f) : new Color(0.56f, 0.70f, 1f, 1f)));
         for (String affix : item.getAffixes()) {
             small.draw(batch, affix, x + 14f, cy);
             cy -= lineH;
         }
 
         small.setColor(0.68f, 0.66f, 0.58f, 0.92f);
-        String footer = item.isCraftingOrb()
-                ? "Right-Click to Craft  |  Left-Click to Move"
-                : (item.isEquippable() ? "Right-Click to Quick-Equip  |  Left-Click to Pick Up" : "Left-Click to Move");
+        String footer;
+        if (item.isCraftingOrb()) {
+            footer = "Right-Click to Craft  |  Left-Click to Move";
+        } else if (item.isGem()) {
+            footer = "RMB in Grid: Quick-Socket  |  RMB in Gear: Unsocket";
+        } else if (item.isEquippable()) {
+            footer = "Right-Click to Quick-Equip  |  Drop Gems on Sockets";
+        } else {
+            footer = "Left-Click to Move";
+        }
         small.draw(batch, footer, x + 14f, y + 18f);
     }
 

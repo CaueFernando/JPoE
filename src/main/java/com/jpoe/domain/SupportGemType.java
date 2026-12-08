@@ -1,0 +1,82 @@
+package com.jpoe.domain;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+/**
+ * Authentic Path of Exile Support Gems: socket into a linked slot on the same Weapon or Armour
+ * as an Active Skill Gem to empower it with extra damage, fire conversion, attack speed, AoE, crit, or leech!
+ */
+@Getter
+@RequiredArgsConstructor
+public enum SupportGemType {
+    MELEE_PHYSICAL_DAMAGE(
+            "Melee Physical Damage Support",
+            "M",
+            GemColor.RED,
+            "support_red",
+            0.38f, 0f, 0f, 0f, 0f, 0f, 0f, 1.30f,
+            "+38% More Melee Physical Damage",
+            "130% Mana Cost Multiplier"
+    ),
+    ADDED_FIRE_DAMAGE(
+            "Added Fire Damage Support",
+            "F",
+            GemColor.RED,
+            "support_red",
+            0f, 0.35f, 0f, 0f, 0f, 0f, 0f, 1.20f,
+            "Gain 35% of Physical Damage as Extra Fire Damage",
+            "120% Mana Cost Multiplier"
+    ),
+    LIFE_LEECH(
+            "Life Leech Support",
+            "L",
+            GemColor.RED,
+            "support_red",
+            0f, 0f, 0f, 0f, 0f, 0f, 0.06f, 1.15f,
+            "6% of Supported Skill Damage Leeched as Life",
+            "115% Mana Cost Multiplier"
+    ),
+    FASTER_ATTACKS(
+            "Faster Attacks Support",
+            "A",
+            GemColor.GREEN,
+            "support_green",
+            0f, 0f, 0.32f, 0f, 0f, 0f, 0f, 1.15f,
+            "+32% Increased Attack Speed",
+            "115% Mana Cost Multiplier"
+    ),
+    INCREASED_AREA(
+            "Increased Area of Effect Support",
+            "E",
+            GemColor.BLUE,
+            "support_blue",
+            0f, 0f, 0f, 0f, 0f, 0.40f, 0f, 1.20f,
+            "+40% Increased Area of Effect Radius",
+            "120% Mana Cost Multiplier"
+    ),
+    INCREASED_CRIT(
+            "Increased Critical Strikes Support",
+            "C",
+            GemColor.BLUE,
+            "support_blue",
+            0f, 0f, 0f, 0.04f, 0.45f, 0f, 0f, 1.20f,
+            "+4% to Critical Strike Chance & +45% Crit Multi",
+            "120% Mana Cost Multiplier"
+    );
+
+    private final String displayName;
+    private final String badgeLetter;
+    private final GemColor color;
+    private final String iconKey;
+    private final float morePhysicalBonus;
+    private final float extraFireRatio;
+    private final float increasedAttackSpeed;
+    private final float critChanceBonus;
+    private final float critMultiplierBonus;
+    private final float aoeRadiusBonus;
+    private final float lifeLeechBonus;
+    private final float manaCostMultiplier;
+    private final String effectLine;
+    private final String costLine;
+}

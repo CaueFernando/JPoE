@@ -1,19 +1,23 @@
 package com.jpoe.game.entity;
 
 import com.jpoe.config.GameBalanceProperties;
+import com.jpoe.domain.HotbarSlot;
 import com.jpoe.domain.InventoryGrid;
 import com.jpoe.domain.Item;
 import com.jpoe.domain.ItemType;
 import com.jpoe.domain.PassiveTotals;
+import com.jpoe.domain.SkillSupportSummary;
 import com.jpoe.domain.SkillType;
+import com.jpoe.domain.SupportGemType;
 import com.jpoe.service.PassiveTreeService;
 import lombok.Getter;
 import lombok.Setter;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
+import java.util.EnumMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Getter
@@ -49,13 +53,11 @@ public class Player {
     private float manaFlaskRemaining;
     private float manaFlaskRate;
 
-    // Skills & cooldowns
-    private final Set<SkillType> unlockedSkills = EnumSet.of(SkillType.HEAVY_STRIKE);
-    private float heavyStrikeCooldown;
-    private float cleaveCooldown;
-    private float leapSlamCooldown;
+    // Skills, assignable PoE Hotbar (LMB, RMB, Q, W, E, R) & cooldowns
+    private final Map<HotbarSlot, SkillType> hotbarBindings = new EnumMap<>(HotbarSlot.class);
+    private final Map<SkillType, Float> skillCooldowns = new EnumMap<>(SkillType.class);
 
-    // Leap Slam flight state
+    // Leap Slam & Dash movement states
     private boolean leaping;
     private float leapStartX;
     private float leapStartY;
@@ -64,6 +66,14 @@ public class Player {
     private float leapElapsed;
     private float leapDuration;
     private float leapHeight;
+
+    private boolean dashing;
+    private float dashStartX;
+    private float dashStartY;
+    private float dashTargetX;
+    private float dashTargetY;
+    private float dashElapsed;
+    private float dashDuration;
 
     // Animation & feel
     private float walkCycle;
@@ -78,7 +88,6 @@ public class Player {
     private Item equippedWeapon;
     private Item equippedArmor;
     private Item equippedRing;
-    private final List<Item> socketedGems = new ArrayList<>();
     private final InventoryGrid inventoryGrid = new InventoryGrid();
 
     // Passive Skill Tree
@@ -100,7 +109,12 @@ public class Player {
         this.mana = getMaxMana();
         this.lifeFlaskCharges = balance.getFlasks().getLifeMaxCharges();
         this.manaFlaskCharges = balance.getFlasks().getManaMaxCharges();
+
+        // Starter hotbar: LMB defaults to Heavy Strike if socketed in starter club, otherwise Basic Attack
+        hotbarBindings.put(HotbarSlot.LMB, isSkillUnlocked(SkillType.HEAVY_STRIKE) ? SkillType.HEAVY_STRIKE : SkillType.BASIC_ATTACK);
     }
+
+    // ==================== PASSIVES ====================
 
     public boolean hasPassive(String nodeId) {
         return allocatedPassives.contains(nodeId);
@@ -142,12 +156,119 @@ public class Player {
         unspentPassivePoints++;
     }
 
-    public void applyLifeLeech(float damageDealt) {
-        if (!alive || damageDealt <= 0f) return;
-        float leechPct = getLifeLeechPercent();
-        if (leechPct > 0f) {
-            life = Math.min(getMaxLife(), life + damageDealt * leechPct);
+    // ==================== SOCKETED GEMS, LINKS & HOTBAR ====================
+
+    public List<Item> getEquippedItems() {
+        List<Item> list = new ArrayList<>(3);
+        if (equippedWeapon != null) list.add(equippedWeapon);
+        if (equippedArmor != null) list.add(equippedArmor);
+        if (equippedRing != null) list.add(equippedRing);
+        return list;
+    }
+
+    /**
+     * Authentic Path of Exile rule: an active skill gem is ONLY available while socketed
+     * inside an equipped piece of gear! Basic Attack & Move Only are always available.
+     */
+    public boolean isSkillUnlocked(SkillType skill) {
+        if (skill == null) return false;
+        if (!skill.isRequiresGem()) return true;
+        for (Item eq : getEquippedItems()) {
+            if (eq.containsSkillGem(skill)) {
+                return true;
+            }
         }
+        return false;
+    }
+
+    public List<SkillType> getSocketedActiveSkills() {
+        List<SkillType> list = new ArrayList<>();
+        for (SkillType st : SkillType.values()) {
+            if (st.isRequiresGem() && isSkillUnlocked(st)) {
+                list.add(st);
+            }
+        }
+        return list;
+    }
+
+    /**
+     * Returns all Active Skills currently available to assign on the hotbar (LMB/RMB/Q/W/E/R).
+     */
+    public List<SkillType> getAssignableSkills(HotbarSlot slot) {
+        List<SkillType> list = new ArrayList<>();
+        if (slot == HotbarSlot.LMB) {
+            list.add(SkillType.MOVE_ONLY);
+        }
+        list.add(SkillType.BASIC_ATTACK);
+        list.addAll(getSocketedActiveSkills());
+        return list;
+    }
+
+    /**
+     * Computes aggregated linked Support Gem bonuses for a skill from equipped gear.
+     */
+    public SkillSupportSummary getSupportSummary(SkillType skill) {
+        if (skill == null) return SkillSupportSummary.UNAVAILABLE;
+        if (!skill.isRequiresGem()) return SkillSupportSummary.INNATE;
+
+        boolean found = false;
+        List<SupportGemType> bestSupports = List.of();
+        for (Item eq : getEquippedItems()) {
+            if (eq.containsSkillGem(skill)) {
+                found = true;
+                List<SupportGemType> linked = eq.getLinkedSupportsFor(skill);
+                if (linked.size() >= bestSupports.size()) {
+                    bestSupports = linked;
+                }
+            }
+        }
+        if (!found) return SkillSupportSummary.UNAVAILABLE;
+        return SkillSupportSummary.fromLinkedSupports(bestSupports);
+    }
+
+    public SkillType getBoundSkill(HotbarSlot slot) {
+        return hotbarBindings.get(slot);
+    }
+
+    public void bindSkill(HotbarSlot slot, SkillType skill) {
+        if (skill == null) {
+            hotbarBindings.remove(slot);
+        } else {
+            hotbarBindings.put(slot, skill);
+        }
+    }
+
+    public boolean isSkillBoundAnywhere(SkillType skill) {
+        return hotbarBindings.containsValue(skill);
+    }
+
+    /** Smart quick-socket from Inventory Grid right-click: places gem into first matching free socket on equipped gear. */
+    public String quickSocketGemFromGrid(Item gem) {
+        if (gem == null || !gem.isGem()) return null;
+        for (Item eq : getEquippedItems()) {
+            int idx = eq.findFirstMatchingEmptySocket(gem);
+            if (idx >= 0) {
+                if (inventoryGrid.remove(gem)) {
+                    eq.socketGemAt(idx, gem);
+                    return "Socketed " + gem.getName() + " into " + eq.getName();
+                }
+            }
+        }
+        return null;
+    }
+
+    // ==================== STATS, ATTRIBUTES & DEFENCES (CHARACTER SHEET) ====================
+
+    public int getStrength() {
+        return 32 + (level - 1) * 4 + (allocatedPassives.size() - 1) * 5;
+    }
+
+    public int getDexterity() {
+        return 14 + (level - 1) * 2;
+    }
+
+    public int getIntelligence() {
+        return 14 + (level - 1) * 2;
     }
 
     public float getMaxLife() {
@@ -169,10 +290,44 @@ public class Player {
         return base + bonus;
     }
 
+    public float getLifeRegenPerSec() {
+        if (passives.vaalPact()) return 0f;
+        return balance.getPlayer().getLifeRegenPerSec() + passives.bonusLifeRegen();
+    }
+
+    public float getManaRegenPerSec() {
+        if (passives.bloodMagic()) return 0f;
+        return balance.getPlayer().getManaRegenPerSec();
+    }
+
     public float getTotalArmor() {
         float armor = balance.getPlayer().getBaseArmor() + passives.bonusArmor();
         if (equippedArmor != null) armor += equippedArmor.getBonusArmor();
         return armor;
+    }
+
+    /** Estimated PoE Physical Damage Reduction against a typical Act 1 ~20-dmg hit. */
+    public float getEstimatedPhysDamageReduction() {
+        float armor = Math.max(0f, getTotalArmor());
+        return Math.min(0.75f, armor / (armor + 5f * 20f));
+    }
+
+    public float getFireResistance() {
+        float res = 0f;
+        for (Item eq : getEquippedItems()) res += eq.getFireResistance();
+        return Math.min(75f, res);
+    }
+
+    public float getColdResistance() {
+        float res = 0f;
+        for (Item eq : getEquippedItems()) res += eq.getColdResistance();
+        return Math.min(75f, res);
+    }
+
+    public float getLightningResistance() {
+        float res = 0f;
+        for (Item eq : getEquippedItems()) res += eq.getLightningResistance();
+        return Math.min(75f, res);
     }
 
     public float getWeaponMinDamage() {
@@ -181,6 +336,42 @@ public class Player {
 
     public float getWeaponMaxDamage() {
         return equippedWeapon != null ? equippedWeapon.getMaxDamage() : 10f;
+    }
+
+    public float getBonusFireMin() {
+        float v = 0f;
+        for (Item eq : getEquippedItems()) v += eq.getBonusFireMin();
+        return v;
+    }
+
+    public float getBonusFireMax() {
+        float v = 0f;
+        for (Item eq : getEquippedItems()) v += eq.getBonusFireMax();
+        return v;
+    }
+
+    public float getBonusColdMin() {
+        float v = 0f;
+        for (Item eq : getEquippedItems()) v += eq.getBonusColdMin();
+        return v;
+    }
+
+    public float getBonusColdMax() {
+        float v = 0f;
+        for (Item eq : getEquippedItems()) v += eq.getBonusColdMax();
+        return v;
+    }
+
+    public float getBonusLightningMin() {
+        float v = 0f;
+        for (Item eq : getEquippedItems()) v += eq.getBonusLightningMin();
+        return v;
+    }
+
+    public float getBonusLightningMax() {
+        float v = 0f;
+        for (Item eq : getEquippedItems()) v += eq.getBonusLightningMax();
+        return v;
     }
 
     public float getIncreasedPhysicalDamage() {
@@ -196,8 +387,21 @@ public class Player {
         return 1f + bonus;
     }
 
+    public float getSkillAttackSpeedMultiplier(SkillType skill) {
+        SkillSupportSummary sup = getSupportSummary(skill);
+        return getTotalAttackSpeedMultiplier() + sup.increasedAttackSpeed();
+    }
+
+    public float getSkillAoEMultiplier(SkillType skill) {
+        return getSupportSummary(skill).aoeRadiusMultiplier();
+    }
+
     public float getTotalMoveSpeed() {
         return balance.getPlayer().getMoveSpeed() * (1f + passives.moveSpeedPercent());
+    }
+
+    public float getMoveSpeedBonusPercent() {
+        return passives.moveSpeedPercent();
     }
 
     public float getTotalCritChance() {
@@ -210,16 +414,60 @@ public class Player {
         return Math.min(0.85f, crit);
     }
 
+    public float getSkillCritChance(SkillType skill) {
+        if (passives.resoluteTechnique()) return 0f;
+        return Math.min(0.90f, getTotalCritChance() + getSupportSummary(skill).critChanceBonus());
+    }
+
     public float getTotalCritMultiplier() {
         return balance.getPlayer().getCritMultiplier() + passives.critMultiplierBonus();
+    }
+
+    public float getSkillCritMultiplier(SkillType skill) {
+        return getTotalCritMultiplier() + getSupportSummary(skill).critMultiplierBonus();
     }
 
     public float getLifeLeechPercent() {
         return passives.lifeLeechPercent();
     }
 
-    public boolean isSkillUnlocked(SkillType skill) {
-        return unlockedSkills.contains(skill);
+    public float getSkillLifeLeechPercent(SkillType skill) {
+        return getLifeLeechPercent() + getSupportSummary(skill).extraLifeLeech();
+    }
+
+    public void applyLifeLeech(float damageDealt) {
+        applyLifeLeech(damageDealt, lastSkillUsed);
+    }
+
+    public void applyLifeLeech(float damageDealt, SkillType skill) {
+        if (!alive || damageDealt <= 0f) return;
+        float leechPct = getSkillLifeLeechPercent(skill);
+        if (leechPct > 0f) {
+            life = Math.min(getMaxLife(), life + damageDealt * leechPct);
+        }
+    }
+
+    // ==================== SKILL COSTS & COOLDOWNS ====================
+
+    public float getSkillManaCost(SkillType skill) {
+        if (skill == null || !skill.isCombatSkill() || skill == SkillType.BASIC_ATTACK) return 0f;
+        float baseCost = switch (skill) {
+            case HEAVY_STRIKE -> balance.getSkills().getHeavyStrike().getManaCost();
+            case CLEAVE -> balance.getSkills().getCleave().getManaCost();
+            case LEAP_SLAM -> balance.getSkills().getLeapSlam().getManaCost();
+            case GROUND_SLAM -> 9f;
+            case DASH -> 6f;
+            case FIREBOLT -> 10f;
+            case FROSTBOLT -> 9f;
+            case SPARKS -> 11f;
+            case CHAIN_LIGHTNING -> 13f;
+            default -> 0f;
+        };
+        SkillSupportSummary sup = getSupportSummary(skill);
+        if (baseCost <= 0f && !sup.supports().isEmpty()) {
+            baseCost = 3f;
+        }
+        return Math.round(baseCost * sup.manaCostMultiplier());
     }
 
     public boolean canAffordSkillCost(float cost) {
@@ -228,46 +476,42 @@ public class Player {
     }
 
     public boolean canUseSkill(SkillType skill) {
-        if (!alive || leaping || !isSkillUnlocked(skill)) {
+        if (!alive || leaping || dashing || skill == null || !skill.isCombatSkill() || !isSkillUnlocked(skill)) {
             return false;
         }
-        return switch (skill) {
-            case HEAVY_STRIKE -> heavyStrikeCooldown <= 0f;
-            case CLEAVE -> cleaveCooldown <= 0f && canAffordSkillCost(balance.getSkills().getCleave().getManaCost());
-            case LEAP_SLAM -> leapSlamCooldown <= 0f && canAffordSkillCost(balance.getSkills().getLeapSlam().getManaCost());
-        };
+        float cost = getSkillManaCost(skill);
+        return getSkillCooldown(skill) <= 0f && canAffordSkillCost(cost);
     }
 
     public float getSkillCooldown(SkillType skill) {
-        return switch (skill) {
-            case HEAVY_STRIKE -> heavyStrikeCooldown;
-            case CLEAVE -> cleaveCooldown;
-            case LEAP_SLAM -> leapSlamCooldown;
-        };
+        if (skill == null) return 0f;
+        return skillCooldowns.getOrDefault(skill, 0f);
     }
 
     public float getSkillMaxCooldown(SkillType skill) {
-        float ias = getTotalAttackSpeedMultiplier();
+        if (skill == null || skill == SkillType.MOVE_ONLY) return 0.1f;
+        float ias = Math.max(0.5f, getSkillAttackSpeedMultiplier(skill));
         return switch (skill) {
+            case BASIC_ATTACK -> balance.getPlayer().getBaseAttackCooldown() / ias;
             case HEAVY_STRIKE -> balance.getSkills().getHeavyStrike().getCooldown() / ias;
             case CLEAVE -> balance.getSkills().getCleave().getCooldown() / ias;
-            case LEAP_SLAM -> balance.getSkills().getLeapSlam().getCooldown();
+            case LEAP_SLAM -> balance.getSkills().getLeapSlam().getCooldown() / Math.max(1f, 0.75f + ias * 0.25f);
+            case GROUND_SLAM -> 0.92f / ias;
+            case DASH -> 1.75f / Math.max(1f, 0.75f + ias * 0.25f);
+            case FIREBOLT -> 0.76f / ias;
+            case FROSTBOLT -> 0.82f / ias;
+            case SPARKS -> 0.88f / ias;
+            case CHAIN_LIGHTNING -> 1.05f / ias;
+            case MOVE_ONLY -> 0.1f;
         };
     }
 
     public void startCooldown(SkillType skill) {
+        if (skill == null || !skill.isCombatSkill()) return;
         float cd = getSkillMaxCooldown(skill);
-        switch (skill) {
-            case HEAVY_STRIKE -> heavyStrikeCooldown = cd;
-            case CLEAVE -> {
-                cleaveCooldown = cd;
-                spendSkillResource(balance.getSkills().getCleave().getManaCost());
-            }
-            case LEAP_SLAM -> {
-                leapSlamCooldown = cd;
-                spendSkillResource(balance.getSkills().getLeapSlam().getManaCost());
-            }
-        }
+        float cost = getSkillManaCost(skill);
+        skillCooldowns.put(skill, cd);
+        if (cost > 0f) spendSkillResource(cost);
         lastSkillUsed = skill;
         attackAnimTimer = attackAnimDuration;
     }
@@ -279,6 +523,8 @@ public class Player {
             mana = Math.max(0f, mana - cost);
         }
     }
+
+    // ==================== FLASKS, XP & LOOT ====================
 
     public boolean useLifeFlask() {
         var f = balance.getFlasks();
@@ -334,28 +580,25 @@ public class Player {
     }
 
     /**
-     * Picks up an item: skill gems auto-socket and unlock their skill immediately;
-     * gear automatically equips if the slot is empty or strictly stronger on weapon pickup,
-     * otherwise auto-places into the 10x5 Diablo/PoE matrix inventory grid!
+     * Authentic PoE Pickup:
+     * - Skill Gems & Support Gems go into the 10x5 Inventory Grid so you socket them into matching gear sockets!
+     * - Empty gear slots auto-equip; otherwise gear goes safely into the grid without unequipping your socketed gems!
      */
     public String pickupItem(Item item) {
-        if (item.getType() == ItemType.SKILL_GEM && item.getGrantedSkill() != null) {
-            SkillType skill = item.getGrantedSkill();
-            if (!unlockedSkills.contains(skill)) {
-                unlockedSkills.add(skill);
-                socketedGems.add(item);
-                return "SOCKETED GEM: " + skill.getDisplayName() + " [" + skill.getHotkey() + "]";
-            }
+        if (item.isSkillGem()) {
             if (inventoryGrid.autoAdd(item)) {
-                return "Picked up " + item.getName();
+                return "Looted Gem: " + item.getName() + " — Open [I] to socket!";
+            }
+            return "Inventory Full!";
+        }
+        if (item.isSupportGem()) {
+            if (inventoryGrid.autoAdd(item)) {
+                return "Looted Support: " + item.getName() + " — Link in [I]!";
             }
             return "Inventory Full!";
         }
 
-        if (item.getType() == ItemType.WEAPON && shouldAutoEquipWeapon(item)) {
-            if (equippedWeapon != null) {
-                inventoryGrid.autoAdd(equippedWeapon);
-            }
+        if (item.getType() == ItemType.WEAPON && equippedWeapon == null) {
             equippedWeapon = item;
             return "Equipped " + item.getName();
         }
@@ -374,13 +617,6 @@ public class Player {
             return "Looted " + item.getName();
         }
         return "Inventory Full!";
-    }
-
-    private boolean shouldAutoEquipWeapon(Item candidate) {
-        if (equippedWeapon == null) return true;
-        float currentAvg = (equippedWeapon.getMinDamage() + equippedWeapon.getMaxDamage()) * 0.5f * (1f + equippedWeapon.getPhysicalDamagePercent());
-        float newAvg = (candidate.getMinDamage() + candidate.getMaxDamage()) * 0.5f * (1f + candidate.getPhysicalDamagePercent());
-        return newAvg > currentAvg;
     }
 
     public boolean quickEquipFromGrid(Item item) {
@@ -428,15 +664,16 @@ public class Player {
     }
 
     public void updateTimers(float dt) {
-        if (heavyStrikeCooldown > 0f) heavyStrikeCooldown = Math.max(0f, heavyStrikeCooldown - dt);
-        if (cleaveCooldown > 0f) cleaveCooldown = Math.max(0f, cleaveCooldown - dt);
-        if (leapSlamCooldown > 0f) leapSlamCooldown = Math.max(0f, leapSlamCooldown - dt);
+        for (Map.Entry<SkillType, Float> e : skillCooldowns.entrySet()) {
+            if (e.getValue() > 0f) {
+                e.setValue(Math.max(0f, e.getValue() - dt));
+            }
+        }
         if (attackAnimTimer > 0f) attackAnimTimer = Math.max(0f, attackAnimTimer - dt);
         if (hitFlashTimer > 0f) hitFlashTimer = Math.max(0f, hitFlashTimer - dt);
 
         if (!alive) return;
 
-        // Passive regeneration (Vaal Pact disables passive life regeneration)
         if (!passives.vaalPact()) {
             float regen = balance.getPlayer().getLifeRegenPerSec() + passives.bonusLifeRegen();
             life = Math.min(getMaxLife(), life + regen * dt);
@@ -447,7 +684,6 @@ public class Player {
             mana = 0f;
         }
 
-        // Active flask recovery over time
         if (lifeFlaskRemaining > 0f) {
             float tick = Math.min(lifeFlaskRemaining, lifeFlaskRate * dt);
             lifeFlaskRemaining -= tick;

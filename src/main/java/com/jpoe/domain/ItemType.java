@@ -5,6 +5,7 @@ public enum ItemType {
     ARMOR,
     RING,
     SKILL_GEM,
+    SUPPORT_GEM,
     CURRENCY,
     FLASK
 }

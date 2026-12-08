@@ -24,10 +24,12 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.Ray;
 import com.jpoe.config.GameBalanceProperties;
 import com.jpoe.domain.DamageResult;
+import com.jpoe.domain.HotbarSlot;
 import com.jpoe.domain.Item;
 import com.jpoe.domain.ItemRarity;
 import com.jpoe.domain.RunRecord;
 import com.jpoe.domain.SkillType;
+import com.jpoe.domain.SupportGemType;
 import com.jpoe.game.JpoeGame;
 import com.jpoe.game.assets.GameAssets;
 import com.jpoe.game.entity.Enemy;
@@ -37,6 +39,7 @@ import com.jpoe.game.entity.Player;
 import com.jpoe.game.entity.Projectile;
 import com.jpoe.game.threeD.EntityActor3D;
 import com.jpoe.game.threeD.ModelRegistry3D;
+import com.jpoe.game.ui.CharacterSheetOverlay;
 import com.jpoe.game.ui.InventoryOverlay;
 import com.jpoe.game.ui.PassiveTreeOverlay;
 import com.jpoe.game.ui.PoeHudRenderer;
@@ -56,9 +59,11 @@ import net.mgsx.gltf.scene3d.utils.IBLBuilder;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 3D Isometric Path of Exile / Mu Online inspired Twilight Strand powered by gdx-gltf PBR.
@@ -74,10 +79,20 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
     private static class Vfx3D {
         Scene scene;
-        float x, y, z, yawDeg, rollDeg, sweepDeg, maxScale, life, maxLife, delayTimer;
+        float x, y, z, yawDeg, rollDeg, sweepDeg, maxScale, beamLen, life, maxLife, delayTimer;
         boolean expandRing;
         boolean groundDecal;
+        boolean beamArc;
         boolean added;
+    }
+
+    private static class PlayerProjectile {
+        SkillType skill;
+        Scene scene;
+        float x, y, vx, vy, radius, life, aoeMult;
+        boolean piercing;
+        int bouncesRemaining;
+        final Set<Enemy> alreadyHit = new HashSet<>();
     }
 
     private static class Particle3D {
@@ -148,6 +163,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private final Map<GroundLoot, Scene> lootBeamScenes = new HashMap<>();
     private final List<Vfx3D> activeVfx = new ArrayList<>();
     private final List<Particle3D> activeParticles = new ArrayList<>();
+    private final List<PlayerProjectile> playerProjectiles = new ArrayList<>();
     private final List<FloatingText3D> floatingTexts = new ArrayList<>();
     private final List<PendingSkillHit> pendingHits = new ArrayList<>();
 
@@ -157,6 +173,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private final OrthographicCamera hudCam = new OrthographicCamera();
     private final PoeHudRenderer hudRenderer = new PoeHudRenderer();
     private final InventoryOverlay inventoryOverlay = new InventoryOverlay();
+    private final CharacterSheetOverlay characterSheetOverlay = new CharacterSheetOverlay();
     private final PassiveTreeOverlay passiveTreeOverlay = new PassiveTreeOverlay();
     private final GlyphLayout layout = new GlyphLayout();
 
@@ -174,6 +191,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private Enemy hillock;
     private Enemy hoveredEnemy;
     private Enemy attackTarget;
+    private SkillType approachAttackSkill = SkillType.HEAVY_STRIKE;
     private GroundLoot targetLoot;
     private boolean pendingChestInteract;
     private boolean pendingGateInteract;
@@ -200,6 +218,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private int totalDamageDealt;
     private boolean gateUnlocked;
     private boolean inventoryOpen;
+    private boolean characterSheetOpen;
     private boolean passiveTreeOpen;
     private boolean paused;
     private boolean victory;
@@ -349,6 +368,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             if (v.added) sceneManager.removeScene(v.scene);
         }
         for (Particle3D p : activeParticles) sceneManager.removeScene(p.scene);
+        for (PlayerProjectile pp : playerProjectiles) sceneManager.removeScene(pp.scene);
 
         enemyActors.clear();
         corpseDecayTimers.clear();
@@ -357,6 +377,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         lootBeamScenes.clear();
         activeVfx.clear();
         activeParticles.clear();
+        playerProjectiles.clear();
         impactFlashTimer = 0f;
         floatingTexts.clear();
         pendingHits.clear();
@@ -366,8 +387,16 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
         Item starterClub = game.getLootService().createStarterClub();
         player = new Player(balance, starterClub, 240f, 470f);
-        // Seed starter items in the 10x5 Diablo/PoE matrix grid so the player can try moving/crafting right away!
+        player.setEquippedArmor(game.getLootService().createStarterTunic());
+        player.refreshClampedResources();
+        player.setLife(player.getMaxLife());
+        // Seed starter Gems & Orbs in the 10x5 grid so player can socket R/G/B gems & link supports right away in [I]!
+        player.getInventoryGrid().autoAdd(game.getLootService().createSupportGem(SupportGemType.ADDED_FIRE_DAMAGE));
+        player.getInventoryGrid().autoAdd(game.getLootService().createSkillGem(SkillType.DASH));
+        player.getInventoryGrid().autoAdd(game.getLootService().createSkillGem(SkillType.FIREBOLT));
+        player.getInventoryGrid().autoAdd(game.getLootService().createSkillGem(SkillType.FROSTBOLT));
         player.getInventoryGrid().autoAdd(game.getLootService().createCurrency("Orb of Transmutation", "Upgrades a Normal item to Magic"));
+        player.getInventoryGrid().autoAdd(game.getLootService().createCurrency("Chromatic Orb", "Re-rolls socket colours on empty Gear"));
         player.getInventoryGrid().autoAdd(game.getLootService().createCurrency("Scroll of Wisdom", "Identifies items in Wraeclast"));
         playerActor = new EntityActor3D(models.get("marauder"));
         sceneManager.addScene(playerActor.getScene());
@@ -411,7 +440,9 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         pendingGateInteract = false;
         gateUnlocked = false;
         inventoryOpen = false;
+        characterSheetOpen = false;
         passiveTreeOpen = false;
+        hudRenderer.closeSkillPicker();
         paused = false;
         victory = false;
         runRecorded = false;
@@ -518,27 +549,41 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
     private void handleGlobalHotkeys() {
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-            if (passiveTreeOpen) passiveTreeOpen = false;
-            else if (inventoryOpen) {
-                inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
-                inventoryOpen = false;
+            if (hudRenderer.isSkillPickerOpen()) hudRenderer.closeSkillPicker();
+            else if (passiveTreeOpen) passiveTreeOpen = false;
+            else if (inventoryOpen || characterSheetOpen) {
+                if (inventoryOpen) {
+                    inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
+                    inventoryOpen = false;
+                }
+                characterSheetOpen = false;
             }
             else if (!victory && player.isAlive()) paused = !paused;
             else game.returnToTitle();
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.P) && !paused && !victory && player.isAlive()) {
+            hudRenderer.closeSkillPicker();
             passiveTreeOpen = !passiveTreeOpen;
-            if (passiveTreeOpen && inventoryOpen) {
-                inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
-                inventoryOpen = false;
+            if (passiveTreeOpen) {
+                if (inventoryOpen) {
+                    inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
+                    inventoryOpen = false;
+                }
+                characterSheetOpen = false;
             }
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.I) && !paused && !victory && player.isAlive()) {
+            hudRenderer.closeSkillPicker();
             if (inventoryOpen) {
                 inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
             }
             inventoryOpen = !inventoryOpen;
             if (inventoryOpen) passiveTreeOpen = false;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.C) && !paused && !victory && player.isAlive()) {
+            hudRenderer.closeSkillPicker();
+            characterSheetOpen = !characterSheetOpen;
+            if (characterSheetOpen) passiveTreeOpen = false;
         }
         if ((victory || !player.isAlive() || paused) && Gdx.input.isKeyJustPressed(Input.Keys.R)) {
             resetRun();
@@ -572,43 +617,71 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             spawnVfxRing(player.getX(), player.getY(), 1.4f, 0.35f);
         }
 
-        boolean mouseBlockedByUi = inventoryOpen && (mouseScreenX > Gdx.graphics.getWidth() - 520f || inventoryOverlay.isHoldingItem());
+        boolean mouseOverInv = inventoryOpen && (inventoryOverlay.isPointInside(mouseScreenX, mouseScreenY) || inventoryOverlay.isHoldingItem());
+        boolean mouseOverChar = characterSheetOpen && characterSheetOverlay.isPointInside(mouseScreenX, mouseScreenY);
+        boolean mouseBlockedByUi = mouseOverInv || mouseOverChar || hudRenderer.isSkillPickerOpen();
 
         if (inventoryOpen && Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) {
             if (inventoryOverlay.handleRightClick(mouseScreenX, mouseScreenY, player, game.getAssets())) {
                 mouseBlockedByUi = true;
             }
         }
+        if (hudRenderer.isSkillPickerOpen() && Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) {
+            hudRenderer.closeSkillPicker();
+            mouseBlockedByUi = true;
+        }
 
+        // Authentic PoE Assignable Hotbar Skills: RMB, Q, W, E, R (plus Spacebar quick-cast for Q!)
         if (!mouseBlockedByUi) {
             if (Gdx.input.isButtonPressed(Input.Buttons.RIGHT)) {
-                tryUseCleave(mouseWorldX, mouseWorldY);
+                tryCastBoundSlot(HotbarSlot.RMB, mouseWorldX, mouseWorldY, hoveredEnemy);
             }
             if (Gdx.input.isKeyJustPressed(Input.Keys.Q) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {
-                tryUseLeapSlam(mouseWorldX, mouseWorldY);
+                tryCastBoundSlot(HotbarSlot.Q, mouseWorldX, mouseWorldY, hoveredEnemy);
+            }
+            if (Gdx.input.isKeyJustPressed(Input.Keys.W)) {
+                tryCastBoundSlot(HotbarSlot.W, mouseWorldX, mouseWorldY, hoveredEnemy);
+            }
+            if (Gdx.input.isKeyJustPressed(Input.Keys.E)) {
+                tryCastBoundSlot(HotbarSlot.E, mouseWorldX, mouseWorldY, hoveredEnemy);
+            }
+            if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
+                tryCastBoundSlot(HotbarSlot.R, mouseWorldX, mouseWorldY, hoveredEnemy);
             }
         }
 
         if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
             if (hudRenderer.isPassiveButtonHit(mouseScreenX, mouseScreenY)) {
+                hudRenderer.closeSkillPicker();
                 if (inventoryOpen) {
                     inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
                     inventoryOpen = false;
                 }
+                characterSheetOpen = false;
                 passiveTreeOpen = !passiveTreeOpen;
+            } else if (hudRenderer.isCharButtonHit(mouseScreenX, mouseScreenY)) {
+                hudRenderer.closeSkillPicker();
+                characterSheetOpen = !characterSheetOpen;
+                if (characterSheetOpen) passiveTreeOpen = false;
             } else if (hudRenderer.isInventoryButtonHit(mouseScreenX, mouseScreenY)) {
+                hudRenderer.closeSkillPicker();
                 if (inventoryOpen) {
                     inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
                 }
                 inventoryOpen = !inventoryOpen;
                 if (inventoryOpen) passiveTreeOpen = false;
+            } else if (hudRenderer.handleHudSkillClick(mouseScreenX, mouseScreenY, player, game.getAssets())) {
+                // Handled by 6-slot assignable skill bar or skill picker popup!
+            } else if (characterSheetOpen && characterSheetOverlay.handleLeftClick(mouseScreenX, mouseScreenY, game.getAssets())) {
+                // Handled inside Character Sheet [C]
             } else if (inventoryOpen && inventoryOverlay.handleLeftClick(mouseScreenX, mouseScreenY, player,
                     game.getLootService(), game.getAssets(),
                     dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false))) {
-                // handled inside matrix inventory
+                // Handled inside matrix inventory & sockets [I]
             } else {
+                boolean shiftHeld = Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT);
                 GroundLoot clickedLoot = findLootUnderScreenCursor(mouseScreenX, mouseScreenY);
-                if (clickedLoot != null) {
+                if (clickedLoot != null && !shiftHeld) {
                     targetLoot = clickedLoot;
                     attackTarget = null;
                     pendingChestInteract = false;
@@ -616,7 +689,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                     player.setMoveTargetX(clickedLoot.getX());
                     player.setMoveTargetY(clickedLoot.getY());
                     player.setHasMoveTarget(true);
-                } else if (isCursorOnChest(mouseWorldX, mouseWorldY)) {
+                } else if (!shiftHeld && isCursorOnChest(mouseWorldX, mouseWorldY)) {
                     pendingChestInteract = true;
                     pendingGateInteract = false;
                     targetLoot = null;
@@ -624,7 +697,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                     player.setMoveTargetX(map.getShipwreckChest().getX());
                     player.setMoveTargetY(map.getShipwreckChest().getY());
                     player.setHasMoveTarget(true);
-                } else if (gateUnlocked && isCursorOnGate(mouseWorldX, mouseWorldY)) {
+                } else if (!shiftHeld && gateUnlocked && isCursorOnGate(mouseWorldX, mouseWorldY)) {
                     pendingGateInteract = true;
                     pendingChestInteract = false;
                     targetLoot = null;
@@ -632,8 +705,21 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                     player.setMoveTargetX(map.getIronGate().getX() - 75f);
                     player.setMoveTargetY(map.getIronGate().getY());
                     player.setHasMoveTarget(true);
+                } else if (shiftHeld) {
+                    tryCastBoundSlot(HotbarSlot.LMB, mouseWorldX, mouseWorldY, hoveredEnemy);
                 } else if (hoveredEnemy != null) {
-                    attackTarget = hoveredEnemy;
+                    SkillType lmbSkill = player.getBoundSkill(HotbarSlot.LMB);
+                    if (lmbSkill == SkillType.MOVE_ONLY || lmbSkill == null) {
+                        attackTarget = null;
+                        player.setMoveTargetX(mouseWorldX);
+                        player.setMoveTargetY(mouseWorldY);
+                        player.setHasMoveTarget(true);
+                    } else if (lmbSkill == SkillType.HEAVY_STRIKE || lmbSkill == SkillType.BASIC_ATTACK) {
+                        approachAttackSkill = player.isSkillUnlocked(lmbSkill) ? lmbSkill : SkillType.BASIC_ATTACK;
+                        attackTarget = hoveredEnemy;
+                    } else {
+                        tryCastSkill(lmbSkill, hoveredEnemy.getX(), hoveredEnemy.getY(), hoveredEnemy);
+                    }
                     targetLoot = null;
                     pendingChestInteract = false;
                     pendingGateInteract = false;
@@ -649,8 +735,14 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             }
         } else if (Gdx.input.isButtonPressed(Input.Buttons.LEFT) && !mouseBlockedByUi && targetLoot == null
                 && !pendingChestInteract && !pendingGateInteract) {
-            if (hoveredEnemy != null && attackTarget == null) {
-                attackTarget = hoveredEnemy;
+            SkillType lmbSkill = player.getBoundSkill(HotbarSlot.LMB);
+            if (hoveredEnemy != null && attackTarget == null && lmbSkill != SkillType.MOVE_ONLY && lmbSkill != null) {
+                if (lmbSkill == SkillType.HEAVY_STRIKE || lmbSkill == SkillType.BASIC_ATTACK) {
+                    approachAttackSkill = player.isSkillUnlocked(lmbSkill) ? lmbSkill : SkillType.BASIC_ATTACK;
+                    attackTarget = hoveredEnemy;
+                } else {
+                    tryCastSkill(lmbSkill, hoveredEnemy.getX(), hoveredEnemy.getY(), hoveredEnemy);
+                }
             } else if (attackTarget == null) {
                 player.setMoveTargetX(mouseWorldX);
                 player.setMoveTargetY(mouseWorldY);
@@ -661,6 +753,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         player.updateTimers(dt);
         updatePendingSkillHits(dt);
         updatePlayerMovement(dt);
+        updatePlayerProjectiles(dt);
         updateEnemies(dt);
         updateProjectiles(dt);
         updateGroundLoot(dt);
@@ -669,6 +762,26 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     }
 
     private void updatePlayerMovement(float dt) {
+        if (player.isDashing()) {
+            player.setDashElapsed(player.getDashElapsed() + dt);
+            float t = MathUtils.clamp(player.getDashElapsed() / Math.max(0.01f, player.getDashDuration()), 0f, 1f);
+            float ease = 1f - (1f - t) * (1f - t);
+            player.setX(MathUtils.lerp(player.getDashStartX(), player.getDashTargetX(), ease));
+            player.setY(MathUtils.lerp(player.getDashStartY(), player.getDashTargetY(), ease));
+            float[] pos = {player.getX(), player.getY()};
+            map.resolvePropCollisions(pos, player.getRadius());
+            player.setX(pos[0]);
+            player.setY(pos[1]);
+            // Fiery ember wake during Dash!
+            if (activeParticles.size() < 95) {
+                spawnParticleBurst(models.getCritSparkModel(), player.getX(), player.getY(), 0.95f,
+                        -player.getFacingX(), -player.getFacingY(), 2, 2.8f, 1.4f, 0.24f, 0.72f, false);
+            }
+            if (t >= 1f) {
+                player.setDashing(false);
+            }
+            return;
+        }
         if (player.isLeaping()) {
             player.setLeapElapsed(player.getLeapElapsed() + dt);
             float t = MathUtils.clamp(player.getLeapElapsed() / player.getLeapDuration(), 0f, 1f);
@@ -725,13 +838,14 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             if (!attackTarget.isAlive()) {
                 attackTarget = null;
             } else {
+                SkillType strike = player.isSkillUnlocked(approachAttackSkill) ? approachAttackSkill : SkillType.BASIC_ATTACK;
                 float d = dist(player.getX(), player.getY(), attackTarget.getX(), attackTarget.getY());
                 float reach = balance.getSkills().getHeavyStrike().getRange() + attackTarget.getRadius();
                 if (d <= reach) {
                     player.setHasMoveTarget(false);
                     faceToward(attackTarget.getX(), attackTarget.getY());
-                    if (player.canUseSkill(SkillType.HEAVY_STRIKE)) {
-                        executeHeavyStrike(attackTarget);
+                    if (player.canUseSkill(strike)) {
+                        executeSingleTargetStrike(strike, attackTarget, attackTarget.getX(), attackTarget.getY());
                     }
                 } else {
                     player.setMoveTargetX(attackTarget.getX());
@@ -765,19 +879,128 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         player.setY(pos[1]);
     }
 
-    private void executeHeavyStrike(Enemy target) {
-        player.startCooldown(SkillType.HEAVY_STRIKE);
-        faceToward(target.getX(), target.getY());
-        float ias = player.getTotalAttackSpeedMultiplier();
-        playerActor.triggerSkillAnimation(SkillType.HEAVY_STRIKE, ias);
+    private void tryCastBoundSlot(HotbarSlot slot, float aimX, float aimY, Enemy target) {
+        SkillType bound = player.getBoundSkill(slot);
+        if (bound == null || !bound.isCombatSkill()) return;
+        tryCastSkill(bound, aimX, aimY, target);
+    }
+
+    private void tryCastSkill(SkillType skill, float aimX, float aimY, Enemy target) {
+        if (skill == null || !skill.isCombatSkill()) return;
+        switch (skill) {
+            case CLEAVE -> tryUseCleave(aimX, aimY);
+            case LEAP_SLAM -> tryUseLeapSlam(aimX, aimY);
+            case GROUND_SLAM -> tryUseGroundSlam(aimX, aimY);
+            case DASH -> tryUseDash(aimX, aimY);
+            case FIREBOLT -> tryUseSpell(SkillType.FIREBOLT, aimX, aimY, target);
+            case FROSTBOLT -> tryUseSpell(SkillType.FROSTBOLT, aimX, aimY, target);
+            case SPARKS -> tryUseSpell(SkillType.SPARKS, aimX, aimY, target);
+            case CHAIN_LIGHTNING -> tryUseSpell(SkillType.CHAIN_LIGHTNING, aimX, aimY, target);
+            case HEAVY_STRIKE, BASIC_ATTACK -> {
+                if (target != null && target.isAlive()) {
+                    float d = dist(player.getX(), player.getY(), target.getX(), target.getY());
+                    float reach = balance.getSkills().getHeavyStrike().getRange() + target.getRadius();
+                    if (d <= reach) {
+                        if (player.canUseSkill(skill)) {
+                            executeSingleTargetStrike(skill, target, target.getX(), target.getY());
+                        }
+                    } else {
+                        approachAttackSkill = skill;
+                        attackTarget = target;
+                    }
+                } else if (player.canUseSkill(skill)) {
+                    // Swing in place toward cursor (Shift+LMB or hotkey cast!)
+                    executeSingleTargetStrike(skill, null, aimX, aimY);
+                }
+            }
+            default -> {}
+        }
+    }
+
+    private void tryUseGroundSlam(float aimX, float aimY) {
+        if (!player.canUseSkill(SkillType.GROUND_SLAM)) return;
+        player.startCooldown(SkillType.GROUND_SLAM);
+        player.setHasMoveTarget(false);
+        attackTarget = null;
+        faceToward(aimX, aimY);
+
+        float ias = player.getSkillAttackSpeedMultiplier(SkillType.GROUND_SLAM);
+        playerActor.triggerSkillAnimation(SkillType.GROUND_SLAM, ias);
+
+        PendingSkillHit hit = new PendingSkillHit();
+        hit.skill = SkillType.GROUND_SLAM;
+        hit.timer = playerActor.getHitImpactDelay(SkillType.GROUND_SLAM, ias);
+        hit.aimX = aimX;
+        hit.aimY = aimY;
+        pendingHits.add(hit);
+    }
+
+    private void tryUseDash(float aimX, float aimY) {
+        if (!player.canUseSkill(SkillType.DASH)) return;
+        float maxRange = 235f * player.getSkillAoEMultiplier(SkillType.DASH);
+        float dx = aimX - player.getX();
+        float dy = aimY - player.getY();
+        float d = (float) Math.sqrt(dx * dx + dy * dy);
+        float nx = d > 1f ? (dx / d) : player.getFacingX();
+        float ny = d > 1f ? (dy / d) : player.getFacingY();
+        float distGo = Math.min(maxRange, Math.max(115f, d));
+        float tx = map.clampX(player.getX() + nx * distGo, player.getRadius());
+        float ty = map.clampY(tx, player.getY() + ny * distGo, player.getRadius());
+
+        player.startCooldown(SkillType.DASH);
+        player.setHasMoveTarget(false);
+        attackTarget = null;
+        faceToward(tx, ty);
+
+        player.setDashing(true);
+        player.setDashStartX(player.getX());
+        player.setDashStartY(player.getY());
+        player.setDashTargetX(tx);
+        player.setDashTargetY(ty);
+        player.setDashElapsed(0f);
+        player.setDashDuration(0.14f);
+        playerActor.triggerSkillAnimation(SkillType.DASH, 1.2f);
+
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getLeapLaunch(), 0.50f);
+        spawnVfxRing(player.getX(), player.getY(), 1.5f, 0.24f, true);
+        spawnParticleBurst(models.getCritSparkModel(), player.getX(), player.getY(), 0.9f,
+                -nx, -ny, 10, 5.2f, 2.5f, 0.30f, 0.85f, false);
+        triggerImpactFlash(player.getX(), player.getY(), 1.0f, 0.54f, 0.16f, 82f, 0.14f);
+    }
+
+    private void tryUseSpell(SkillType spell, float aimX, float aimY, Enemy target) {
+        if (!player.canUseSkill(spell)) return;
+        player.startCooldown(spell);
+        player.setHasMoveTarget(false);
+        attackTarget = null;
+        faceToward(aimX, aimY);
+
+        float ias = player.getSkillAttackSpeedMultiplier(spell);
+        playerActor.triggerSkillAnimation(spell, ias);
+
+        PendingSkillHit hit = new PendingSkillHit();
+        hit.skill = spell;
+        hit.timer = playerActor.getHitImpactDelay(spell, ias);
+        hit.targetEnemy = target;
+        hit.aimX = aimX;
+        hit.aimY = aimY;
+        pendingHits.add(hit);
+    }
+
+    private void executeSingleTargetStrike(SkillType skill, Enemy target, float aimX, float aimY) {
+        player.startCooldown(skill);
+        player.setHasMoveTarget(false);
+        faceToward(aimX, aimY);
+        float ias = player.getSkillAttackSpeedMultiplier(skill);
+        playerActor.triggerSkillAnimation(skill, ias);
         game.getAssets().getSounds().play(game.getAssets().getSounds().getSwing(), 0.45f);
 
         PendingSkillHit hit = new PendingSkillHit();
-        hit.skill = SkillType.HEAVY_STRIKE;
-        hit.timer = playerActor.getHitImpactDelay(SkillType.HEAVY_STRIKE, ias);
+        hit.skill = skill;
+        hit.timer = playerActor.getHitImpactDelay(skill, ias);
         hit.targetEnemy = target;
-        hit.aimX = target.getX();
-        hit.aimY = target.getY();
+        hit.aimX = aimX;
+        hit.aimY = aimY;
         pendingHits.add(hit);
     }
 
@@ -788,7 +1011,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         attackTarget = null;
         faceToward(aimX, aimY);
 
-        float ias = player.getTotalAttackSpeedMultiplier();
+        float ias = player.getSkillAttackSpeedMultiplier(SkillType.CLEAVE);
         playerActor.triggerSkillAnimation(SkillType.CLEAVE, ias);
 
         PendingSkillHit hit = new PendingSkillHit();
@@ -808,27 +1031,45 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             it.remove();
             if (!player.isAlive()) continue;
 
-            if (h.skill == SkillType.HEAVY_STRIKE) {
+            if (h.skill == SkillType.HEAVY_STRIKE || h.skill == SkillType.BASIC_ATTACK) {
                 float yaw = MathUtils.atan2(player.getFacingX(), -player.getFacingY()) * MathUtils.radiansToDegrees;
-                spawnVfxSlash(player.getX(), player.getY(), yaw, -20f, 52f, 1.95f, 0.18f, 0f, false);
-                if (h.targetEnemy != null && h.targetEnemy.isAlive()) {
-                    float reach = balance.getSkills().getHeavyStrike().getRange() + h.targetEnemy.getRadius() + 28f;
-                    if (dist(player.getX(), player.getY(), h.targetEnemy.getX(), h.targetEnemy.getY()) <= reach) {
-                        DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.HEAVY_STRIKE);
-                        applyDamageToEnemy(h.targetEnemy, dmg, balance.getSkills().getHeavyStrike().getKnockback());
+                spawnVfxSlash(player.getX(), player.getY(), yaw, -20f, 52f,
+                        h.skill == SkillType.HEAVY_STRIKE ? 2.0f : 1.75f, 0.18f, 0f, false);
+                Enemy victim = h.targetEnemy;
+                float baseRange = balance.getSkills().getHeavyStrike().getRange();
+                if (victim == null || !victim.isAlive()) {
+                    // Find nearest enemy right in front of swing when casting in place!
+                    float bestD = Float.MAX_VALUE;
+                    for (Enemy e : enemies) {
+                        if (!e.isAlive()) continue;
+                        float d = dist(player.getX(), player.getY(), e.getX(), e.getY());
+                        if (d <= baseRange + e.getRadius() + 18f && d < bestD) {
+                            bestD = d;
+                            victim = e;
+                        }
+                    }
+                }
+                if (victim != null && victim.isAlive()) {
+                    float reach = baseRange + victim.getRadius() + 28f;
+                    if (dist(player.getX(), player.getY(), victim.getX(), victim.getY()) <= reach) {
+                        DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, h.skill);
+                        float kb = (h.skill == SkillType.HEAVY_STRIKE) ? balance.getSkills().getHeavyStrike().getKnockback() : 55f;
+                        applyDamageToEnemy(victim, dmg, kb, h.skill);
                     }
                 }
             } else if (h.skill == SkillType.CLEAVE) {
                 var cfg = balance.getSkills().getCleave();
+                float aoeMult = player.getSkillAoEMultiplier(SkillType.CLEAVE);
+                float effectiveRange = cfg.getRange() * aoeMult;
                 float aimAngle = MathUtils.atan2(player.getFacingY(), player.getFacingX());
                 float yaw = MathUtils.atan2(player.getFacingX(), -player.getFacingY()) * MathUtils.radiansToDegrees;
 
                 game.getAssets().getSounds().play(game.getAssets().getSounds().getCleave(), 0.65f);
-                // Signature PoE double crossed X-slash arcs + sweeping shockwave + fiery spark spray!
-                float arcRad = cfg.getRange() * S * 1.12f;
+                // Signature PoE double crossed X-slash arcs scaled LIVE by Increased AoE Support!
+                float arcRad = effectiveRange * S * 1.12f;
                 spawnVfxSlash(player.getX(), player.getY(), yaw - 14f, +18f, 68f, arcRad, 0.25f, 0f, false);
                 spawnVfxSlash(player.getX(), player.getY(), yaw + 14f, -18f, -68f, arcRad * 1.05f, 0.25f, 0.045f, true);
-                spawnVfxRing(player.getX(), player.getY(), cfg.getRange() * S * 0.94f, 0.28f, false);
+                spawnVfxRing(player.getX(), player.getY(), effectiveRange * S * 0.94f, 0.28f, false);
                 triggerImpactFlash(player.getX() + player.getFacingX() * 48f, player.getY() + player.getFacingY() * 48f,
                         1.0f, 0.44f, 0.14f, 88f, 0.14f);
                 spawnParticleBurst(models.getCritSparkModel(),
@@ -842,16 +1083,309 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                     float dx = e.getX() - player.getX();
                     float dy = e.getY() - player.getY();
                     float d = (float) Math.sqrt(dx * dx + dy * dy);
-                    if (d <= cfg.getRange() + e.getRadius()) {
+                    if (d <= effectiveRange + e.getRadius()) {
                         float diff = Math.abs(normalizeAngle(MathUtils.atan2(dy, dx) - aimAngle));
                         if (diff <= halfArc || d < e.getRadius() + 34f) {
                             DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.CLEAVE);
-                            applyDamageToEnemy(e, dmg, cfg.getKnockback());
+                            applyDamageToEnemy(e, dmg, cfg.getKnockback(), SkillType.CLEAVE);
                             hitAny = true;
                         }
                     }
                 }
                 if (hitAny) addScreenShake(0.32f);
+            } else if (h.skill == SkillType.GROUND_SLAM) {
+                executeGroundSlamImpact();
+            } else if (h.skill == SkillType.FIREBOLT) {
+                launchFirebolt(h.aimX, h.aimY);
+            } else if (h.skill == SkillType.FROSTBOLT) {
+                launchFrostbolt(h.aimX, h.aimY);
+            } else if (h.skill == SkillType.SPARKS) {
+                launchSparks(h.aimX, h.aimY);
+            } else if (h.skill == SkillType.CHAIN_LIGHTNING) {
+                executeChainLightning(h.aimX, h.aimY, h.targetEnemy);
+            }
+        }
+    }
+
+    private void executeGroundSlamImpact() {
+        float aoeMult = player.getSkillAoEMultiplier(SkillType.GROUND_SLAM);
+        float coneRange = 205f * aoeMult;
+        float halfCone = 38f * MathUtils.degreesToRadians;
+        float aimAngle = MathUtils.atan2(player.getFacingY(), player.getFacingX());
+        float nx = MathUtils.cos(aimAngle);
+        float ny = MathUtils.sin(aimAngle);
+
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getLeapSlam(), 0.72f);
+        addScreenShake(0.45f);
+
+        // Two staggered seismic ground craters erupting along the forward slam cone!
+        float c1x = player.getX() + nx * (coneRange * 0.42f);
+        float c1y = player.getY() + ny * (coneRange * 0.42f);
+        float c2x = player.getX() + nx * (coneRange * 0.82f);
+        float c2y = player.getY() + ny * (coneRange * 0.82f);
+        spawnGroundDecal(models.getCraterModel(), c1x, c1y, 1.55f * aoeMult, 3.6f);
+        spawnGroundDecal(models.getCraterModel(), c2x, c2y, 2.05f * aoeMult, 3.8f);
+        spawnVfxRing(c1x, c1y, 2.1f * aoeMult, 0.30f, false);
+        spawnVfxRing(c2x, c2y, 2.8f * aoeMult, 0.36f, true);
+        spawnParticleBurst(models.getDebrisRockModel(), c1x, c1y, 0.25f, nx, ny, 14, 5.8f, 6.4f, 0.78f, 1.15f, true);
+        spawnParticleBurst(models.getCritSparkModel(), c2x, c2y, 0.45f, nx, ny, 10, 6.2f, 4.2f, 0.34f, 1.0f, false);
+        triggerImpactFlash(c1x, c1y, 1.0f, 0.48f, 0.14f, 130f, 0.20f);
+
+        for (Enemy e : enemies) {
+            if (!e.isAlive()) continue;
+            float dx = e.getX() - player.getX();
+            float dy = e.getY() - player.getY();
+            float d = (float) Math.sqrt(dx * dx + dy * dy);
+            if (d <= coneRange + e.getRadius()) {
+                float diff = Math.abs(normalizeAngle(MathUtils.atan2(dy, dx) - aimAngle));
+                if (diff <= halfCone || d < e.getRadius() + 45f) {
+                    DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.GROUND_SLAM);
+                    applyDamageToEnemy(e, dmg, 185f, SkillType.GROUND_SLAM);
+                    e.setStunTimer(Math.max(e.getStunTimer(), e.isBoss() ? 0.18f : 0.50f));
+                }
+            }
+        }
+    }
+
+    private void launchFirebolt(float aimX, float aimY) {
+        float ang = MathUtils.atan2(aimY - player.getY(), aimX - player.getX());
+        float nx = MathUtils.cos(ang), ny = MathUtils.sin(ang);
+        float aoeMult = player.getSkillAoEMultiplier(SkillType.FIREBOLT);
+        spawnPlayerProjectile(SkillType.FIREBOLT, models.getFireOrbModel(),
+                player.getX() + nx * 28f, player.getY() + ny * 28f,
+                nx * 470f, ny * 470f, 18f, 1.45f, aoeMult, false, 0);
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getSwing(), 0.55f);
+        triggerImpactFlash(player.getX() + nx * 28f, player.getY() + ny * 28f, 1.0f, 0.44f, 0.08f, 80f, 0.12f);
+    }
+
+    private void launchFrostbolt(float aimX, float aimY) {
+        float ang = MathUtils.atan2(aimY - player.getY(), aimX - player.getX());
+        float nx = MathUtils.cos(ang), ny = MathUtils.sin(ang);
+        float aoeMult = player.getSkillAoEMultiplier(SkillType.FROSTBOLT);
+        spawnPlayerProjectile(SkillType.FROSTBOLT, models.getFrostOrbModel(),
+                player.getX() + nx * 28f, player.getY() + ny * 28f,
+                nx * 420f, ny * 420f, 20f * aoeMult, 1.65f, aoeMult, true, 0);
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getSpitterShoot(), 0.45f);
+        spawnParticleBurst(models.getFrostShardModel(), player.getX() + nx * 28f, player.getY() + ny * 28f, 1.05f,
+                nx, ny, 6, 4.2f, 2.0f, 0.30f, 0.85f, false);
+        triggerImpactFlash(player.getX() + nx * 28f, player.getY() + ny * 28f, 0.28f, 0.78f, 1.0f, 76f, 0.13f);
+    }
+
+    private void launchSparks(float aimX, float aimY) {
+        float baseAng = MathUtils.atan2(aimY - player.getY(), aimX - player.getX());
+        float aoeMult = player.getSkillAoEMultiplier(SkillType.SPARKS);
+        int count = aoeMult > 1.15f ? 7 : 5;
+        float spread = 0.20f;
+        for (int i = 0; i < count; i++) {
+            float offset = (i - (count - 1) * 0.5f) * spread + MathUtils.random(-0.07f, 0.07f);
+            float ang = baseAng + offset;
+            float spd = MathUtils.random(390f, 480f);
+            spawnPlayerProjectile(SkillType.SPARKS, models.getLightningOrbModel(),
+                    player.getX() + MathUtils.cos(ang) * 24f, player.getY() + MathUtils.sin(ang) * 24f,
+                    MathUtils.cos(ang) * spd, MathUtils.sin(ang) * spd, 15f, 1.30f, aoeMult, false, 1);
+        }
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getCritHit(), 0.45f);
+        spawnVfxRingBlue(player.getX(), player.getY(), 1.85f, 0.24f);
+        triggerImpactFlash(player.getX(), player.getY(), 0.42f, 0.72f, 1.0f, 95f, 0.14f);
+    }
+
+    private void executeChainLightning(float aimX, float aimY, Enemy preferred) {
+        float aoeMult = player.getSkillAoEMultiplier(SkillType.CHAIN_LIGHTNING);
+        int maxTargets = aoeMult > 1.15f ? 6 : 4;
+        float castRange = 360f * aoeMult;
+        float chainJumpRange = 235f * aoeMult;
+
+        // Pick first target: hovered enemy if in range, otherwise closest living enemy near cursor!
+        Enemy first = null;
+        if (preferred != null && preferred.isAlive()
+                && dist(player.getX(), player.getY(), preferred.getX(), preferred.getY()) <= castRange + preferred.getRadius()) {
+            first = preferred;
+        } else {
+            float bestD = Float.MAX_VALUE;
+            for (Enemy e : enemies) {
+                if (!e.isAlive()) continue;
+                float dPlayer = dist(player.getX(), player.getY(), e.getX(), e.getY());
+                float dCursor = dist(aimX, aimY, e.getX(), e.getY());
+                if (dPlayer <= castRange + e.getRadius() && dCursor < bestD) {
+                    bestD = dCursor;
+                    first = e;
+                }
+            }
+        }
+
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getCritHit(), 0.62f);
+
+        if (first == null) {
+            // Even on empty ground, fire a crackling blue bolt toward cursor so casting always feels awesome!
+            float ang = MathUtils.atan2(aimY - player.getY(), aimX - player.getX());
+            float tx = player.getX() + MathUtils.cos(ang) * 190f;
+            float ty = player.getY() + MathUtils.sin(ang) * 190f;
+            spawnLightningBeam(player.getX(), player.getY(), tx, ty, 0.22f);
+            spawnVfxRingBlue(tx, ty, 1.3f, 0.22f);
+            triggerImpactFlash(tx, ty, 0.45f, 0.78f, 1.0f, 95f, 0.15f);
+            return;
+        }
+
+        Set<Enemy> chained = new HashSet<>();
+        float prevX = player.getX();
+        float prevY = player.getY();
+        Enemy cur = first;
+        int hops = 0;
+
+        while (cur != null && hops < maxTargets) {
+            chained.add(cur);
+            hops++;
+            spawnLightningBeam(prevX, prevY, cur.getX(), cur.getY(), 0.26f);
+            spawnVfxRingBlue(cur.getX(), cur.getY(), cur.isBoss() ? 2.4f : 1.35f, 0.26f);
+            spawnParticleBurst(models.getLightningShardModel(), cur.getX(), cur.getY(), 1.25f,
+                    0f, 0f, 8, 5.8f, 3.8f, 0.30f, 1.05f, false);
+
+            DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.CHAIN_LIGHTNING);
+            applyDamageToEnemy(cur, dmg, 45f, SkillType.CHAIN_LIGHTNING);
+
+            prevX = cur.getX();
+            prevY = cur.getY();
+
+            // Find closest unchained neighbor within jump range!
+            Enemy next = null;
+            float bestJump = Float.MAX_VALUE;
+            for (Enemy cand : enemies) {
+                if (!cand.isAlive() || chained.contains(cand)) continue;
+                float jd = dist(prevX, prevY, cand.getX(), cand.getY());
+                if (jd <= chainJumpRange + cand.getRadius() && jd < bestJump) {
+                    bestJump = jd;
+                    next = cand;
+                }
+            }
+            cur = next;
+        }
+
+        addScreenShake(0.28f);
+        triggerImpactFlash(prevX, prevY, 0.52f, 0.82f, 1.0f, 135f, 0.18f);
+    }
+
+    private void spawnPlayerProjectile(SkillType skill, com.badlogic.gdx.graphics.g3d.Model model,
+                                       float x, float y, float vx, float vy, float radius, float life,
+                                       float aoeMult, boolean piercing, int bounces) {
+        PlayerProjectile pp = new PlayerProjectile();
+        pp.skill = skill;
+        pp.scene = new Scene(model);
+        pp.x = x;
+        pp.y = y;
+        pp.vx = vx;
+        pp.vy = vy;
+        pp.radius = radius;
+        pp.life = life;
+        pp.aoeMult = aoeMult;
+        pp.piercing = piercing;
+        pp.bouncesRemaining = bounces;
+        sceneManager.addScene(pp.scene);
+        playerProjectiles.add(pp);
+    }
+
+    private void updatePlayerProjectiles(float dt) {
+        Iterator<PlayerProjectile> it = playerProjectiles.iterator();
+        while (it.hasNext()) {
+            PlayerProjectile pp = it.next();
+            pp.life -= dt;
+            if (pp.life <= 0f) {
+                if (pp.skill == SkillType.FIREBOLT) {
+                    detonateFirebolt(pp);
+                }
+                sceneManager.removeScene(pp.scene);
+                it.remove();
+                continue;
+            }
+
+            float nextX = pp.x + pp.vx * dt;
+            float nextY = pp.y + pp.vy * dt;
+            float clampedX = map.clampX(nextX, 12f);
+            float clampedY = map.clampY(clampedX, nextY, 12f);
+            boolean hitBoundary = (Math.abs(clampedX - nextX) > 0.5f || Math.abs(clampedY - nextY) > 0.5f);
+            if (hitBoundary && pp.bouncesRemaining > 0) {
+                if (Math.abs(clampedX - nextX) > 0.5f) pp.vx = -pp.vx;
+                if (Math.abs(clampedY - nextY) > 0.5f) pp.vy = -pp.vy;
+                pp.bouncesRemaining--;
+            } else if (hitBoundary) {
+                if (pp.skill == SkillType.FIREBOLT) detonateFirebolt(pp);
+                sceneManager.removeScene(pp.scene);
+                it.remove();
+                continue;
+            }
+            pp.x = clampedX;
+            pp.y = clampedY;
+
+            float yaw = MathUtils.atan2(pp.vx, -pp.vy) * MathUtils.radiansToDegrees;
+            pp.scene.modelInstance.transform.idt()
+                    .translate(pp.x * S, 1.12f, -pp.y * S)
+                    .rotate(Vector3.Y, yaw);
+
+            // Elemental trail particles in flight!
+            if (activeParticles.size() < 95 && MathUtils.randomBoolean(0.35f)) {
+                com.badlogic.gdx.graphics.g3d.Model trailM = switch (pp.skill) {
+                    case FIREBOLT -> models.getCritSparkModel();
+                    case FROSTBOLT -> models.getFrostShardModel();
+                    default -> models.getLightningShardModel();
+                };
+                spawnParticleBurst(trailM, pp.x, pp.y, 1.10f, 0f, 0f, 1, 0.8f, 0.5f, 0.22f, 0.55f, false);
+            }
+
+            // Check enemy collisions
+            boolean consumed = false;
+            for (Enemy e : enemies) {
+                if (!e.isAlive() || pp.alreadyHit.contains(e)) continue;
+                if (dist(pp.x, pp.y, e.getX(), e.getY()) <= pp.radius + e.getRadius()) {
+                    pp.alreadyHit.add(e);
+                    if (pp.skill == SkillType.FIREBOLT) {
+                        detonateFirebolt(pp);
+                        consumed = true;
+                        break;
+                    } else if (pp.skill == SkillType.FROSTBOLT) {
+                        DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.FROSTBOLT);
+                        applyDamageToEnemy(e, dmg, 55f, SkillType.FROSTBOLT);
+                        // Apply 3.0s Chill (45% move slow!) + crystalline frost shatter burst!
+                        e.setChillTimer(Math.max(e.getChillTimer(), 3.0f));
+                        spawnParticleBurst(models.getFrostShardModel(), e.getX(), e.getY(), 1.15f,
+                                0f, 0f, 9, 4.8f, 3.6f, 0.44f, 1.0f, true);
+                        spawnVfxRingBlue(e.getX(), e.getY(), 1.25f, 0.22f);
+                        triggerImpactFlash(e.getX(), e.getY(), 0.28f, 0.78f, 1.0f, 75f, 0.12f);
+                    } else {
+                        // SPARKS
+                        DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.SPARKS);
+                        applyDamageToEnemy(e, dmg, 35f, SkillType.SPARKS);
+                        spawnParticleBurst(models.getLightningShardModel(), e.getX(), e.getY(), 1.15f,
+                                0f, 0f, 7, 5.2f, 3.2f, 0.28f, 0.90f, false);
+                        triggerImpactFlash(e.getX(), e.getY(), 0.45f, 0.78f, 1.0f, 72f, 0.11f);
+                        consumed = true;
+                        break;
+                    }
+                }
+            }
+
+            if (consumed) {
+                sceneManager.removeScene(pp.scene);
+                it.remove();
+            }
+        }
+    }
+
+    private void detonateFirebolt(PlayerProjectile pp) {
+        float splashRadius = 102f * pp.aoeMult;
+        float radM = splashRadius * S;
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getHillockSlam(), 0.42f);
+        addScreenShake(0.28f);
+        spawnVfxRing(pp.x, pp.y, radM * 1.15f, 0.30f, false);
+        spawnVfxRing(pp.x, pp.y, radM * 0.65f, 0.22f, true);
+        spawnGroundDecal(models.getCraterModel(), pp.x, pp.y, radM * 0.75f, 2.8f);
+        spawnParticleBurst(models.getCritSparkModel(), pp.x, pp.y, 0.85f,
+                0f, 0f, 14, 6.4f, 4.8f, 0.40f, 1.10f, false);
+        triggerImpactFlash(pp.x, pp.y, 1.0f, 0.42f, 0.08f, 130f, 0.18f);
+
+        for (Enemy e : enemies) {
+            if (!e.isAlive()) continue;
+            if (dist(pp.x, pp.y, e.getX(), e.getY()) <= splashRadius + e.getRadius()) {
+                DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.FIREBOLT);
+                applyDamageToEnemy(e, dmg, 95f, SkillType.FIREBOLT);
             }
         }
     }
@@ -893,7 +1427,9 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         game.getAssets().getSounds().play(game.getAssets().getSounds().getLeapSlam(), 0.80f);
         addScreenShake(0.58f);
 
-        float radM = cfg.getImpactRadius() * S;
+        float aoeMult = player.getSkillAoEMultiplier(SkillType.LEAP_SLAM);
+        float effectiveRadius = cfg.getImpactRadius() * aoeMult;
+        float radM = effectiveRadius * S;
         // Double shockwave + cracked ground fissure crater + erupting slate/sand debris + blazing flash!
         spawnVfxRing(player.getX(), player.getY(), radM * 1.18f, 0.38f, false);
         spawnVfxRing(player.getX(), player.getY(), radM * 0.72f, 0.26f, true);
@@ -906,22 +1442,22 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
         for (Enemy e : enemies) {
             if (!e.isAlive()) continue;
-            if (dist(player.getX(), player.getY(), e.getX(), e.getY()) <= cfg.getImpactRadius() + e.getRadius()) {
+            if (dist(player.getX(), player.getY(), e.getX(), e.getY()) <= effectiveRadius + e.getRadius()) {
                 DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.LEAP_SLAM);
-                applyDamageToEnemy(e, dmg, cfg.getKnockback());
+                applyDamageToEnemy(e, dmg, cfg.getKnockback(), SkillType.LEAP_SLAM);
                 e.setStunTimer(Math.max(e.getStunTimer(), e.isBoss() ? 0.22f : 0.65f));
             }
         }
     }
 
-    private void applyDamageToEnemy(Enemy enemy, DamageResult dmg, float knockback) {
+    private void applyDamageToEnemy(Enemy enemy, DamageResult dmg, float knockback, SkillType skill) {
         float dx = enemy.getX() - player.getX();
         float dy = enemy.getY() - player.getY();
         float d = Math.max(1f, (float) Math.sqrt(dx * dx + dy * dy));
         float dirX = dx / d;
         float dirY = dy / d;
         enemy.applyDamage(dmg.amount(), dirX * knockback, dirY * knockback);
-        player.applyLifeLeech(dmg.amount());
+        player.applyLifeLeech(dmg.amount(), skill);
         totalDamageDealt += Math.round(dmg.amount());
 
         boolean isScarab = enemy.getType() == EnemyType.SAND_SPITTER;
@@ -946,11 +1482,15 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             hitStopTimer = 0.032f;
         } else {
             game.getAssets().getSounds().play(game.getAssets().getSounds().getHitMeaty(), 0.55f);
-            spawnFloatingText3D(enemy.getX(), enemy.getY(), textH, String.valueOf(Math.round(dmg.amount())), Color.WHITE, 1.0f);
+            Color dmgCol = dmg.hasElementalDamage() ? new Color(1f, 0.72f, 0.38f, 1f) : Color.WHITE;
+            spawnFloatingText3D(enemy.getX(), enemy.getY(), textH, String.valueOf(Math.round(dmg.amount())), dmgCol, 1.0f);
             spawnParticleBurst(models.getCritSparkModel(), enemy.getX(), enemy.getY(), hitY,
-                    dirX, dirY, 4, 4.6f, 2.8f, 0.22f, 0.72f, false);
+                    dirX, dirY, dmg.hasElementalDamage() ? 7 : 4, 4.8f, 3.0f, 0.24f, dmg.hasElementalDamage() ? 0.92f : 0.72f, false);
             triggerImpactFlash(enemy.getX(), enemy.getY(),
-                    isScarab ? 0.40f : 1.0f, isScarab ? 1.0f : 0.42f, isScarab ? 0.20f : 0.16f, 58f, 0.10f);
+                    dmg.hasElementalDamage() ? 1.0f : (isScarab ? 0.40f : 1.0f),
+                    dmg.hasElementalDamage() ? 0.46f : (isScarab ? 1.0f : 0.42f),
+                    dmg.hasElementalDamage() ? 0.10f : (isScarab ? 0.20f : 0.16f),
+                    dmg.hasElementalDamage() ? 78f : 58f, 0.11f);
             addScreenShake(0.14f);
         }
 
@@ -1117,6 +1657,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             if (e.getAttackTimer() > 0f) e.setAttackTimer(Math.max(0f, e.getAttackTimer() - dt));
             if (e.getAttackAnimTimer() > 0f) e.setAttackAnimTimer(Math.max(0f, e.getAttackAnimTimer() - dt));
             if (e.getStunTimer() > 0f) e.setStunTimer(Math.max(0f, e.getStunTimer() - dt));
+            if (e.getChillTimer() > 0f) e.setChillTimer(Math.max(0f, e.getChillTimer() - dt));
 
             if (Math.abs(e.getKnockVx()) > 1f || Math.abs(e.getKnockVy()) > 1f) {
                 e.setX(e.getX() + e.getKnockVx() * dt);
@@ -1221,7 +1762,8 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                         0f, 0f, 14, 7.4f, 5.2f, 0.42f, 1.25f, false);
                 triggerImpactFlash(sx, sy, 1.0f, 0.30f, 0.08f, 165f, 0.28f);
 
-                if (dist(player.getX(), player.getY(), sx, sy) <= boss.getSlamRadius() + player.getRadius() && !player.isLeaping()) {
+                if (dist(player.getX(), player.getY(), sx, sy) <= boss.getSlamRadius() + player.getRadius()
+                        && !player.isLeaping() && !player.isDashing()) {
                     damagePlayer(boss.getMinDamage(), boss.getMaxDamage(), cfg.getSlamDamageMultiplier(), sx, sy, 220f);
                 }
 
@@ -1262,9 +1804,10 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
     private void moveEnemyToward(Enemy e, float dx, float dy, float d, float dt) {
         if (d < 0.1f) return;
-        e.setX(e.getX() + (dx / d) * e.getMoveSpeed() * dt);
-        e.setY(e.getY() + (dy / d) * e.getMoveSpeed() * dt);
-        e.setWalkCycle(e.getWalkCycle() + dt * (e.isBoss() ? 7.5f : 9.5f));
+        float speedMult = e.getChillTimer() > 0f ? 0.55f : 1.0f; // Frostbolt Chill slows enemies by 45%!
+        e.setX(e.getX() + (dx / d) * e.getMoveSpeed() * speedMult * dt);
+        e.setY(e.getY() + (dy / d) * e.getMoveSpeed() * speedMult * dt);
+        e.setWalkCycle(e.getWalkCycle() + dt * (e.isBoss() ? 7.5f : 9.5f) * speedMult);
     }
 
     private void performEnemyMeleeHit(Enemy e, float mult) {
@@ -1366,7 +1909,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 spawnParticleBurst(isFire ? models.getCritSparkModel() : models.getVenomDropModel(),
                         p.getX(), p.getY(), 1.02f, 0f, 0f, 1, 0.7f, 0.5f, 0.24f, 0.52f, false);
             }
-            if (!player.isLeaping() && dist(p.getX(), p.getY(), player.getX(), player.getY()) <= p.getRadius() + player.getRadius()) {
+            if (!player.isLeaping() && !player.isDashing() && dist(p.getX(), p.getY(), player.getX(), player.getY()) <= p.getRadius() + player.getRadius()) {
                 damagePlayer(p.getMinDamage(), p.getMaxDamage(), 1f, p.getX(), p.getY(), 55f);
                 if (isFire) {
                     spawnParticleBurst(models.getCritSparkModel(), p.getX(), p.getY(), 1.05f, 0f, 0f, 9, 5.2f, 3.8f, 0.34f, 0.95f, false);
@@ -1411,9 +1954,9 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
         Item weapon = player.getEquippedWeapon();
         String desiredKey = (weapon == null) ? "" : switch (weapon.getIconKey()) {
-            case "club" -> "weapon_club";
-            case "cleaver" -> "weapon_cleaver";
-            case "sword" -> "weapon_sword";
+            case "club", "club_unique" -> "weapon_club";
+            case "cleaver", "cleaver_unique" -> "weapon_cleaver";
+            case "sword", "sword_unique" -> "weapon_sword";
             default -> "weapon_axe";
         };
 
@@ -1526,8 +2069,17 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             impactFlashLight.intensity = 0f;
         }
 
-        // Active projectile dynamic glow light across the wet beach!
-        if (!projectiles.isEmpty()) {
+        // Active projectile dynamic glow light across the wet beach (Player Spells + Enemy Acid/Fire)!
+        if (!playerProjectiles.isEmpty()) {
+            PlayerProjectile pp = playerProjectiles.get(playerProjectiles.size() - 1);
+            if (pp.skill == SkillType.FIREBOLT) {
+                projectileLight.set(1.0f, 0.42f, 0.08f, pp.x * S, 1.4f, -pp.y * S, 52f);
+            } else if (pp.skill == SkillType.FROSTBOLT) {
+                projectileLight.set(0.26f, 0.78f, 1.0f, pp.x * S, 1.4f, -pp.y * S, 46f);
+            } else {
+                projectileLight.set(0.45f, 0.72f, 1.0f, pp.x * S, 1.4f, -pp.y * S, 44f);
+            }
+        } else if (!projectiles.isEmpty()) {
             Projectile p = projectiles.get(projectiles.size() - 1);
             boolean isFire = p.getColor().r > 0.8f && p.getColor().g < 0.5f;
             projectileLight.set(isFire ? 1.0f : 0.35f, isFire ? 0.36f : 1.0f, isFire ? 0.08f : 0.18f,
@@ -1596,7 +2148,13 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 continue;
             }
             float progress = 1f - (v.life / v.maxLife);
-            if (v.groundDecal) {
+            if (v.beamArc) {
+                float thick = Math.max(0.05f, (1f - progress) * 1.45f);
+                v.scene.modelInstance.transform.idt()
+                        .translate(v.x, v.y, v.z)
+                        .rotate(Vector3.Y, v.yawDeg)
+                        .scale(thick, thick, v.beamLen);
+            } else if (v.groundDecal) {
                 // Pop in rapidly, hold steady on the wet sand, then smoothly shrink away during final 30%
                 float pop = Math.min(1f, progress / 0.06f);
                 float fade = progress > 0.70f ? (1f - (progress - 0.70f) / 0.30f) : 1f;
@@ -1690,6 +2248,44 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         v.maxLife = duration;
         v.life = duration;
         v.expandRing = true;
+        v.added = true;
+        sceneManager.addScene(v.scene);
+        activeVfx.add(v);
+    }
+
+    private void spawnVfxRingBlue(float x2d, float y2d, float radiusMeters, float duration) {
+        Vfx3D v = new Vfx3D();
+        v.scene = new Scene(models.getRingBlueModel());
+        v.x = x2d * S;
+        v.y = 0.07f;
+        v.z = -y2d * S;
+        v.yawDeg = MathUtils.random(0f, 360f);
+        v.maxScale = radiusMeters;
+        v.maxLife = duration;
+        v.life = duration;
+        v.expandRing = true;
+        v.added = true;
+        sceneManager.addScene(v.scene);
+        activeVfx.add(v);
+    }
+
+    private void spawnLightningBeam(float x1, float y1, float x2, float y2, float duration) {
+        float sx = x1 * S, sz = -y1 * S;
+        float ex = x2 * S, ez = -y2 * S;
+        float dx = ex - sx, dz = ez - sz;
+        float len = Math.max(0.25f, (float) Math.sqrt(dx * dx + dz * dz));
+        float yaw = MathUtils.atan2(dx, dz) * MathUtils.radiansToDegrees;
+
+        Vfx3D v = new Vfx3D();
+        v.scene = new Scene(models.getLightningBeamModel());
+        v.x = sx;
+        v.y = 1.25f;
+        v.z = sz;
+        v.yawDeg = yaw;
+        v.beamLen = len;
+        v.maxLife = duration;
+        v.life = duration;
+        v.beamArc = true;
         v.added = true;
         sceneManager.addScene(v.scene);
         activeVfx.add(v);
@@ -1897,6 +2493,9 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         assets.getSmallFont().setColor(0.72f, 0.78f, 0.84f, 0.85f);
         assets.getSmallFont().draw(hudBatch, glbInfo, 20f, sh - 104f);
 
+        if (characterSheetOpen) {
+            characterSheetOverlay.render(hudBatch, assets, player, game.getCombatService(), mouseScreenX, mouseScreenY);
+        }
         if (inventoryOpen) {
             inventoryOverlay.render(hudBatch, assets, player, mouseScreenX, mouseScreenY);
         }
@@ -1918,7 +2517,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         } else if (paused) {
             renderOverlayDialog(hudBatch, assets, sw, sh, "PAUSED (3D ISOMETRIC)",
                     new Color(0.90f, 0.82f, 0.62f, 1f),
-                    "LMB: Move / Attack / Loot   |   RMB: Cleave   |   Q / Space: Leap Slam\n1 / 2: Flasks   |   I: Inventory   |   Mouse Wheel: Zoom",
+                    "LMB / RMB / Q / W / E / R: Assignable Skills (Click HUD Slots to Bind!)\n[I] Inventory & Gem Sockets   |   [C] Character Sheet   |   [P] Passive Tree   |   1/2: Flasks",
                     "Press [ESC] to Resume   |   [R] Restart   |   [M] Title Screen");
         }
 

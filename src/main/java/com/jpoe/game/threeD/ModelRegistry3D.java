@@ -81,13 +81,19 @@ public class ModelRegistry3D implements Disposable {
     private Model gemModel;
     private Model orbModel;
     private Model fireOrbModel;
+    private Model frostOrbModel;
+    private Model lightningOrbModel;
+    private Model lightningBeamModel;
     private Model ringModel;
     private Model ringGoldModel;
+    private Model ringBlueModel;
     private Model slashArcModel;
     private Model slashCrimsonModel;
     private Model beamModel;
     private Model bloodDropModel;
     private Model venomDropModel;
+    private Model frostShardModel;
+    private Model lightningShardModel;
     private Model critSparkModel;
     private Model debrisRockModel;
     private Model craterModel;
@@ -118,13 +124,19 @@ public class ModelRegistry3D implements Disposable {
         gemModel = track(buildGemModel());
         orbModel = track(buildOrbModel());
         fireOrbModel = track(buildFireOrbModel());
+        frostOrbModel = track(buildFrostOrbModel());
+        lightningOrbModel = track(buildLightningOrbModel());
+        lightningBeamModel = track(buildLightningBeamModel());
         ringModel = track(buildRingModel(1f, 0.28f, 0.10f, 0.80f));
         ringGoldModel = track(buildRingModel(1f, 0.84f, 0.28f, 0.82f));
+        ringBlueModel = track(buildRingModel(0.28f, 0.72f, 1.0f, 0.84f));
         slashArcModel = track(buildSlashArcModel(1.0f, 0.72f, 0.26f, 1.0f, 0.30f, 0.08f));
         slashCrimsonModel = track(buildSlashArcModel(1.0f, 0.24f, 0.14f, 0.78f, 0.06f, 0.04f));
         beamModel = track(buildLootBeamModel());
         bloodDropModel = track(buildBloodDropModel());
         venomDropModel = track(buildVenomDropModel());
+        frostShardModel = track(buildFrostShardModel());
+        lightningShardModel = track(buildLightningShardModel());
         critSparkModel = track(buildCritSparkModel());
         debrisRockModel = track(buildDebrisRockModel());
         craterModel = track(buildCraterModel());
@@ -892,6 +904,81 @@ public class ModelRegistry3D implements Disposable {
         SphereShapeBuilder.build(pc, 0.48f, 0.48f, 0.48f, 10, 8);
         MeshPartBuilder pa = mb.part("forb_aura", GL20.GL_TRIANGLES, ATTRS_PN, aura);
         SphereShapeBuilder.build(pa, 0.80f, 0.80f, 0.80f, 10, 8);
+        return mb.end();
+    }
+
+    /** Crystalline ice spear pointing forward along +Z for Frostbolt! */
+    private Model buildFrostOrbModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material iceCore = pbrEmissive(0.75f, 0.96f, 1.0f, 0.50f, 0.88f, 1.0f, 0.12f);
+        Material iceAura = pbrTransparent(0.24f, 0.68f, 1.0f, 0.52f, 0.18f, 0.62f, 1.0f);
+        MeshPartBuilder pc = mb.part("frost_lance", GL20.GL_TRIANGLES, ATTRS_PN, iceCore);
+        pc.setVertexTransform(new Matrix4().rotate(Vector3.X, 90f));
+        ConeShapeBuilder.build(pc, 0.34f, 1.25f, 0.34f, 5);
+        MeshPartBuilder pa = mb.part("frost_aura", GL20.GL_TRIANGLES, ATTRS_PN, iceAura);
+        pa.setVertexTransform(new Matrix4().translate(0f, 0f, -0.25f).rotate(Vector3.X, -90f));
+        ConeShapeBuilder.build(pa, 0.44f, 0.85f, 0.44f, 5);
+        return mb.end();
+    }
+
+    /** Erratic crackling electric spark orb for Sparks! */
+    private Model buildLightningOrbModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material core = pbrEmissive(0.92f, 0.96f, 1.0f, 0.85f, 0.94f, 1.0f, 0.08f);
+        Material arc = pbrTransparent(0.30f, 0.58f, 1.0f, 0.65f, 0.35f, 0.66f, 1.0f);
+        MeshPartBuilder pc = mb.part("sp_core", GL20.GL_TRIANGLES, ATTRS_PN, core);
+        BoxShapeBuilder.build(pc, 0f, 0f, 0f, 0.14f, 0.14f, 0.62f);
+        MeshPartBuilder pa = mb.part("sp_arc", GL20.GL_TRIANGLES, ATTRS_PN, arc);
+        BoxShapeBuilder.build(pa, 0.08f, 0.04f, -0.10f, 0.24f, 0.10f, 0.55f);
+        BoxShapeBuilder.build(pa, -0.08f, -0.04f, 0.08f, 0.24f, 0.10f, 0.55f);
+        return mb.end();
+    }
+
+    /** Real 3D jagged lightning bolt spanning Z = 0..1m (scaled & rotated between Chain Lightning targets!). */
+    private Model buildLightningBeamModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material core = pbrEmissive(0.96f, 0.98f, 1.0f, 0.92f, 0.97f, 1.0f, 0.05f);
+        Material glow = pbrTransparent(0.32f, 0.62f, 1.0f, 0.58f, 0.34f, 0.66f, 1.0f);
+        MeshPartBuilder pc = mb.part("lb_core", GL20.GL_TRIANGLES, ATTRS_PN, core);
+        MeshPartBuilder pg = mb.part("lb_glow", GL20.GL_TRIANGLES, ATTRS_PN, glow);
+
+        float[] xs = {0f, 0.14f, -0.16f, 0.18f, -0.12f, 0.09f, 0f};
+        float[] ys = {0f, 0.10f, -0.06f, 0.12f, -0.08f, 0.06f, 0f};
+        int segs = xs.length - 1;
+        for (int i = 0; i < segs; i++) {
+            float z0 = i / (float) segs;
+            float z1 = (i + 1) / (float) segs;
+            Vector3 a = new Vector3(xs[i], ys[i], z0);
+            Vector3 b = new Vector3(xs[i + 1], ys[i + 1], z1);
+            // Crossed glowing ribbon planes for crisp visibility from isometric top-down camera!
+            Vector3 nHoriz = new Vector3(0.055f, 0f, 0f);
+            Vector3 nVert = new Vector3(0f, 0.055f, 0f);
+            pc.rect(a.cpy().sub(nHoriz), a.cpy().add(nHoriz), b.cpy().add(nHoriz), b.cpy().sub(nHoriz), Vector3.Y);
+            pc.rect(a.cpy().sub(nVert), a.cpy().add(nVert), b.cpy().add(nVert), b.cpy().sub(nVert), Vector3.X);
+            Vector3 gHoriz = new Vector3(0.15f, 0f, 0f);
+            pg.rect(a.cpy().sub(gHoriz), a.cpy().add(gHoriz), b.cpy().add(gHoriz), b.cpy().sub(gHoriz), Vector3.Y);
+        }
+        return mb.end();
+    }
+
+    private Model buildFrostShardModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material ice = pbrEmissive(0.55f, 0.90f, 1.0f, 0.38f, 0.80f, 1.0f, 0.12f);
+        MeshPartBuilder p = mb.part("frost_shard", GL20.GL_TRIANGLES, ATTRS_PN, ice);
+        ConeShapeBuilder.build(p, 0.12f, 0.30f, 0.12f, 4);
+        return mb.end();
+    }
+
+    private Model buildLightningShardModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material elec = pbrEmissive(0.75f, 0.90f, 1.0f, 0.55f, 0.78f, 1.0f, 0.08f);
+        MeshPartBuilder p = mb.part("elec_shard", GL20.GL_TRIANGLES, ATTRS_PN, elec);
+        BoxShapeBuilder.build(p, 0f, 0f, 0f, 0.05f, 0.05f, 0.36f);
         return mb.end();
     }
 

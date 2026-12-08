@@ -54,22 +54,48 @@ public class GameAssets implements Disposable {
 
     // Item & Skill icons
     private Texture redGemTex;
+    private Texture greenGemTex;
+    private Texture blueGemTex;
+    private Texture supportRedTex;
+    private Texture supportGreenTex;
+    private Texture supportBlueTex;
     private Texture lifeFlaskTex;
     private Texture manaFlaskTex;
     private Texture cleaveIconTex;
     private Texture leapSlamIconTex;
     private Texture heavyStrikeIconTex;
+    private Texture groundSlamIconTex;
+    private Texture dashIconTex;
+    private Texture fireboltIconTex;
+    private Texture frostboltIconTex;
+    private Texture sparksIconTex;
+    private Texture chainLightningIconTex;
+    private Texture basicAttackIconTex;
+    private Texture moveOnlyIconTex;
     private Texture iconClubTex;
     private Texture iconAxeTex;
+    private Texture iconBattleaxeTex;
     private Texture iconCleaverTex;
     private Texture iconSwordTex;
+    private Texture iconClubUniqueTex;
+    private Texture iconAxeUniqueTex;
+    private Texture iconBattleaxeUniqueTex;
+    private Texture iconCleaverUniqueTex;
+    private Texture iconSwordUniqueTex;
     private Texture iconArmorTex;
+    private Texture iconArmorLeatherTex;
+    private Texture iconArmorChainTex;
+    private Texture iconArmorPlateTex;
+    private Texture iconArmorProfaneTex;
+    private Texture iconArmorElvenTex;
     private Texture iconRingTex;
     private Texture iconScrollTex;
     private Texture iconOrbTransTex;
     private Texture iconOrbAugTex;
     private Texture iconOrbAlchTex;
     private Texture iconOrbChaosTex;
+    private Texture iconOrbChromTex;
+    private Texture iconOrbFusingTex;
 
     // Fonts
     private BitmapFont titleFont;
@@ -110,43 +136,104 @@ public class GameAssets implements Disposable {
         hudStoneBgTex = loadExternalOrFallback("assets/textures/ui/hud_stone_bg.png", this::createSolidPixel);
         hudVignetteTex = loadExternalOrFallback("assets/textures/ui/hud_vignette.png", () -> createRadialGlow(128, 0f, 0f, 0f));
 
-        redGemTex = loadExternalOrFallback("assets/textures/icons/icon_gem.png", this::createGemTexture);
+        redGemTex = loadExternalOrFallback("assets/textures/icons/icon_gem_red.png", this::createGemTexture);
+        greenGemTex = loadExternalOrFallback("assets/textures/icons/icon_gem_green.png", this::createGemTexture);
+        blueGemTex = loadExternalOrFallback("assets/textures/icons/icon_gem_blue.png", this::createGemTexture);
+        supportRedTex = loadExternalOrFallback("assets/textures/icons/icon_support_red.png", this::createGemTexture);
+        supportGreenTex = loadExternalOrFallback("assets/textures/icons/icon_support_green.png", this::createGemTexture);
+        supportBlueTex = loadExternalOrFallback("assets/textures/icons/icon_support_blue.png", this::createGemTexture);
         lifeFlaskTex = loadExternalOrFallback("assets/textures/icons/flask_life.png", () -> createFlaskTexture(new Color(0.82f, 0.12f, 0.14f, 1f)));
         manaFlaskTex = loadExternalOrFallback("assets/textures/icons/flask_mana.png", () -> createFlaskTexture(new Color(0.14f, 0.38f, 0.88f, 1f)));
         heavyStrikeIconTex = loadExternalOrFallback("assets/textures/icons/skill_heavy_strike.png", () -> createSkillIcon(new Color(0.70f, 0.42f, 0.22f, 1f), 0));
         cleaveIconTex = loadExternalOrFallback("assets/textures/icons/skill_cleave.png", () -> createSkillIcon(new Color(0.90f, 0.20f, 0.16f, 1f), 1));
         leapSlamIconTex = loadExternalOrFallback("assets/textures/icons/skill_leap_slam.png", () -> createSkillIcon(new Color(0.92f, 0.52f, 0.14f, 1f), 2));
+        groundSlamIconTex = loadExternalOrFallback("assets/textures/icons/skill_ground_slam.png", () -> createSkillIcon(new Color(0.88f, 0.34f, 0.16f, 1f), 2));
+        dashIconTex = loadExternalOrFallback("assets/textures/icons/skill_dash.png", () -> createSkillIcon(new Color(0.94f, 0.46f, 0.16f, 1f), 1));
+        fireboltIconTex = loadExternalOrFallback("assets/textures/icons/skill_firebolt.png", () -> createSkillIcon(new Color(0.96f, 0.38f, 0.10f, 1f), 1));
+        frostboltIconTex = loadExternalOrFallback("assets/textures/icons/skill_frostbolt.png", () -> createSkillIcon(new Color(0.24f, 0.72f, 0.98f, 1f), 1));
+        sparksIconTex = loadExternalOrFallback("assets/textures/icons/skill_sparks.png", () -> createSkillIcon(new Color(0.38f, 0.58f, 1.0f, 1f), 2));
+        chainLightningIconTex = loadExternalOrFallback("assets/textures/icons/skill_chain_lightning.png", () -> createSkillIcon(new Color(0.50f, 0.78f, 1.0f, 1f), 2));
+        basicAttackIconTex = loadExternalOrFallback("assets/textures/icons/skill_basic.png", () -> createSkillIcon(new Color(0.55f, 0.52f, 0.48f, 1f), 0));
+        moveOnlyIconTex = loadExternalOrFallback("assets/textures/icons/skill_move.png", () -> createSkillIcon(new Color(0.45f, 0.54f, 0.62f, 1f), 2));
 
         iconClubTex = loadExternalOrFallback("assets/textures/icons/icon_club.png", () -> createSkillIcon(new Color(0.54f, 0.36f, 0.22f, 1f), 0));
         iconAxeTex = loadExternalOrFallback("assets/textures/icons/icon_axe.png", () -> createSkillIcon(new Color(0.65f, 0.42f, 0.28f, 1f), 0));
+        iconBattleaxeTex = loadExternalOrFallback("assets/textures/icons/icon_battleaxe.png", () -> iconAxeTex);
         iconCleaverTex = loadExternalOrFallback("assets/textures/icons/icon_cleaver.png", () -> createSkillIcon(new Color(0.70f, 0.32f, 0.26f, 1f), 0));
         iconSwordTex = loadExternalOrFallback("assets/textures/icons/icon_sword.png", () -> createSkillIcon(new Color(0.92f, 0.34f, 0.18f, 1f), 0));
+        iconClubUniqueTex = loadExternalOrFallback("assets/textures/icons/icon_club_unique.png", () -> iconClubTex);
+        iconAxeUniqueTex = loadExternalOrFallback("assets/textures/icons/icon_axe_unique.png", () -> iconAxeTex);
+        iconBattleaxeUniqueTex = loadExternalOrFallback("assets/textures/icons/icon_battleaxe_unique.png", () -> iconBattleaxeTex);
+        iconCleaverUniqueTex = loadExternalOrFallback("assets/textures/icons/icon_cleaver_unique.png", () -> iconCleaverTex);
+        iconSwordUniqueTex = loadExternalOrFallback("assets/textures/icons/icon_sword_unique.png", () -> iconSwordTex);
         iconArmorTex = loadExternalOrFallback("assets/textures/icons/icon_armor.png", () -> createSkillIcon(new Color(0.50f, 0.52f, 0.58f, 1f), 1));
+        iconArmorLeatherTex = loadExternalOrFallback("assets/textures/icons/icon_armor_leather.png", () -> iconArmorTex);
+        iconArmorChainTex = loadExternalOrFallback("assets/textures/icons/icon_armor_chain.png", () -> iconArmorTex);
+        iconArmorPlateTex = loadExternalOrFallback("assets/textures/icons/icon_armor_plate.png", () -> iconArmorTex);
+        iconArmorProfaneTex = loadExternalOrFallback("assets/textures/icons/icon_armor_profane.png", () -> iconArmorTex);
+        iconArmorElvenTex = loadExternalOrFallback("assets/textures/icons/icon_armor_elven.png", () -> iconArmorTex);
         iconRingTex = loadExternalOrFallback("assets/textures/icons/icon_ring.png", () -> createSkillIcon(new Color(0.85f, 0.68f, 0.28f, 1f), 2));
         iconScrollTex = loadExternalOrFallback("assets/textures/icons/icon_scroll.png", () -> createSkillIcon(new Color(0.82f, 0.72f, 0.50f, 1f), 1));
         iconOrbTransTex = loadExternalOrFallback("assets/textures/icons/icon_orb_trans.png", () -> createSkillIcon(new Color(0.32f, 0.52f, 0.95f, 1f), 1));
         iconOrbAugTex = loadExternalOrFallback("assets/textures/icons/icon_orb_aug.png", () -> createSkillIcon(new Color(0.45f, 0.80f, 0.85f, 1f), 1));
         iconOrbAlchTex = loadExternalOrFallback("assets/textures/icons/icon_orb_alch.png", () -> createSkillIcon(new Color(0.92f, 0.74f, 0.24f, 1f), 1));
         iconOrbChaosTex = loadExternalOrFallback("assets/textures/icons/icon_orb_chaos.png", () -> createSkillIcon(new Color(0.84f, 0.64f, 0.30f, 1f), 1));
+        iconOrbChromTex = loadExternalOrFallback("assets/textures/icons/icon_orb_chrom.png", () -> createSkillIcon(new Color(0.75f, 0.55f, 0.85f, 1f), 1));
+        iconOrbFusingTex = loadExternalOrFallback("assets/textures/icons/icon_orb_fusing.png", () -> createSkillIcon(new Color(0.88f, 0.78f, 0.52f, 1f), 1));
 
         loadFonts();
         sounds = new ProceduralSoundBank();
+    }
+
+    public Texture getSkillIcon(com.jpoe.domain.SkillType skill) {
+        if (skill == null) return null;
+        return switch (skill) {
+            case HEAVY_STRIKE -> heavyStrikeIconTex;
+            case CLEAVE -> cleaveIconTex;
+            case LEAP_SLAM -> leapSlamIconTex;
+            case GROUND_SLAM -> groundSlamIconTex;
+            case DASH -> dashIconTex;
+            case FIREBOLT -> fireboltIconTex;
+            case FROSTBOLT -> frostboltIconTex;
+            case SPARKS -> sparksIconTex;
+            case CHAIN_LIGHTNING -> chainLightningIconTex;
+            case BASIC_ATTACK -> basicAttackIconTex;
+            case MOVE_ONLY -> moveOnlyIconTex;
+        };
     }
 
     public Texture getItemIcon(String iconKey) {
         if (iconKey == null) return iconAxeTex;
         return switch (iconKey) {
             case "sword" -> iconSwordTex;
+            case "sword_unique" -> iconSwordUniqueTex;
             case "club" -> iconClubTex;
+            case "club_unique" -> iconClubUniqueTex;
+            case "axe" -> iconAxeTex;
+            case "axe_unique" -> iconAxeUniqueTex;
+            case "battleaxe" -> iconBattleaxeTex;
+            case "battleaxe_unique" -> iconBattleaxeUniqueTex;
             case "cleaver" -> iconCleaverTex;
-            case "armor" -> iconArmorTex;
+            case "cleaver_unique" -> iconCleaverUniqueTex;
+            case "armor", "armor_plate" -> iconArmorPlateTex;
+            case "armor_leather" -> iconArmorLeatherTex;
+            case "armor_chain" -> iconArmorChainTex;
+            case "armor_profane" -> iconArmorProfaneTex;
+            case "armor_elven" -> iconArmorElvenTex;
             case "ring" -> iconRingTex;
-            case "gem" -> redGemTex;
+            case "gem", "gem_red" -> redGemTex;
+            case "gem_green" -> greenGemTex;
+            case "gem_blue" -> blueGemTex;
+            case "support_red" -> supportRedTex;
+            case "support_green" -> supportGreenTex;
+            case "support_blue" -> supportBlueTex;
             case "scroll" -> iconScrollTex;
             case "orb_trans" -> iconOrbTransTex;
             case "orb_aug" -> iconOrbAugTex;
             case "orb_alch" -> iconOrbAlchTex;
             case "orb_chaos" -> iconOrbChaosTex;
+            case "orb_chrom" -> iconOrbChromTex;
+            case "orb_fusing" -> iconOrbFusingTex;
             default -> iconAxeTex;
         };
     }

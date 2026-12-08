@@ -39,6 +39,7 @@ public class Enemy {
     private float walkCycle;
     private float attackAnimTimer;
     private float stunTimer;
+    private float chillTimer;
     private float knockVx;
     private float knockVy;
 

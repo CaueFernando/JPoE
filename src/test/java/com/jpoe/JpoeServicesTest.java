@@ -2,10 +2,13 @@ package com.jpoe;
 
 import com.jpoe.config.GameBalanceProperties;
 import com.jpoe.domain.DamageResult;
+import com.jpoe.domain.HotbarSlot;
 import com.jpoe.domain.InventoryGrid;
 import com.jpoe.domain.Item;
 import com.jpoe.domain.ItemRarity;
+import com.jpoe.domain.SkillSheetStats;
 import com.jpoe.domain.SkillType;
+import com.jpoe.domain.SupportGemType;
 import com.jpoe.game.entity.Player;
 import com.jpoe.service.CombatService;
 import com.jpoe.service.LootService;
@@ -44,15 +47,60 @@ class JpoeServicesTest {
         Item starterClub = lootService.createStarterClub();
         Player player = new Player(balance, starterClub, 100f, 100f);
 
+        // Starter Driftwood Club has Heavy Strike pre-socketed in R-R socket 0; Cleave is NOT unlocked yet
         assertTrue(player.isSkillUnlocked(SkillType.HEAVY_STRIKE));
         assertFalse(player.isSkillUnlocked(SkillType.CLEAVE));
 
+        // Authentic PoE: picking up Cleave places it in the inventory grid (still locked until socketed!)
         Item cleaveGem = lootService.createSkillGem(SkillType.CLEAVE);
         player.pickupItem(cleaveGem);
-        assertTrue(player.isSkillUnlocked(SkillType.CLEAVE));
+        assertFalse(player.isSkillUnlocked(SkillType.CLEAVE));
 
-        DamageResult hit = combatService.calculatePlayerDamage(player, SkillType.CLEAVE);
+        // Quick-socketing Cleave into Driftwood Club's free Red socket unlocks it & allows binding to RMB/Q/W/E/R!
+        assertNotNull(player.quickSocketGemFromGrid(cleaveGem));
+        assertTrue(player.isSkillUnlocked(SkillType.CLEAVE));
+        player.bindSkill(HotbarSlot.RMB, SkillType.CLEAVE);
+        assertEquals(SkillType.CLEAVE, player.getBoundSkill(HotbarSlot.RMB));
+
+        // Linked Support Gem test: swap Heavy Strike out for Added Fire Damage Support linked to Cleave!
+        SkillSheetStats unlinkedStats = combatService.computeSkillStats(player, SkillType.CLEAVE);
+        assertEquals(0f, unlinkedStats.fireMax(), 0.01f);
+
+        Item addedFire = lootService.createSupportGem(SupportGemType.ADDED_FIRE_DAMAGE);
+        starterClub.socketGemAt(0, addedFire);
+        SkillSheetStats supportedStats = combatService.computeSkillStats(player, SkillType.CLEAVE);
+        assertTrue(supportedStats.fireMax() > 1f);
+        assertTrue(supportedStats.estimatedDps() > unlinkedStats.estimatedDps());
+        assertEquals(1, supportedStats.linkedSupports().size());
+
+        // Unsocketing Cleave disables it again!
+        starterClub.unsocketGemAt(1);
+        assertFalse(player.isSkillUnlocked(SkillType.CLEAVE));
+
+        DamageResult hit = combatService.calculatePlayerDamage(player, SkillType.BASIC_ATTACK);
         assertTrue(hit.amount() >= 1f);
+
+        // Test new R-G-B Starter Tunic + Green Dash + Blue Elemental Spells (Firebolt, Frostbolt, Chain Lightning)
+        Item tunic = lootService.createStarterTunic();
+        player.setEquippedArmor(tunic);
+        Item dashGem = lootService.createSkillGem(SkillType.DASH);
+        Item fireboltGem = lootService.createSkillGem(SkillType.FIREBOLT);
+        assertTrue(tunic.canSocketGemAt(1, dashGem));     // Green socket
+        assertTrue(tunic.canSocketGemAt(2, fireboltGem)); // Blue socket
+        tunic.socketGemAt(1, dashGem);
+        tunic.socketGemAt(2, fireboltGem);
+        assertTrue(player.isSkillUnlocked(SkillType.DASH));
+        assertTrue(player.isSkillUnlocked(SkillType.FIREBOLT));
+
+        SkillSheetStats fireStats = combatService.computeSkillStats(player, SkillType.FIREBOLT);
+        assertTrue(fireStats.fireMax() > 20f);
+        assertEquals(0f, fireStats.physMax(), 0.01f);
+
+        tunic.socketGemAt(2, lootService.createSkillGem(SkillType.FROSTBOLT));
+        assertTrue(combatService.computeSkillStats(player, SkillType.FROSTBOLT).coldMax() > 15f);
+
+        tunic.socketGemAt(2, lootService.createSkillGem(SkillType.CHAIN_LIGHTNING));
+        assertTrue(combatService.computeSkillStats(player, SkillType.CHAIN_LIGHTNING).lightningMax() > 25f);
 
         List<Item> bossDrops = lootService.rollHillockLootExplosion();
         assertTrue(bossDrops.size() >= 5);

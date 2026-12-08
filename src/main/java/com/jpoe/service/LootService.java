@@ -1,9 +1,12 @@
 package com.jpoe.service;
 
+import com.jpoe.domain.GemColor;
 import com.jpoe.domain.Item;
 import com.jpoe.domain.ItemRarity;
+import com.jpoe.domain.ItemSocket;
 import com.jpoe.domain.ItemType;
 import com.jpoe.domain.SkillType;
+import com.jpoe.domain.SupportGemType;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -28,7 +31,39 @@ public class LootService {
             "Band", "Coil", "Loop", "Knot", "Circle", "Gyre"
     };
 
+    private List<ItemSocket> makeSockets(boolean allLinked, GemColor... colors) {
+        List<ItemSocket> list = new ArrayList<>(colors.length);
+        for (int i = 0; i < colors.length; i++) {
+            boolean link = allLinked && (i < colors.length - 1);
+            list.add(new ItemSocket(colors[i], null, link));
+        }
+        return list;
+    }
+
+    private List<ItemSocket> rollGearSockets(ItemType type, ItemRarity rarity) {
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        int count = (type == ItemType.ARMOR)
+                ? (rarity == ItemRarity.RARE ? 4 : 3)
+                : (rarity == ItemRarity.RARE ? 3 : (rng.nextDouble() < 0.55 ? 3 : 2));
+
+        List<ItemSocket> sockets = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            GemColor col;
+            if (i == 0) {
+                col = GemColor.RED; // Marauder gear favors at least one Red Strength socket!
+            } else {
+                double r = rng.nextDouble();
+                col = r < 0.45 ? GemColor.RED : (r < 0.72 ? GemColor.GREEN : GemColor.BLUE);
+            }
+            boolean linked = (i < count - 1) && (i == 0 || rng.nextDouble() < 0.78);
+            sockets.add(new ItemSocket(col, null, linked));
+        }
+        return sockets;
+    }
+
     public Item createStarterClub() {
+        List<ItemSocket> sockets = makeSockets(true, GemColor.RED, GemColor.RED);
+        sockets.get(0).setSocketedGem(createSkillGem(SkillType.HEAVY_STRIKE));
         return Item.builder()
                 .id(nextId())
                 .name("Driftwood Club")
@@ -40,12 +75,34 @@ public class LootService {
                 .gridHeight(3)
                 .minDamage(9f)
                 .maxDamage(15f)
+                .sockets(sockets)
                 .redSockets(2)
-                .affixes(List.of("10% reduced Enemy Stun Threshold", "Sockets: R-R"))
+                .affixes(new ArrayList<>(List.of("10% reduced Enemy Stun Threshold")))
+                .build();
+    }
+
+    /** Starter R-G-B 3-Link Exile's Vest so players can socket Red, Green (Dash) & Blue (Spell) gems right away! */
+    public Item createStarterTunic() {
+        List<ItemSocket> sockets = makeSockets(true, GemColor.RED, GemColor.GREEN, GemColor.BLUE);
+        return Item.builder()
+                .id(nextId())
+                .name("Exile's Weathered Vest")
+                .baseType("Reinforced Leather")
+                .type(ItemType.ARMOR)
+                .rarity(ItemRarity.NORMAL)
+                .iconKey("armor_leather")
+                .gridWidth(2)
+                .gridHeight(3)
+                .bonusArmor(10f)
+                .bonusLife(12f)
+                .sockets(sockets)
+                .redSockets(3)
+                .affixes(new ArrayList<>(List.of("+12 to Maximum Life", "+10 Armour")))
                 .build();
     }
 
     public Item createStarterBeachWeapon() {
+        List<ItemSocket> sockets = makeSockets(true, GemColor.RED, GemColor.RED, GemColor.GREEN);
         return Item.builder()
                 .id(nextId())
                 .name("Rusted Hatchet")
@@ -58,29 +115,71 @@ public class LootService {
                 .minDamage(13f)
                 .maxDamage(22f)
                 .attackSpeedBonus(0.08f)
+                .bonusFireMin(2f)
+                .bonusFireMax(5f)
+                .sockets(sockets)
                 .redSockets(2)
-                .affixes(List.of("+8% increased Attack Speed", "Adds 3 to 6 Physical Damage", "Sockets: R-R"))
+                .affixes(new ArrayList<>(List.of("+8% increased Attack Speed", "Adds 2 to 5 Fire Damage")))
                 .build();
     }
 
     public Item createSkillGem(SkillType skillType) {
-        String desc = switch (skillType) {
-            case CLEAVE -> "Grants Skill: Cleave (Right-Click)";
-            case LEAP_SLAM -> "Grants Skill: Leap Slam (Q / Space)";
-            case HEAVY_STRIKE -> "Grants Skill: Heavy Strike (Left-Click)";
+        String iconKey = switch (skillType.getGemColor()) {
+            case RED -> "gem_red";
+            case GREEN -> "gem_green";
+            case BLUE -> "gem_blue";
         };
         return Item.builder()
                 .id(nextId())
                 .name(skillType.getDisplayName())
-                .baseType("Strength Skill Gem")
+                .baseType("Active Skill Gem (" + skillType.getGemColor().getAttributeName() + ")")
                 .type(ItemType.SKILL_GEM)
                 .rarity(ItemRarity.SKILL_GEM)
-                .iconKey("gem")
+                .iconKey(iconKey)
+                .gemColor(skillType.getGemColor())
                 .gridWidth(1)
                 .gridHeight(1)
                 .grantedSkill(skillType)
-                .affixes(List.of(desc, "Auto-sockets into Red Weapon Socket"))
+                .affixes(new ArrayList<>(List.of(
+                        skillType.getDescription(),
+                        "Socket into a " + skillType.getGemColor().name() + " slot in Gear [I]",
+                        "Then assign to LMB / RMB / Q / W / E / R!"
+                )))
                 .build();
+    }
+
+    public Item createSupportGem(SupportGemType support) {
+        return Item.builder()
+                .id(nextId())
+                .name(support.getDisplayName())
+                .baseType("Support Gem (" + support.getColor().getAttributeName() + ")")
+                .type(ItemType.SUPPORT_GEM)
+                .rarity(ItemRarity.SKILL_GEM)
+                .iconKey(support.getIconKey())
+                .gemColor(support.getColor())
+                .gridWidth(1)
+                .gridHeight(1)
+                .supportGemType(support)
+                .affixes(new ArrayList<>(List.of(
+                        support.getEffectLine(),
+                        support.getCostLine(),
+                        "Link with an Active Skill Gem in Gear [I]"
+                )))
+                .build();
+    }
+
+    public Item rollRandomSupportGem() {
+        SupportGemType[] all = SupportGemType.values();
+        return createSupportGem(all[ThreadLocalRandom.current().nextInt(all.length)]);
+    }
+
+    public Item rollRandomActiveSkillGem() {
+        SkillType[] pool = {
+                SkillType.GROUND_SLAM, SkillType.DASH,
+                SkillType.FIREBOLT, SkillType.FROSTBOLT,
+                SkillType.SPARKS, SkillType.CHAIN_LIGHTNING
+        };
+        return createSkillGem(pool[ThreadLocalRandom.current().nextInt(pool.length)]);
     }
 
     public Item createCurrency(String name, String effectDesc) {
@@ -89,6 +188,8 @@ public class LootService {
         else if (name.contains("Alchemy")) icon = "orb_alch";
         else if (name.contains("Transmutation")) icon = "orb_trans";
         else if (name.contains("Augmentation")) icon = "orb_aug";
+        else if (name.contains("Chromatic")) icon = "orb_chrom";
+        else if (name.contains("Fusing")) icon = "orb_fusing";
 
         return Item.builder()
                 .id(nextId())
@@ -99,22 +200,45 @@ public class LootService {
                 .iconKey(icon)
                 .gridWidth(1)
                 .gridHeight(1)
-                .affixes(List.of(effectDesc, "Right-Click to craft onto Gear"))
+                .affixes(new ArrayList<>(List.of(effectDesc, "Right-Click to apply onto Gear")))
                 .build();
     }
 
     /**
      * Real Path of Exile Currency Crafting inside the Inventory!
-     * - Orb of Transmutation: Normal -> Magic
+     * - Orb of Transmutation: Normal -> Magic (preserves sockets & gems!)
      * - Orb of Augmentation:  Magic  -> adds/upgrades Magic affixes
      * - Orb of Alchemy:       Normal -> Rare
-     * - Chaos Orb:            Rare   -> reforges Rare with brand-new random affixes!
+     * - Chaos Orb:            Rare   -> reforges Rare with new random affixes
+     * - Chromatic Orb:        Re-rolls socket colours on gear (must have no gems socketed)
+     * - Orb of Fusing:        Links all sockets on gear!
      */
     public Optional<Item> applyCurrencyOrb(Item orb, Item target) {
         if (orb == null || target == null || orb.getType() != ItemType.CURRENCY || !target.isEquippable()) {
             return Optional.empty();
         }
         String n = orb.getName();
+        if (n.contains("Chromatic")) {
+            if (!target.hasSockets() || target.hasAnySocketedGem()) {
+                return Optional.empty();
+            }
+            ThreadLocalRandom rng = ThreadLocalRandom.current();
+            GemColor[] cols = GemColor.values();
+            for (ItemSocket s : target.getSockets()) {
+                s.setColor(cols[rng.nextInt(cols.length)]);
+            }
+            return Optional.of(target);
+        }
+        if (n.contains("Fusing")) {
+            if (!target.hasSockets() || target.getSockets().size() < 2) {
+                return Optional.empty();
+            }
+            List<ItemSocket> sockets = target.getSockets();
+            for (int i = 0; i < sockets.size() - 1; i++) {
+                sockets.get(i).setLinkedToNext(true);
+            }
+            return Optional.of(target);
+        }
         if (n.contains("Transmutation") && target.getRarity() == ItemRarity.NORMAL) {
             return Optional.of(rerollItemWithRarity(target, ItemRarity.MAGIC));
         }
@@ -138,12 +262,20 @@ public class LootService {
     private Item rerollItemWithRarity(Item base, ItemRarity newRarity) {
         Item rolled = switch (base.getType()) {
             case WEAPON -> rollWeaponWithBase(newRarity, base.getBaseType());
-            case ARMOR -> rollArmor(newRarity);
+            case ARMOR -> rollArmorWithBase(newRarity, base.getBaseType());
             case RING -> rollRing(newRarity);
             default -> base;
         };
         rolled.setGridWidth(base.getGridWidth());
         rolled.setGridHeight(base.getGridHeight());
+        // Preserve existing sockets AND socketed gems when crafting gear!
+        if (base.hasSockets()) {
+            List<ItemSocket> preserved = new ArrayList<>(base.getSockets().size());
+            for (ItemSocket s : base.getSockets()) {
+                preserved.add(s.copyKeepingGem());
+            }
+            rolled.setSockets(preserved);
+        }
         return rolled;
     }
 
@@ -152,16 +284,24 @@ public class LootService {
         List<Item> drops = new ArrayList<>();
         double roll = rng.nextDouble();
 
-        if (roll < 0.25) {
-            drops.add(createCurrency("Scroll of Wisdom", "Identifies items in Wraeclast"));
+        if (roll < 0.16) {
+            drops.add(rollRandomActiveSkillGem());
+        } else if (roll < 0.30) {
+            drops.add(rollRandomSupportGem());
         } else if (roll < 0.42) {
-            drops.add(rollWeapon(rng.nextDouble() < 0.65 ? ItemRarity.MAGIC : ItemRarity.NORMAL));
+            drops.add(createCurrency("Scroll of Wisdom", "Identifies items in Wraeclast"));
         } else if (roll < 0.56) {
-            drops.add(rollArmor(rng.nextDouble() < 0.60 ? ItemRarity.MAGIC : ItemRarity.NORMAL));
-        } else if (roll < 0.66 && isSpitter) {
+            drops.add(rollWeapon(rng.nextDouble() < 0.65 ? ItemRarity.MAGIC : ItemRarity.NORMAL));
+        } else if (roll < 0.68) {
+            drops.add(rollArmor(rng.nextDouble() < 0.65 ? ItemRarity.MAGIC : ItemRarity.NORMAL));
+        } else if (roll < 0.76 && isSpitter) {
             drops.add(rollRing(ItemRarity.MAGIC));
-        } else if (roll < 0.76) {
+        } else if (roll < 0.83) {
             drops.add(createCurrency("Orb of Transmutation", "Upgrades a Normal item to Magic"));
+        } else if (roll < 0.89) {
+            drops.add(createCurrency("Chromatic Orb", "Re-rolls socket colours on empty Gear"));
+        } else if (roll < 0.94) {
+            drops.add(createCurrency("Orb of Fusing", "Links all sockets on Gear"));
         }
         return drops;
     }
@@ -169,6 +309,8 @@ public class LootService {
     public List<Item> rollShipwreckCacheLoot() {
         List<Item> drops = new ArrayList<>();
         drops.add(createSkillGem(SkillType.LEAP_SLAM));
+        drops.add(createSkillGem(SkillType.CHAIN_LIGHTNING));
+        drops.add(createSupportGem(SupportGemType.INCREASED_AREA));
         drops.add(rollRing(ItemRarity.MAGIC));
         drops.add(createCurrency("Orb of Alchemy", "Upgrades a Normal item to Rare"));
         return drops;
@@ -177,17 +319,101 @@ public class LootService {
     public List<Item> rollHillockLootExplosion() {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         List<Item> drops = new ArrayList<>();
-        if (rng.nextDouble() < 0.30) {
-            drops.add(createOniGoroshiTribute());
+        if (rng.nextDouble() < 0.70) {
+            drops.add(rollUniqueWeapon());
         } else {
             drops.add(rollWeapon(ItemRarity.RARE));
         }
-        drops.add(rollArmor(ItemRarity.RARE));
+        if (rng.nextDouble() < 0.35) {
+            drops.add(createProfaneUniqueArmor());
+        } else {
+            drops.add(rollArmor(ItemRarity.RARE));
+        }
         drops.add(rollRing(ItemRarity.RARE));
+        drops.add(rollRandomActiveSkillGem());
+        drops.add(rollRandomSupportGem());
         drops.add(createCurrency("Chaos Orb", "Reforges a Rare item with new random modifiers"));
-        drops.add(createCurrency("Orb of Augmentation", "Enchants a Magic item with a new modifier"));
-        drops.add(createCurrency("Scroll of Wisdom", "Identifies an item"));
+        drops.add(createCurrency("Orb of Fusing", "Links all sockets on Gear"));
+        drops.add(createCurrency("Chromatic Orb", "Re-rolls socket colours on empty Gear"));
         return drops;
+    }
+
+    public Item rollUniqueWeapon() {
+        return switch (ThreadLocalRandom.current().nextInt(5)) {
+            case 0 -> createOniGoroshiTribute();
+            case 1 -> Item.builder()
+                    .id(nextId())
+                    .name("Lioneye's Roar, Twin Battleaxe")
+                    .baseType("Stone Battleaxe")
+                    .type(ItemType.WEAPON)
+                    .rarity(ItemRarity.UNIQUE)
+                    .iconKey("battleaxe_unique")
+                    .gridWidth(2).gridHeight(3)
+                    .minDamage(26f).maxDamage(46f)
+                    .physicalDamagePercent(0.45f)
+                    .critChanceBonus(0.08f)
+                    .sockets(makeSockets(true, GemColor.RED, GemColor.RED, GemColor.RED))
+                    .redSockets(3)
+                    .affixes(new ArrayList<>(List.of(
+                            "45% increased Physical Damage",
+                            "+8% to Critical Strike Chance",
+                            "\"The Lion of Oriath never yields.\""
+                    ))).build();
+            case 2 -> Item.builder()
+                    .id(nextId())
+                    .name("The Butcher's Red Cleaver")
+                    .baseType("Broad Cleaver")
+                    .type(ItemType.WEAPON)
+                    .rarity(ItemRarity.UNIQUE)
+                    .iconKey("cleaver_unique")
+                    .gridWidth(2).gridHeight(3)
+                    .minDamage(22f).maxDamage(40f)
+                    .physicalDamagePercent(0.38f)
+                    .attackSpeedBonus(0.16f)
+                    .sockets(makeSockets(true, GemColor.RED, GemColor.RED, GemColor.GREEN))
+                    .redSockets(3)
+                    .affixes(new ArrayList<>(List.of(
+                            "38% increased Physical Damage",
+                            "+16% increased Attack Speed",
+                            "\"Carved through bone on the Twilight Strand.\""
+                    ))).build();
+            case 3 -> Item.builder()
+                    .id(nextId())
+                    .name("Bramblefang, Gnarled Warclub")
+                    .baseType("Spiked Club")
+                    .type(ItemType.WEAPON)
+                    .rarity(ItemRarity.UNIQUE)
+                    .iconKey("club_unique")
+                    .gridWidth(1).gridHeight(3)
+                    .minDamage(20f).maxDamage(36f)
+                    .physicalDamagePercent(0.32f)
+                    .bonusLightningMin(4f).bonusLightningMax(16f)
+                    .sockets(makeSockets(true, GemColor.RED, GemColor.RED, GemColor.BLUE))
+                    .redSockets(3)
+                    .affixes(new ArrayList<>(List.of(
+                            "32% increased Physical Damage",
+                            "Adds 4 to 16 Lightning Damage",
+                            "\"Driven with rusted ship-spikes from the wreck.\""
+                    ))).build();
+            default -> Item.builder()
+                    .id(nextId())
+                    .name("Wraeclast Reaver")
+                    .baseType("Jade Hatchet")
+                    .type(ItemType.WEAPON)
+                    .rarity(ItemRarity.UNIQUE)
+                    .iconKey("axe_unique")
+                    .gridWidth(1).gridHeight(3)
+                    .minDamage(19f).maxDamage(33f)
+                    .attackSpeedBonus(0.24f)
+                    .bonusColdMin(6f).bonusColdMax(12f)
+                    .sockets(makeSockets(true, GemColor.RED, GemColor.GREEN, GemColor.BLUE))
+                    .redSockets(3)
+                    .affixes(new ArrayList<>(List.of(
+                            "+24% increased Attack Speed",
+                            "Adds 6 to 12 Cold Damage",
+                            "\"Light as sea spray, sharp as winter.\""
+                    ))).build();
+        };
     }
 
     private Item createOniGoroshiTribute() {
@@ -197,51 +423,58 @@ public class LootService {
                 .baseType("Charan's Sword")
                 .type(ItemType.WEAPON)
                 .rarity(ItemRarity.UNIQUE)
-                .iconKey("sword")
-                .gridWidth(2)
+                .iconKey("sword_unique")
+                .gridWidth(1)
                 .gridHeight(3)
                 .minDamage(24f)
                 .maxDamage(42f)
+                .bonusFireMin(10f)
+                .bonusFireMax(18f)
                 .attackSpeedBonus(0.18f)
                 .critChanceBonus(0.10f)
                 .physicalDamagePercent(0.35f)
-                .redSockets(3)
-                .affixes(List.of(
+                .sockets(makeSockets(true, GemColor.RED, GemColor.RED, GemColor.GREEN, GemColor.BLUE))
+                .redSockets(2)
+                .affixes(new ArrayList<>(List.of(
                         "35% increased Physical Damage",
+                        "Adds 10 to 18 Fire Damage",
                         "+18% increased Attack Speed",
                         "+10% to Critical Strike Chance",
                         "\"She whispered to Hillock from the embers.\""
-                ))
+                )))
                 .build();
     }
 
     public Item rollWeapon(ItemRarity rarity) {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
-        String[] bases = {"Stone Axe", "Jade Hatchet", "Spiked Club", "Broad Cleaver", "Iron Chopper", "Rusted Sword"};
+        String[] bases = {"Stone Battleaxe", "Jade Hatchet", "Spiked Club", "Broad Cleaver", "Iron Chopper", "Exile's Katana"};
         String base = bases[rng.nextInt(bases.length)];
         return rollWeaponWithBase(rarity, base);
     }
 
     private Item rollWeaponWithBase(ItemRarity rarity, String base) {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
-        if (base == null || base.isBlank()) base = "Stone Axe";
+        if (base == null || base.isBlank()) base = "Stone Battleaxe";
 
-        // Strictly deterministic 1:1 mapping between weapon base type, inventory icon, and 3D hand weapon!
+        // Strictly deterministic 1:1 mapping between weapon base type, inventory icon, and 3D base weapon!
         String weaponIcon;
         boolean heavy;
         String lower = base.toLowerCase();
-        if (lower.contains("sword") || lower.contains("blade")) {
+        if (lower.contains("sword") || lower.contains("blade") || lower.contains("katana")) {
             weaponIcon = "sword";
-            heavy = true;
+            heavy = false;
         } else if (lower.contains("club") || lower.contains("maul")) {
             weaponIcon = "club";
             heavy = false;
         } else if (lower.contains("cleaver") || lower.contains("chopper")) {
             weaponIcon = "cleaver";
             heavy = true;
+        } else if (lower.contains("battleaxe") || lower.contains("stone") || lower.contains("labrys")) {
+            weaponIcon = "battleaxe";
+            heavy = true;
         } else {
             weaponIcon = "axe";
-            heavy = lower.contains("stone");
+            heavy = false;
         }
 
         float min = 13f + rng.nextInt(5);
@@ -249,6 +482,9 @@ public class LootService {
         float physPct = 0f;
         float ias = 0f;
         float crit = 0f;
+        float fireMin = 0f, fireMax = 0f;
+        float coldMin = 0f, coldMax = 0f;
+        float lightMin = 0f, lightMax = 0f;
         List<String> affixes = new ArrayList<>();
 
         String name = base;
@@ -258,6 +494,12 @@ public class LootService {
             name = "Brutal " + base + " of Skill";
             affixes.add(Math.round(physPct * 100) + "% increased Physical Damage");
             affixes.add("+" + Math.round(ias * 100) + "% increased Attack Speed");
+            if (rng.nextDouble() < 0.55) {
+                int elem = rng.nextInt(3);
+                if (elem == 0) { fireMin = 3f; fireMax = 7f; affixes.add("Adds 3 to 7 Fire Damage"); }
+                else if (elem == 1) { coldMin = 2f; coldMax = 6f; affixes.add("Adds 2 to 6 Cold Damage"); }
+                else { lightMin = 1f; lightMax = 10f; affixes.add("Adds 1 to 10 Lightning Damage"); }
+            }
         } else if (rarity == ItemRarity.RARE) {
             physPct = 0.25f + rng.nextInt(26) / 100f;
             ias = 0.10f + rng.nextInt(12) / 100f;
@@ -269,9 +511,13 @@ public class LootService {
             affixes.add(Math.round(physPct * 100) + "% increased Physical Damage");
             affixes.add("+" + Math.round(ias * 100) + "% increased Attack Speed");
             affixes.add("+" + Math.round(crit * 100) + "% to Critical Strike Chance");
+            int elem = rng.nextInt(3);
+            if (elem == 0) { fireMin = 5f; fireMax = 11f; affixes.add("Adds 5 to 11 Fire Damage"); }
+            else if (elem == 1) { coldMin = 4f; coldMax = 9f; affixes.add("Adds 4 to 9 Cold Damage"); }
+            else { lightMin = 2f; lightMax = 15f; affixes.add("Adds 2 to 15 Lightning Damage"); }
         }
-        affixes.add("Sockets: R-R");
 
+        List<ItemSocket> sockets = rollGearSockets(ItemType.WEAPON, rarity);
         return Item.builder()
                 .id(nextId())
                 .name(name)
@@ -283,82 +529,176 @@ public class LootService {
                 .gridHeight(3)
                 .minDamage(min)
                 .maxDamage(max)
+                .bonusFireMin(fireMin).bonusFireMax(fireMax)
+                .bonusColdMin(coldMin).bonusColdMax(coldMax)
+                .bonusLightningMin(lightMin).bonusLightningMax(lightMax)
                 .physicalDamagePercent(physPct)
                 .attackSpeedBonus(ias)
                 .critChanceBonus(crit)
-                .redSockets(2)
+                .sockets(sockets)
+                .redSockets(sockets.size())
                 .affixes(affixes)
+                .build();
+    }
+
+    private Item createProfaneUniqueArmor() {
+        return Item.builder()
+                .id(nextId())
+                .name("Carcass of the Profane Flame")
+                .baseType("Profane Plate")
+                .type(ItemType.ARMOR)
+                .rarity(ItemRarity.UNIQUE)
+                .iconKey("armor_profane")
+                .gridWidth(2)
+                .gridHeight(3)
+                .bonusArmor(48f)
+                .bonusLife(46f)
+                .bonusMana(22f)
+                .fireResistance(30f)
+                .coldResistance(20f)
+                .lightningResistance(20f)
+                .sockets(makeSockets(true, GemColor.RED, GemColor.RED, GemColor.GREEN, GemColor.BLUE))
+                .redSockets(4)
+                .affixes(new ArrayList<>(List.of(
+                        "+46 to Maximum Life",
+                        "+22 to Maximum Mana",
+                        "+48 Armour",
+                        "+30% Fire / +20% Cold / +20% Light Res",
+                        "\"Forged in the blackened furnaces beneath Oriath.\""
+                )))
                 .build();
     }
 
     public Item rollArmor(ItemRarity rarity) {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
-        String[] bases = {"Plate Vest", "Chestplate", "Scale Vest", "Weathered Jerkin"};
+        String[] bases = {
+                "Reinforced Leather",
+                "Chainmail Hauberk",
+                "Plate Chestplate",
+                "Elven Brigandine",
+                "Profane Plate"
+        };
         String base = bases[rng.nextInt(bases.length)];
+        return rollArmorWithBase(rarity, base);
+    }
 
-        float armor = 14f + rng.nextInt(10);
+    private Item rollArmorWithBase(ItemRarity rarity, String base) {
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        if (base == null || base.isBlank()) base = "Plate Chestplate";
+
+        String lower = base.toLowerCase();
+        String armorIcon;
+        float baseArmor;
+        float baseMana = 0f;
+        float baseFireRes = 0f, baseColdRes = 0f, baseLightRes = 0f;
+        if (lower.contains("leather") || lower.contains("jerkin")) {
+            armorIcon = "armor_leather";
+            baseArmor = 13f + rng.nextInt(8);
+        } else if (lower.contains("chain")) {
+            armorIcon = "armor_chain";
+            baseArmor = 17f + rng.nextInt(9);
+            baseLightRes = 8f;
+        } else if (lower.contains("profane")) {
+            armorIcon = "armor_profane";
+            baseArmor = 22f + rng.nextInt(10);
+            baseFireRes = 12f;
+        } else if (lower.contains("elven") || lower.contains("brigandine")) {
+            armorIcon = "armor_elven";
+            baseArmor = 14f + rng.nextInt(8);
+            baseMana = 12f;
+            baseColdRes = 10f;
+        } else {
+            armorIcon = "armor_plate";
+            baseArmor = 24f + rng.nextInt(12);
+        }
+
+        float armor = baseArmor;
         float life = 0f;
-        float mana = 0f;
+        float mana = baseMana;
+        float fireRes = baseFireRes, coldRes = baseColdRes, lightRes = baseLightRes;
         List<String> affixes = new ArrayList<>();
         String name = base;
 
         if (rarity == ItemRarity.MAGIC) {
             life = 14f + rng.nextInt(14);
             armor += 8f;
+            fireRes += 12f + rng.nextInt(12);
             name = "Hale " + base;
             affixes.add("+" + Math.round(life) + " to Maximum Life");
+            if (mana > 0f) affixes.add("+" + Math.round(mana) + " to Maximum Mana");
             affixes.add("+" + Math.round(armor) + " Armour");
+            affixes.add("+" + Math.round(fireRes) + "% to Fire Resistance");
         } else if (rarity == ItemRarity.RARE) {
             life = 24f + rng.nextInt(22);
-            mana = 10f + rng.nextInt(12);
+            mana += 10f + rng.nextInt(12);
             armor += 18f;
+            fireRes += 16f + rng.nextInt(14);
+            coldRes += 14f + rng.nextInt(14);
+            lightRes += 12f + rng.nextInt(14);
             name = RARE_PREFIXES[rng.nextInt(RARE_PREFIXES.length)] + " "
                     + RARE_ARMOR_SUFFIXES[rng.nextInt(RARE_ARMOR_SUFFIXES.length)];
             affixes.add("+" + Math.round(life) + " to Maximum Life");
             affixes.add("+" + Math.round(mana) + " to Maximum Mana");
             affixes.add("+" + Math.round(armor) + " Armour");
+            affixes.add("+" + Math.round(fireRes) + "% Fire / +" + Math.round(coldRes) + "% Cold / +" + Math.round(lightRes) + "% Light Res");
         } else {
             affixes.add("+" + Math.round(armor) + " Armour");
+            if (mana > 0f) affixes.add("+" + Math.round(mana) + " to Maximum Mana");
         }
 
+        List<ItemSocket> sockets = rollGearSockets(ItemType.ARMOR, rarity);
         return Item.builder()
                 .id(nextId())
                 .name(name)
                 .baseType(base)
                 .type(ItemType.ARMOR)
                 .rarity(rarity)
-                .iconKey("armor")
+                .iconKey(armorIcon)
                 .gridWidth(2)
                 .gridHeight(3)
                 .bonusArmor(armor)
                 .bonusLife(life)
                 .bonusMana(mana)
-                .redSockets(2)
+                .fireResistance(fireRes)
+                .coldResistance(coldRes)
+                .lightningResistance(lightRes)
+                .sockets(sockets)
+                .redSockets(sockets.size())
                 .affixes(affixes)
                 .build();
     }
 
     public Item rollRing(ItemRarity rarity) {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
-        String[] bases = {"Iron Ring", "Coral Ring", "Sapphire Ring"};
+        String[] bases = {"Iron Ring", "Coral Ring", "Sapphire Ring", "Ruby Ring"};
         String base = bases[rng.nextInt(bases.length)];
 
         float life = base.equals("Coral Ring") ? 18f : 8f;
         float mana = base.equals("Sapphire Ring") ? 15f : 6f;
         float phys = base.equals("Iron Ring") ? 0.12f : 0.06f;
+        float fireRes = base.equals("Ruby Ring") ? 24f : 8f;
+        float coldRes = base.equals("Sapphire Ring") ? 24f : 8f;
+        float lightRes = 8f;
         float crit = 0f;
+        float fireMin = 0f, fireMax = 0f;
         List<String> affixes = new ArrayList<>();
         String name = base;
 
         if (rarity == ItemRarity.MAGIC) {
             life += rng.nextInt(10);
             phys += 0.05f;
+            lightRes += 10f;
             name = "Stout " + base + " of Fury";
         } else if (rarity == ItemRarity.RARE) {
             life += 12f + rng.nextInt(14);
             mana += 8f + rng.nextInt(10);
             phys += 0.10f;
             crit = 0.04f;
+            fireMin = 3f;
+            fireMax = 6f;
+            fireRes += 12f;
+            coldRes += 12f;
+            lightRes += 16f;
             name = RARE_PREFIXES[rng.nextInt(RARE_PREFIXES.length)] + " "
                     + RARE_RING_SUFFIXES[rng.nextInt(RARE_RING_SUFFIXES.length)];
         }
@@ -366,9 +706,9 @@ public class LootService {
         affixes.add("+" + Math.round(life) + " to Maximum Life");
         affixes.add("+" + Math.round(mana) + " to Maximum Mana");
         affixes.add(Math.round(phys * 100) + "% increased Physical Damage");
-        if (crit > 0f) {
-            affixes.add("+" + Math.round(crit * 100) + "% to Critical Strike Chance");
-        }
+        if (fireMax > 0f) affixes.add("Adds " + Math.round(fireMin) + " to " + Math.round(fireMax) + " Fire Damage");
+        if (crit > 0f) affixes.add("+" + Math.round(crit * 100) + "% to Critical Strike Chance");
+        affixes.add("+" + Math.round(fireRes) + "% Fire / +" + Math.round(coldRes) + "% Cold / +" + Math.round(lightRes) + "% Light Res");
 
         return Item.builder()
                 .id(nextId())
@@ -381,8 +721,12 @@ public class LootService {
                 .gridHeight(1)
                 .bonusLife(life)
                 .bonusMana(mana)
+                .bonusFireMin(fireMin).bonusFireMax(fireMax)
                 .physicalDamagePercent(phys)
                 .critChanceBonus(crit)
+                .fireResistance(fireRes)
+                .coldResistance(coldRes)
+                .lightningResistance(lightRes)
                 .affixes(affixes)
                 .build();
     }

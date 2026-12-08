@@ -276,19 +276,26 @@ public class EntityActor3D {
             activeClip = cleaveAnimId;
             actionHoldTimer = windowDur / speed;
             scene.animationController.animate(cleaveAnimId, 0.25f, windowDur, 1, speed, null, 0.07f);
-        } else if (skill == SkillType.HEAVY_STRIKE && attackAnimId != null) {
+        } else if ((skill == SkillType.HEAVY_STRIKE || skill == SkillType.BASIC_ATTACK || skill == SkillType.GROUND_SLAM) && attackAnimId != null) {
             // Mixamo Horizontal Melee: active swing window 0.44s..1.68s (dur=1.24s), peak at 1.00s (0.56s into window)
             float speed = 2.55f * ias;
             float windowDur = 1.22f;
             activeClip = attackAnimId;
             actionHoldTimer = windowDur / speed;
             scene.animationController.animate(attackAnimId, 0.44f, windowDur, 1, speed, null, 0.07f);
-        } else if (skill == SkillType.LEAP_SLAM && leapAnimId != null) {
-            float speed = 3.10f;
-            float windowDur = 1.15f;
+        } else if (skill.isSpell() && attackAnimId != null) {
+            // Crisp quick cast flourish for Firebolt / Frostbolt / Sparks / Chain Lightning!
+            float speed = 3.40f * ias;
+            float windowDur = 0.85f;
+            activeClip = attackAnimId;
+            actionHoldTimer = windowDur / speed;
+            scene.animationController.animate(attackAnimId, 0.55f, windowDur, 1, speed, null, 0.05f);
+        } else if ((skill == SkillType.LEAP_SLAM || skill == SkillType.DASH) && leapAnimId != null) {
+            float speed = (skill == SkillType.DASH) ? 4.20f : 3.10f;
+            float windowDur = (skill == SkillType.DASH) ? 0.65f : 1.15f;
             activeClip = leapAnimId;
             actionHoldTimer = windowDur / speed;
-            scene.animationController.animate(leapAnimId, 0.30f, windowDur, 1, speed, null, 0.06f);
+            scene.animationController.animate(leapAnimId, 0.30f, windowDur, 1, speed, null, 0.05f);
         }
     }
 
@@ -299,9 +306,10 @@ public class EntityActor3D {
         }
         float ias = Math.max(0.75f, attackSpeedMult);
         return switch (skill) {
-            case CLEAVE -> (0.96f - 0.25f) / (2.45f * ias);       // ~0.28s right at mid-360 spin!
-            case HEAVY_STRIKE -> (1.00f - 0.44f) / (2.55f * ias); // ~0.21s right at axe sweep impact!
-            case LEAP_SLAM -> 0f;
+            case CLEAVE -> (0.96f - 0.25f) / (2.45f * ias);
+            case HEAVY_STRIKE, BASIC_ATTACK, GROUND_SLAM -> (1.00f - 0.44f) / (2.55f * ias);
+            case FIREBOLT, FROSTBOLT, SPARKS, CHAIN_LIGHTNING -> 0.08f / ias;
+            case LEAP_SLAM, DASH, MOVE_ONLY -> 0f;
         };
     }
 
