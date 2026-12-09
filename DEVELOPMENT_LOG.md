@@ -214,3 +214,11 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
 - **Live 3D Animated Idle Showcase (`TitleScreen.java` + `ModelRegistry3D.loadCharacterShowcaseOnly()`):**
   - Replaced the static 2D sprite on the Character Selection/Creation screen with a live PBR 3D `SceneManager` rendering the selected class (`Pedreiro`, `Secreto`, or `Macumbeira`) holding its starter weapon and playing its real `Idle` animation, with click-drag 360° rotation.
 - **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **31/31 passing**.
+
+
+### 2026-12-09 — Restore Original Hunyuan3D Textures on Rigged Secreto & Macumbeira + Lower 3D Showcase Framing
+- **Texture Restoration (`models/characters/secreto.glb`, `models/characters/macumbeira.glb`):**
+  - Injected original 2.5MB embedded PNG albedo textures from backup Hunyuan3D `.glb`s directly into the Mixamo-rigged, zero-root-motion `secreto.glb` and `macumbeira.glb` (identical mesh UV maps `tmp85eaj435.ply` & `tmpswfe0gyx.ply`).
+- **3D Showcase Framing (`TitleScreen.java`):**
+  - Lowered the 3D Idle preview character onto the dark beach sand (`translateY = -0.22f`, camera `y = 1.15f -> 0.88f`) and raised the character nameplate cleanly above the head.
+- **Tests:** 31/31 passing (JAR repackage locked while user's game window is open — close game window & run `mvn -o package` to refresh `TitleScreen` position).

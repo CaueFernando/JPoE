@@ -189,8 +189,8 @@ public class TitleScreen extends ScreenAdapter {
         if (previewSceneManager != null) return;
         try {
             previewCam = new PerspectiveCamera(33f, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
-            previewCam.position.set(0f, 1.32f, 5.55f);
-            previewCam.lookAt(0f, 0.72f, 0f);
+            previewCam.position.set(0f, 1.15f, 5.75f);
+            previewCam.lookAt(0f, 0.88f, 0f);
             previewCam.near = 0.2f;
             previewCam.far = 40f;
             previewCam.update();
@@ -297,10 +297,10 @@ public class TitleScreen extends ScreenAdapter {
         actor.updateTransformAndPose(0f, 0f, 0f,
                 MathUtils.sinDeg(yawDeg), -MathUtils.cosDeg(yawDeg),
                 false, 0f, 0f, 0f, null, 1f, false, 0, false, true, delta);
-        // Override transform cleanly onto the center showcase pedestal (boots cleanly above Saved Exiles panel!)
+        // Override transform cleanly onto the beach sand pedestal (grounded right above Saved Exiles box!)
         float sc = actor.getEntry().normScale() * 0.90f;
         actor.getScene().modelInstance.transform.idt()
-                .translate(0f, 0.24f, 0f)
+                .translate(0f, -0.22f, 0f)
                 .rotate(Vector3.Y, yawDeg)
                 .scale(sc, sc, sc);
 
@@ -673,7 +673,7 @@ public class TitleScreen extends ScreenAdapter {
             batch.setColor(Color.WHITE);
         }
 
-        // Active Exile nameplate above 3D Idle hero + subtle drag-to-rotate hint
+        // Active Exile nameplate cleanly above the 3D hero's head + subtle drag-to-rotate hint above roster
         CharacterClass previewClass = (!creatingNew && selectedSavedIndex >= 0 && selectedSavedIndex < savedCharacters.size())
                 ? savedCharacters.get(selectedSavedIndex).characterClass()
                 : getSelectedPlayableClass();
@@ -681,8 +681,8 @@ public class TitleScreen extends ScreenAdapter {
                 ? savedCharacters.get(selectedSavedIndex).name() + "  (Lv " + savedCharacters.get(selectedSavedIndex).level()
                   + " " + savedCharacters.get(selectedSavedIndex).characterClass().getDisplayName() + ")"
                 : ((charNameInput.isEmpty() ? "Novo Exilado" : charNameInput.toString()) + "  (Lv 1 " + previewClass.getDisplayName() + ")");
-        drawCentered(assets.getUiFont(), activeName, sw * 0.5f, stageY + stageH + 14f, new Color(0.98f, 0.88f, 0.62f, 1f));
-        drawCentered(assets.getSmallFont(), "Arraste o personagem para girar 360°", sw * 0.5f, stageY + 10f, new Color(0.72f, 0.68f, 0.58f, 0.78f));
+        drawCentered(assets.getUiFont(), activeName, sw * 0.5f, Math.min(sh - 166f, stageY + stageH + 44f), new Color(0.98f, 0.88f, 0.62f, 1f));
+        drawCentered(assets.getSmallFont(), "Arraste o personagem para girar 360°", sw * 0.5f, panelBottom + 186f, new Color(0.76f, 0.72f, 0.62f, 0.82f));
 
         // Compact Saved Exiles Roster Panel right below hero feet
         float rosterW = Math.min(480f, Math.max(300f, centerW - 12f));
