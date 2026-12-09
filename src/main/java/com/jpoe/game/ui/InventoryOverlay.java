@@ -1002,7 +1002,8 @@ public class InventoryOverlay {
 
         float lineH = 19f;
         boolean hasBaseStats = item.getMaxDamage() > 0f || item.getBonusArmor() > 0f || item.getBaseArmour() > 0f
-                || item.getBaseEvasion() > 0f || item.getBaseEnergyShield() > 0f || item.getBaseBlockChance() > 0f;
+                || item.getBaseEvasion() > 0f || item.getBaseEnergyShield() > 0f || item.getBaseBlockChance() > 0f
+                || item.getBaseFocus() > 0f;
         boolean hasReqs = item.isEquippable() && (item.getRequiredLevel() > 1 || item.getReqStr() > 0 || item.getReqDex() > 0 || item.getReqInt() > 0);
         boolean hasSockets = item.hasSockets();
 
@@ -1026,7 +1027,8 @@ public class InventoryOverlay {
 
         float lineH = 19f;
         boolean hasBaseStats = item.getMaxDamage() > 0f || item.getBonusArmor() > 0f || item.getBaseArmour() > 0f
-                || item.getBaseEvasion() > 0f || item.getBaseEnergyShield() > 0f || item.getBaseBlockChance() > 0f;
+                || item.getBaseEvasion() > 0f || item.getBaseEnergyShield() > 0f || item.getBaseBlockChance() > 0f
+                || item.getBaseFocus() > 0f;
         boolean hasReqs = item.isEquippable() && (item.getRequiredLevel() > 1 || item.getReqStr() > 0 || item.getReqDex() > 0 || item.getReqInt() > 0);
         boolean hasSockets = item.hasSockets();
 
@@ -1081,7 +1083,8 @@ public class InventoryOverlay {
             if (arm > 0f) bs.append(String.format("Armour: %.0f  ", arm));
             if (item.getBaseEvasion() > 0f) bs.append(String.format("Evasion: %.0f  ", item.getBaseEvasion()));
             if (item.getBaseEnergyShield() > 0f) bs.append(String.format("ES: %.0f  ", item.getBaseEnergyShield()));
-            if (item.getBaseBlockChance() > 0f) bs.append(String.format("Block: %.0f%%", item.getBaseBlockChance()));
+            if (item.getBaseBlockChance() > 0f) bs.append(String.format("Block: %.0f%%  ", item.getBaseBlockChance()));
+            if (item.getBaseFocus() > 0f) bs.append(String.format("Focus: +%.0f", item.getBaseFocus()));
             small.setColor(0.92f, 0.90f, 0.84f, 1f);
             small.draw(batch, bs.toString().trim(), x + 14f, cy);
             cy -= 20f;
@@ -1202,6 +1205,12 @@ public class InventoryOverlay {
         if (Math.abs(candEs - eqEs) >= 1f) {
             float d = candEs - eqEs;
             parts.add(String.format("%s%.0f ES", d >= 0 ? "+" : "", d));
+        }
+        float candFocus = candidate.getBaseFocus();
+        float eqFocus = equipped.getBaseFocus();
+        if (Math.abs(candFocus - eqFocus) >= 1f) {
+            float d = candFocus - eqFocus;
+            parts.add(String.format("%s%.0f Focus", d >= 0 ? "+" : "", d));
         }
         if (parts.isEmpty()) return "";
         return "vs Equipped: " + String.join("  |  ", parts);

@@ -439,13 +439,13 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             player.setEquippedArmor(game.getLootService().createStarterTunic());
             player.refreshClampedResources();
             player.setLife(player.getMaxLife());
-            // Seed starter Gems & Orbs in the 12x5 grid so player can socket R/G/B gems & link supports right away in [I]!
-            player.getInventoryGrid().autoAdd(game.getLootService().createSupportGem(SupportGemType.ADDED_FIRE_DAMAGE));
-            player.getInventoryGrid().autoAdd(game.getLootService().createSkillGem(SkillType.DASH));
-            player.getInventoryGrid().autoAdd(game.getLootService().createSkillGem(SkillType.FIREBOLT));
-            player.getInventoryGrid().autoAdd(game.getLootService().createSkillGem(SkillType.FROSTBOLT));
+            // Seed starter Essence Stones & Orbs in the 12x5 grid (R-G-B stones can activate Prismatic Harmony in the Starter Vest!)
+            player.getInventoryGrid().autoAdd(game.getLootService().createEssenceStone("crimson_ruby"));
+            player.getInventoryGrid().autoAdd(game.getLootService().createEssenceStone("verdant_emerald"));
+            player.getInventoryGrid().autoAdd(game.getLootService().createEssenceStone("azure_sapphire"));
             player.getInventoryGrid().autoAdd(game.getLootService().createCurrency("Orb of Transmutation", "Upgrades a Normal item to Magic"));
             player.getInventoryGrid().autoAdd(game.getLootService().createCurrency("Chromatic Orb", "Re-rolls socket colours on empty Gear"));
+            player.getInventoryGrid().autoAdd(game.getLootService().createCurrency("Orb of Fusing", "Links all sockets on Gear"));
             player.getInventoryGrid().autoAdd(game.getLootService().createCorruptionStone());
         }
         playerActor = new EntityActor3D(models.get("marauder"));
@@ -1716,8 +1716,8 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         }
 
         if (enemy.isGuaranteedCleaveGem()) {
-            spawnGroundLoot(game.getLootService().createSkillGem(SkillType.CLEAVE), enemy.getX(), enemy.getY(), true);
-            showBanner("A RED SKILL GEM DROPPED! CLICK [CLEAVE] TO SOCKET IT", 4.0f);
+            spawnGroundLoot(game.getLootService().createEssenceStone("volcanic_ember"), enemy.getX(), enemy.getY(), true);
+            showBanner("ESSENCE STONE DROPPED! OPEN [I] TO TRIGGER RESONANCES & [K] FOR SKILL CODEX", 4.5f);
         } else if (enemy.isBoss()) {
             hitStopTimer = 0.09f;
             addScreenShake(0.75f);
@@ -1761,7 +1761,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         for (Item item : game.getLootService().rollShipwreckCacheLoot()) {
             spawnGroundLoot(item, chest.getX(), chest.getY(), true);
         }
-        showBanner("SHIPWRECK CACHE!  +1 PASSIVE POINT [P]  &  [LEAP SLAM] GEM", 4.5f);
+        showBanner("SHIPWRECK CACHE!  +1 PASSIVE POINT [P]  &  ESSENCE STONES [I]", 4.5f);
     }
 
     private void spawnGroundLoot(Item item, float x, float y, boolean highValue) {
@@ -2749,7 +2749,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         } else if (paused) {
             renderOverlayDialog(hudBatch, assets, sw, sh, "PAUSED (3D ISOMETRIC)",
                     new Color(0.90f, 0.82f, 0.62f, 1f),
-                    "LMB / RMB / Q / W / E / R: Assignable Skills (Click HUD Slots to Bind!)\n[I] Inventory & Gem Sockets   |   [C] Character Sheet   |   [P] Passive Tree   |   1/2: Flasks",
+                    "LMB / RMB / Q / W / E / R: Assignable Skills (Click HUD Slots to Bind!)\n[K] Skill Codex   |   [I] Gear & Essence Sockets   |   [C] Stats   |   [P] Passives   |   [M] Areas",
                     "Press [ESC] to Resume   |   [R] Restart   |   [M] Title Screen");
         }
 

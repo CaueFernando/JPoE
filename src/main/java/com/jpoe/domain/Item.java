@@ -56,6 +56,7 @@ public class Item {
     private float baseEvasion;
     private float baseEnergyShield;
     private float baseBlockChance;
+    private float baseFocus;
     @Builder.Default
     private int maxSockets = 4;
 

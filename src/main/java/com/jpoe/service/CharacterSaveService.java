@@ -88,7 +88,7 @@ public class CharacterSaveService {
 
         String safeId = sanitizeId(characterId);
         Map<String, Object> root = new LinkedHashMap<>();
-        root.put("schemaVersion", 1);
+        root.put("schemaVersion", 2);
         root.put("characterId", safeId);
         root.put("name", name != null ? name : "Exile");
         root.put("characterClass", (charClass != null ? charClass : CharacterClass.MARAUDER).name());
@@ -107,6 +107,23 @@ public class CharacterSaveService {
             if (st != null) hotbar.put(slot.name(), st.name());
         }
         root.put("hotbar", hotbar);
+
+        // Persist Skill Codex (learned skills/supports + configured 6 active slots & their supports)
+        com.jpoe.domain.SkillCodex codex = player.getSkillCodex();
+        if (codex != null) {
+            Map<String, Object> codexMap = new LinkedHashMap<>();
+            codexMap.put("unlockedSkills", codex.getUnlockedSkills().stream().map(Enum::name).toList());
+            codexMap.put("unlockedSupports", codex.getUnlockedSupports().stream().map(Enum::name).toList());
+            List<Map<String, Object>> slotMaps = new ArrayList<>();
+            for (com.jpoe.domain.SkillCodex.ActiveSkillSlot slot : codex.getActiveSlots()) {
+                Map<String, Object> sm = new LinkedHashMap<>();
+                if (slot.getSkill() != null) sm.put("skill", slot.getSkill().name());
+                sm.put("supports", slot.getSupports().stream().map(Enum::name).toList());
+                slotMaps.add(sm);
+            }
+            codexMap.put("activeSlots", slotMaps);
+            root.put("skillCodex", codexMap);
+        }
 
         Map<String, Object> equipped = new LinkedHashMap<>();
         for (EquipmentSlot slot : EquipmentSlot.values()) {
@@ -220,6 +237,29 @@ public class CharacterSaveService {
                 player.bindSkill(HotbarSlot.valueOf(e.getKey()), SkillType.valueOf(e.getValue()));
             }
 
+            // Restore Skill Codex (if present; schemaVersion 1 saves keep default starter Codex)
+            if (root.containsKey("skillCodex") && root.get("skillCodex") instanceof Map<?, ?> rawCodex) {
+                Map<String, Object> codexMap = (Map<String, Object>) rawCodex;
+                com.jpoe.domain.SkillCodex codex = player.getSkillCodex();
+                codex.clearAll();
+                for (String s : (List<String>) codexMap.getOrDefault("unlockedSkills", List.of())) {
+                    codex.learnSkill(SkillType.valueOf(s));
+                }
+                for (String s : (List<String>) codexMap.getOrDefault("unlockedSupports", List.of())) {
+                    codex.learnSupport(SupportGemType.valueOf(s));
+                }
+                List<Map<String, Object>> slotMaps = (List<Map<String, Object>>) codexMap.getOrDefault("activeSlots", List.of());
+                for (int i = 0; i < slotMaps.size() && i < com.jpoe.domain.SkillCodex.MAX_ACTIVE_SLOTS; i++) {
+                    Map<String, Object> sm = slotMaps.get(i);
+                    if (sm.containsKey("skill") && sm.get("skill") != null) {
+                        codex.setActiveSlotSkill(i, SkillType.valueOf(String.valueOf(sm.get("skill"))));
+                        for (String supName : (List<String>) sm.getOrDefault("supports", List.of())) {
+                            codex.addSupportToSlot(i, SupportGemType.valueOf(supName));
+                        }
+                    }
+                }
+            }
+
             // Restore Active Flat-Reservation Auras (re-validated against max mana!)
             List<String> auras = (List<String>) root.getOrDefault("activeAuras", List.of());
             for (String auraId : auras) {
@@ -312,7 +352,9 @@ public class CharacterSaveService {
         m.put("baseEvasion", item.getBaseEvasion());
         m.put("baseEnergyShield", item.getBaseEnergyShield());
         m.put("baseBlockChance", item.getBaseBlockChance());
+        m.put("baseFocus", item.getBaseFocus());
         m.put("maxSockets", item.getMaxSockets());
+        if (item.getEssenceStoneId() != null) m.put("essenceStoneId", item.getEssenceStoneId());
         if (item.getGrantedSkill() != null) m.put("grantedSkill", item.getGrantedSkill().name());
         if (item.getSupportGemType() != null) m.put("supportGemType", item.getSupportGemType().name());
         if (item.getGemColor() != null) m.put("gemColor", item.getGemColor().name());
@@ -371,7 +413,9 @@ public class CharacterSaveService {
                 .baseEvasion(asFloat(m.get("baseEvasion"), 0f))
                 .baseEnergyShield(asFloat(m.get("baseEnergyShield"), 0f))
                 .baseBlockChance(asFloat(m.get("baseBlockChance"), 0f))
+                .baseFocus(asFloat(m.get("baseFocus"), 0f))
                 .maxSockets(asInt(m.get("maxSockets"), 0))
+                .essenceStoneId(m.containsKey("essenceStoneId") ? String.valueOf(m.get("essenceStoneId")) : null)
                 .grantedSkill(m.containsKey("grantedSkill") ? SkillType.valueOf(String.valueOf(m.get("grantedSkill"))) : null)
                 .supportGemType(m.containsKey("supportGemType") ? SupportGemType.valueOf(String.valueOf(m.get("supportGemType"))) : null)
                 .gemColor(m.containsKey("gemColor") ? GemColor.valueOf(String.valueOf(m.get("gemColor"))) : null);

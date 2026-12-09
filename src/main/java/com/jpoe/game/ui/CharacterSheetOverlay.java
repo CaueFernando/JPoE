@@ -311,7 +311,7 @@ public class CharacterSheetOverlay {
         small.draw(batch, "Linked Supports:", lx, cy);
         if (stats.linkedSupports().isEmpty()) {
             small.setColor(0.52f, 0.50f, 0.48f, 1f);
-            small.draw(batch, "None (link gems in [I] Gear!)", lx + 114f, cy);
+            small.draw(batch, "None (configure in [K] Skill Codex!)", lx + 114f, cy);
         } else {
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < stats.linkedSupports().size(); i++) {

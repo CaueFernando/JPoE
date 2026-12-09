@@ -122,6 +122,9 @@ public class ItemDataRegistry {
                         ModifierCondition.ALWAYS, Set.of(), null
                 ));
             }
+            int reqLv = asInt(b.get("requiredLevel"), 1);
+            float explicitFocus = asFloat(b.get("baseFocus"), -1f);
+            float resolvedFocus = explicitFocus >= 0f ? explicitFocus : computeDefaultBaseFocus(cat, reqLv);
             ItemBaseDefinition def = ItemBaseDefinition.builder()
                     .id(String.valueOf(b.get("id")))
                     .name(String.valueOf(b.get("name")))
@@ -129,7 +132,7 @@ public class ItemDataRegistry {
                     .iconKey(String.valueOf(b.getOrDefault("iconKey", "axe")))
                     .gridWidth(asInt(b.get("gridWidth"), cat.getDefaultGridWidth()))
                     .gridHeight(asInt(b.get("gridHeight"), cat.getDefaultGridHeight()))
-                    .requiredLevel(asInt(b.get("requiredLevel"), 1))
+                    .requiredLevel(reqLv)
                     .reqStr(asInt(b.get("reqStr"), 0))
                     .reqDex(asInt(b.get("reqDex"), 0))
                     .reqInt(asInt(b.get("reqInt"), 0))
@@ -141,6 +144,7 @@ public class ItemDataRegistry {
                     .baseEvasion(asFloat(b.get("baseEvasion"), 0f))
                     .baseEnergyShield(asFloat(b.get("baseEnergyShield"), 0f))
                     .baseBlockChance(asFloat(b.get("baseBlockChance"), 0f))
+                    .baseFocus(resolvedFocus)
                     .maxSockets(asInt(b.get("maxSockets"), cat.getMaxSockets()))
                     .naturalImplicits(List.copyOf(implicits))
                     .build();
@@ -327,6 +331,18 @@ public class ItemDataRegistry {
 
     public AffixDefinition pickWeighted(List<AffixDefinition> pool) {
         return pickWeighted(pool, ThreadLocalRandom.current());
+    }
+
+    private float computeDefaultBaseFocus(ItemCategory cat, int reqLv) {
+        int lv = Math.max(1, reqLv);
+        return switch (cat) {
+            case BODY_ARMOUR, TWO_HAND_SWORD, TWO_HAND_AXE, TWO_HAND_MACE, STAFF, BOW ->
+                    Math.round(12f + (lv - 1) * 0.65f);
+            case HELMET, AMULET, SHIELD, ONE_HAND_SWORD, ONE_HAND_AXE, ONE_HAND_MACE, DAGGER, WAND ->
+                    Math.round(8f + (lv - 1) * 0.40f);
+            case GLOVES, BOOTS, BELT, RING ->
+                    Math.round(5f + (lv - 1) * 0.28f);
+        };
     }
 
     private int asInt(Object o, int def) {

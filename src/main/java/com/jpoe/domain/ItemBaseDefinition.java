@@ -30,6 +30,7 @@ public class ItemBaseDefinition {
     float baseEvasion;
     float baseEnergyShield;
     float baseBlockChance;
+    float baseFocus;
     int maxSockets;
 
     @Builder.Default

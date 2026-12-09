@@ -72,6 +72,9 @@ public final class ItemModifierEvaluator {
         if (item.getBaseBlockChance() > 0f) {
             out.add(Modifier.flat(StatType.BLOCK_CHANCE, item.getBaseBlockChance(), src + ":base"));
         }
+        if (item.getBaseFocus() > 0f) {
+            out.add(Modifier.flat(StatType.FOCUS, item.getBaseFocus(), src + ":base_focus"));
+        }
 
         // 1. Natural Implicits (never amplified; skip meta-amplification markers as character stats)
         if (item.getNaturalImplicits() != null) {

@@ -128,3 +128,12 @@ corruptionImplicits:
     maxValue: 0.12
     weight: 850
     categories: [BOOTS, BELT]
+
+  - id: corrupt_focus
+    name: "Corrupted Lucidity"
+    stat: FOCUS
+    op: FLAT
+    minValue: 10
+    maxValue: 22
+    weight: 750
+    categories: [HELMET, BODY_ARMOUR, AMULET, RING, SHIELD, WAND, STAFF]

@@ -867,7 +867,7 @@ public class PoeHudRenderer {
         small.setColor(0.54f, 0.76f, 0.96f, 0.95f);
         small.draw(batch, "Click Skill Bar to Bind", qX + 2f, hintY);
         small.setColor(0.70f, 0.66f, 0.58f, 0.92f);
-        small.draw(batch, "[C] Stats  [I] Gear  [P] Tree", qX + 2f, hintY - 16f);
+        small.draw(batch, "[K] Codex  [I] Gear  [C] Stats  [P] Tree", qX + 2f, hintY - 16f);
         batch.setColor(Color.WHITE);
     }
 

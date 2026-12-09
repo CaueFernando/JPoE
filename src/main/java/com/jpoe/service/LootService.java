@@ -79,7 +79,6 @@ public class LootService {
 
     public Item createStarterClub() {
         List<ItemSocket> sockets = makeSockets(true, GemColor.RED, GemColor.RED);
-        sockets.get(0).setSocketedGem(createSkillGem(SkillType.HEAVY_STRIKE));
         return Item.builder()
                 .id(nextId())
                 .name("Driftwood Club")
@@ -91,13 +90,14 @@ public class LootService {
                 .gridHeight(3)
                 .minDamage(9f)
                 .maxDamage(15f)
+                .baseFocus(8f)
                 .sockets(sockets)
                 .redSockets(2)
                 .affixes(new ArrayList<>(List.of("10% reduced Enemy Stun Threshold")))
                 .build();
     }
 
-    /** Starter R-G-B 3-Link Exile's Vest so players can socket Red, Green (Dash) & Blue (Spell) gems right away! */
+    /** Starter R-G-B 3-Link Exile's Vest ready for Essence Stones and the Prismatic Harmony [R-G-B] Resonance! */
     public Item createStarterTunic() {
         List<ItemSocket> sockets = makeSockets(true, GemColor.RED, GemColor.GREEN, GemColor.BLUE);
         return Item.builder()
@@ -113,6 +113,7 @@ public class LootService {
                 .maxSockets(6)
                 .bonusArmor(10f)
                 .bonusLife(12f)
+                .baseFocus(14f)
                 .sockets(sockets)
                 .redSockets(3)
                 .affixes(new ArrayList<>(List.of("+12 to Maximum Life", "+10 Armour")))
@@ -132,6 +133,7 @@ public class LootService {
                 .gridHeight(3)
                 .minDamage(13f)
                 .maxDamage(22f)
+                .baseFocus(10f)
                 .attackSpeedBonus(0.08f)
                 .bonusFireMin(2f)
                 .bonusFireMax(5f)
@@ -139,6 +141,36 @@ public class LootService {
                 .redSockets(2)
                 .affixes(new ArrayList<>(List.of("+8% increased Attack Speed", "Adds 2 to 5 Fire Damage")))
                 .build();
+    }
+
+    /**
+     * Instantiates a data-driven Essence Stone from {@code data/essence_stones.yml}
+     * to socket into matching R/G/B gear sockets and activate Link Resonances.
+     */
+    public Item createEssenceStone(String stoneId) {
+        com.jpoe.domain.EssenceStoneDefinition def = SocketSystemRegistry.getDefault().getStone(stoneId);
+        if (def == null) {
+            def = SocketSystemRegistry.getDefault().getStone("crimson_ruby");
+        }
+        return Item.builder()
+                .id(nextId())
+                .name(def.getName())
+                .baseType("Essence Stone (" + def.getColor().getAttributeName() + ")")
+                .type(ItemType.ESSENCE_STONE)
+                .rarity(ItemRarity.SKILL_GEM)
+                .iconKey(def.getIconKey())
+                .essenceStoneId(def.getId())
+                .gemColor(def.getColor())
+                .gridWidth(1)
+                .gridHeight(1)
+                .affixes(new ArrayList<>(List.of(def.getLore())))
+                .build();
+    }
+
+    public Item rollRandomEssenceStone() {
+        com.jpoe.domain.EssenceStoneDefinition def =
+                SocketSystemRegistry.getDefault().pickRandomStone(ThreadLocalRandom.current());
+        return createEssenceStone(def != null ? def.getId() : "crimson_ruby");
     }
 
     public Item createSkillGem(SkillType skillType) {
@@ -288,10 +320,8 @@ public class LootService {
         List<Item> drops = new ArrayList<>();
         double roll = rng.nextDouble();
 
-        if (roll < 0.16) {
-            drops.add(rollRandomActiveSkillGem());
-        } else if (roll < 0.30) {
-            drops.add(rollRandomSupportGem());
+        if (roll < 0.28) {
+            drops.add(rollRandomEssenceStone());
         } else if (roll < 0.42) {
             drops.add(createCurrency("Scroll of Wisdom", "Identifies items in Wraeclast"));
         } else if (roll < 0.56) {
@@ -352,9 +382,9 @@ public class LootService {
 
     public List<Item> rollShipwreckCacheLoot() {
         List<Item> drops = new ArrayList<>();
-        drops.add(createSkillGem(SkillType.LEAP_SLAM));
-        drops.add(createSkillGem(SkillType.CHAIN_LIGHTNING));
-        drops.add(createSupportGem(SupportGemType.INCREASED_AREA));
+        drops.add(createEssenceStone("crimson_ruby"));
+        drops.add(createEssenceStone("verdant_emerald"));
+        drops.add(createEssenceStone("focus_prism"));
         drops.add(rollDataArmorPiece(com.jpoe.domain.ItemCategory.HELMET, ItemRarity.MAGIC, 6));
         drops.add(rollDataArmorPiece(com.jpoe.domain.ItemCategory.BOOTS, ItemRarity.MAGIC, 6));
         drops.add(rollDataAccessory(com.jpoe.domain.ItemCategory.RING, ItemRarity.RARE, 10));
@@ -389,8 +419,8 @@ public class LootService {
             drops.add(uniqueAcc);
         }
         drops.add(rollDataAccessory(com.jpoe.domain.ItemCategory.BELT, ItemRarity.RARE, 12));
-        drops.add(rollRandomActiveSkillGem());
-        drops.add(rollRandomSupportGem());
+        drops.add(rollRandomEssenceStone());
+        drops.add(createEssenceStone("focus_prism"));
         drops.add(createCurrency("Chaos Orb", "Reforges a Rare item with new random modifiers"));
         drops.add(createCorruptionStone());
         drops.add(createCurrency("Jeweller's Orb", "Reforges socket count (up to 4 on Helm/Gloves/Boots, 6 on Body Armour)"));
@@ -430,7 +460,7 @@ public class LootService {
             if (r < 0.18) {
                 drops.add(createCorruptionStone());
             } else if (r < 0.34) {
-                drops.add(rng.nextBoolean() ? rollRandomActiveSkillGem() : rollRandomSupportGem());
+                drops.add(rollRandomEssenceStone());
             } else if (r < 0.56) {
                 com.jpoe.domain.ItemCategory accCat = switch (rng.nextInt(3)) {
                     case 0 -> com.jpoe.domain.ItemCategory.RING;

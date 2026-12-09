@@ -376,3 +376,14 @@ affixes:
     weight: 600
     exclusivityGroup: skill_duration
     categories: [AMULET, BELT, HELMET, STAFF, WAND]
+
+  - id: suffix_focus
+    name: "of Focus"
+    category: SUFFIX
+    stat: FOCUS
+    op: FLAT
+    minValue: 10
+    maxValue: 26
+    weight: 700
+    exclusivityGroup: flat_focus
+    categories: [BODY_ARMOUR, HELMET, AMULET, RING, BELT, SHIELD, WAND, STAFF]

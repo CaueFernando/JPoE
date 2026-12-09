@@ -12,6 +12,7 @@ bases:
     requiredLevel: 1
     baseArmour: 14
     baseEvasion: 22
+    baseFocus: 14
     maxSockets: 6
 
   - id: chain_hauberk
@@ -47,6 +48,7 @@ bases:
     requiredLevel: 62
     reqStr: 110
     baseArmour: 220
+    baseFocus: 55
     maxSockets: 6
     implicits:
       - stat: PREFIX_MODIFIER_EFFECT
@@ -63,6 +65,7 @@ bases:
     requiredLevel: 58
     reqInt: 110
     baseEnergyShield: 145
+    baseFocus: 65
     maxSockets: 6
 
   - id: assassins_garb

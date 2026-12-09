@@ -771,8 +771,8 @@ public class TwilightStrandScreen extends ScreenAdapter {
         }
 
         if (enemy.isGuaranteedCleaveGem()) {
-            spawnGroundLoot(game.getLootService().createSkillGem(SkillType.CLEAVE), enemy.getX(), enemy.getY(), true);
-            showBanner("A RED SKILL GEM DROPPED! CLICK [CLEAVE] TO SOCKET IT", 4.0f);
+            spawnGroundLoot(game.getLootService().createEssenceStone("volcanic_ember"), enemy.getX(), enemy.getY(), true);
+            showBanner("ESSENCE STONE DROPPED! OPEN [I] TO SOCKET FOR LINK RESONANCES", 4.2f);
         } else if (enemy.isBoss()) {
             hitStopTimer = 0.09f;
             addScreenShake(22f);
