@@ -25,6 +25,7 @@ import com.jpoe.service.CombatService;
 import com.jpoe.service.CraftingService;
 import com.jpoe.service.LootService;
 import com.jpoe.service.ProgressionService;
+import com.jpoe.service.PassiveTreeService;
 import com.jpoe.service.SkillAndAuraRegistry;
 import com.jpoe.service.SocketSystemRegistry;
 import org.junit.jupiter.api.Test;
@@ -50,6 +51,7 @@ class SkillCodexAndResonanceTest {
     @Autowired private SocketSystemRegistry socketRegistry;
     @Autowired private CharacterSaveService saveService;
     @Autowired private ProgressionService progressionService;
+    @Autowired private PassiveTreeService passiveTreeService;
 
     @Test
     void focusScalesFromGearAndGracefullyDeactivatesExcessSupportsWithoutLosingConfig() {
@@ -398,5 +400,38 @@ class SkillCodexAndResonanceTest {
         assertEquals("act1_town", loaded.currentAreaId());
         assertEquals(player.getGold(), loaded.player().getGold());
         assertEquals(2, loaded.player().getStashGrid().getItems().size(), "Stash items must persist cleanly");
+    }
+
+    @Test
+    void poeSkillStacksJewellerIconAndPassiveTreeMultiSourcePathWork() {
+        // 1. Dedicated Jeweller's Orb icon key
+        Item jeweller = lootService.createCurrency("Jeweller's Orb", "Reforges socket count");
+        assertEquals("orb_jeweller", jeweller.getIconKey());
+
+        // 2. PoE Reave 4-Stage expanding AoE (1.0x -> 2.0x reach) + reset
+        Player secreto = new Player(balance, lootService.createStarterWeaponForClass(CharacterClass.SECRETO), 0f, 0f, CharacterClass.SECRETO);
+        float aoeBase = secreto.getSkillAoEMultiplier(SkillType.REAVE);
+        for (int s = 1; s <= 5; s++) {
+            secreto.addReaveStage();
+        }
+        assertEquals(4, secreto.getReaveStacks(), "Reave caps at 4 Stages");
+        assertEquals(aoeBase * 2.0f, secreto.getSkillAoEMultiplier(SkillType.REAVE), 0.01f, "4 Reave Stages must double AoE");
+        secreto.resetReaveStages();
+        assertEquals(0, secreto.getReaveStacks());
+
+        // 3. PoE Boneshatter Trauma stacks scale DPS via ModifierEngine (+10% MORE per stack)
+        Player pedreiro = new Player(balance, lootService.createStarterWeaponForClass(CharacterClass.PEDREIRO), 0f, 0f, CharacterClass.PEDREIRO);
+        float baseBoneDps = combatService.computeSkillStats(pedreiro, SkillType.BONESHATTER).estimatedDps();
+        pedreiro.addTraumaStack();
+        pedreiro.addTraumaStack();
+        pedreiro.addTraumaStack();
+        float traumaBoneDps = combatService.computeSkillStats(pedreiro, SkillType.BONESHATTER).estimatedDps();
+        assertTrue(traumaBoneDps > baseBoneDps * 1.25f, "3 Trauma stacks must grant +30% MORE Boneshatter DPS");
+
+        // 4. Multi-source BFS shortest path from allocated web to a distant Keystone
+        List<String> path = passiveTreeService.findShortestPathFromAllocated(
+                Set.of(PassiveTreeService.START_NODE_ID), "keystone_rt");
+        assertFalse(path.isEmpty(), "Must find shortest path from Pedreiro origin to Resolute Technique");
+        assertEquals("keystone_rt", path.get(path.size() - 1));
     }
 }

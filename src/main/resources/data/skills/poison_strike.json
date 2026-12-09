@@ -50,8 +50,8 @@
   ],
   "allowedWeaponsLabel": "Adagas, Espadas 1M ou Machados",
   "detailedEffects": [
-    "Converte 60% do Dano Fisico em Dano de Caos (ignora Energy Shield)",
-    "Causa 138% de dano base + 5% de Chance de Critico",
-    "Cria poca corrosiva (raio 92, 3.5s) causando dano de Caos em area"
+    "Converte 60% do dano Físico em Caos e aplica Veneno acumulável (até 12x, dano contínuo de Caos por 4s).",
+    "Cria uma poça corrosiva esmeralda no chão envenenando inimigos próximos.",
+    "Excelente com tags Chaos, Melee, Duration e suportes de Caos/Duração."
   ]
 }

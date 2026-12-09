@@ -51,8 +51,8 @@
   ],
   "allowedWeaponsLabel": "Adagas, Espadas ou Machados",
   "detailedEffects": [
-    "Teleporta instantaneamente ate o inimigo mais proximo (alcance 330)",
-    "Desfere golpe critico letal de 178% do dano da arma",
-    "Concede +14% de Chance de Critico inata e 0.22s de atordoamento"
+    "Teleporta instantaneamente para o inimigo mais próximo deixando rastros esmeralda e desferindo golpe crítico (+10% Crítico).",
+    "Mecânica PoE (Frenzy Reset): acertos Críticos ou Abates resetam a recarga para encadear teletransportes!",
+    "Aplica leve atordoamento no alvo ao emergir da fenda sombria."
   ]
 }

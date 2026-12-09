@@ -63,6 +63,10 @@ public class CombatService {
         if (player.hasKeystone(StatType.ELEMENTAL_OVERLOAD)) {
             allMods.add(Modifier.more(StatType.ELEMENTAL_DAMAGE, 0.40f, "keystone:elemental_overload"));
         }
+        // PoE Boneshatter signature Trauma scaling (+10% MORE Physical/Attack damage per active Trauma stack!)
+        if (skill == SkillType.BONESHATTER && player.getTraumaStacks() > 0) {
+            allMods.add(Modifier.more(StatType.ALL_DAMAGE, player.getTraumaStacks() * 0.10f, "buff:trauma"));
+        }
 
         DamageBreakdown breakdown;
         com.jpoe.domain.SkillDefinition sDef = skillAndAuraRegistry.getSkill(skill);

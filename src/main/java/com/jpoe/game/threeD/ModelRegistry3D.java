@@ -77,19 +77,36 @@ public class ModelRegistry3D implements Disposable {
     private final List<String> externalLoadedNames = new ArrayList<>();
 
     private Model terrainModel;
+    private Model townTerrainModel;
+    private Model coastTerrainModel;
+    private Model cavernTerrainModel;
+    private Model cathedralTerrainModel;
     private Model oceanModel;
     private Model foamModel;
+    private Model townHouseModel;
+    private Model townCampfireModel;
+    private Model townForgeModel;
+    private Model townArcaneStandModel;
+    private Model townLecternModel;
+    private Model townPalisadeModel;
+    private Model crystalClusterModel;
+    private Model cathedralColumnModel;
+    private Model cathedralCarpetModel;
     private Model gemModel;
     private Model orbModel;
     private Model fireOrbModel;
     private Model frostOrbModel;
     private Model lightningOrbModel;
+    private Model chaosOrbModel;
     private Model lightningBeamModel;
     private Model ringModel;
     private Model ringGoldModel;
     private Model ringBlueModel;
+    private Model ringEmeraldModel;
+    private Model ringVioletModel;
     private Model slashArcModel;
     private Model slashCrimsonModel;
+    private Model slashEmeraldModel;
     private Model beamModel;
     private Model bloodDropModel;
     private Model venomDropModel;
@@ -137,19 +154,36 @@ public class ModelRegistry3D implements Disposable {
         loadOrBuild("weapon_shield", 0.72f, this::buildShieldModel);
 
         terrainModel = track(buildTerrainModel(sandTileTex, map));
+        townTerrainModel = track(buildFlatBiomeTerrain(createTownCobbleTexture(), new Color(0.76f, 0.72f, 0.66f, 1f), 0.78f, map));
+        coastTerrainModel = track(buildTerrainModelWithTex(createCoastMossTexture(), new Color(0.56f, 0.62f, 0.56f, 1f), 0.72f, map));
+        cavernTerrainModel = track(buildFlatBiomeTerrain(createCavernBasaltTexture(), new Color(0.54f, 0.52f, 0.60f, 1f), 0.62f, map));
+        cathedralTerrainModel = track(buildFlatBiomeTerrain(createCathedralMarbleTexture(), new Color(0.74f, 0.70f, 0.74f, 1f), 0.42f, map));
         oceanModel = track(buildOceanModel());
         foamModel = track(buildFoamModel(map));
+        townHouseModel = track(buildTownHouseModel());
+        townCampfireModel = track(buildTownCampfireModel());
+        townForgeModel = track(buildTownForgeModel());
+        townArcaneStandModel = track(buildTownArcaneStandModel());
+        townLecternModel = track(buildTownLecternModel());
+        townPalisadeModel = track(buildTownPalisadeModel());
+        crystalClusterModel = track(buildCrystalClusterModel());
+        cathedralColumnModel = track(buildCathedralColumnModel());
+        cathedralCarpetModel = track(buildCathedralCarpetModel());
         gemModel = track(buildGemModel());
         orbModel = track(buildOrbModel());
         fireOrbModel = track(buildFireOrbModel());
         frostOrbModel = track(buildFrostOrbModel());
         lightningOrbModel = track(buildLightningOrbModel());
+        chaosOrbModel = track(buildChaosOrbModel());
         lightningBeamModel = track(buildLightningBeamModel());
         ringModel = track(buildRingModel(1f, 0.28f, 0.10f, 0.80f));
         ringGoldModel = track(buildRingModel(1f, 0.84f, 0.28f, 0.82f));
         ringBlueModel = track(buildRingModel(0.28f, 0.72f, 1.0f, 0.84f));
+        ringEmeraldModel = track(buildRingModel(0.20f, 0.96f, 0.48f, 0.86f));
+        ringVioletModel = track(buildRingModel(0.74f, 0.26f, 1.0f, 0.86f));
         slashArcModel = track(buildSlashArcModel(1.0f, 0.72f, 0.26f, 1.0f, 0.30f, 0.08f));
         slashCrimsonModel = track(buildSlashArcModel(1.0f, 0.24f, 0.14f, 0.78f, 0.06f, 0.04f));
+        slashEmeraldModel = track(buildSlashArcModel(0.28f, 1.0f, 0.56f, 0.08f, 0.64f, 0.30f));
         beamModel = track(buildLootBeamModel());
         bloodDropModel = track(buildBloodDropModel());
         venomDropModel = track(buildVenomDropModel());
@@ -1300,6 +1334,18 @@ public class ModelRegistry3D implements Disposable {
         return mb.end();
     }
 
+    private Model buildChaosOrbModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material core = pbrEmissive(0.88f, 0.42f, 1.0f, 0.80f, 0.24f, 1.0f, 0.14f);
+        Material aura = pbrTransparent(0.54f, 0.12f, 0.84f, 0.56f, 0.62f, 0.16f, 0.96f);
+        MeshPartBuilder pc = mb.part("corb_core", GL20.GL_TRIANGLES, ATTRS_PN, core);
+        SphereShapeBuilder.build(pc, 0.46f, 0.46f, 0.46f, 10, 8);
+        MeshPartBuilder pa = mb.part("corb_aura", GL20.GL_TRIANGLES, ATTRS_PN, aura);
+        SphereShapeBuilder.build(pa, 0.86f, 0.86f, 0.86f, 10, 8);
+        return mb.end();
+    }
+
     /** Crystalline ice spear pointing forward along +Z for Frostbolt! */
     private Model buildFrostOrbModel() {
         ModelBuilder mb = new ModelBuilder();
@@ -1554,6 +1600,326 @@ public class ModelRegistry3D implements Disposable {
         MeshPartBuilder p = mb.part("beam", GL20.GL_TRIANGLES, ATTRS_PN, m);
         p.setVertexTransform(new Matrix4().translate(0f, 2.2f, 0f));
         CylinderShapeBuilder.build(p, 0.18f, 4.4f, 0.18f, 8);
+        return mb.end();
+    }
+
+    // ==================== 5-BIOME PBR TERRAIN TEXTURES & 3D ARCHITECTURE ====================
+
+    private Texture trackTex(Texture t) {
+        t.setWrap(Texture.TextureWrap.Repeat, Texture.TextureWrap.Repeat);
+        t.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        externalTextures.add(t);
+        return t;
+    }
+
+    private Texture createTownCobbleTexture() {
+        int s = 256;
+        com.badlogic.gdx.graphics.Pixmap pm = new com.badlogic.gdx.graphics.Pixmap(s, s, com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888);
+        pm.setColor(0.24f, 0.21f, 0.18f, 1f);
+        pm.fill();
+        int rows = 8, cols = 6;
+        int rh = s / rows, cw = s / cols;
+        for (int r = 0; r < rows; r++) {
+            int off = (r % 2 == 0) ? 0 : cw / 2;
+            for (int c = -1; c <= cols; c++) {
+                float shade = 0.36f + ((r * 31 + c * 17) & 15) * 0.011f;
+                pm.setColor(shade * 1.06f, shade * 0.98f, shade * 0.86f, 1f);
+                pm.fillRectangle(c * cw + off + 2, r * rh + 2, cw - 4, rh - 4);
+                pm.setColor(shade * 1.18f, shade * 1.08f, shade * 0.94f, 0.55f);
+                pm.drawRectangle(c * cw + off + 3, r * rh + 3, cw - 6, rh - 6);
+            }
+        }
+        Texture t = new Texture(pm);
+        pm.dispose();
+        return trackTex(t);
+    }
+
+    private Texture createCoastMossTexture() {
+        int s = 256;
+        com.badlogic.gdx.graphics.Pixmap pm = new com.badlogic.gdx.graphics.Pixmap(s, s, com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888);
+        pm.setColor(0.18f, 0.22f, 0.19f, 1f);
+        pm.fill();
+        for (int i = 0; i < 420; i++) {
+            int x = (i * 73) % s;
+            int y = (i * 131) % s;
+            int w = 8 + (i % 18);
+            int h = 6 + ((i * 3) % 14);
+            if (i % 3 == 0) pm.setColor(0.16f, 0.28f, 0.17f, 0.65f);
+            else if (i % 3 == 1) pm.setColor(0.24f, 0.25f, 0.27f, 0.70f);
+            else pm.setColor(0.13f, 0.17f, 0.15f, 0.55f);
+            pm.fillCircle(x, y, Math.min(w, h) / 2);
+        }
+        Texture t = new Texture(pm);
+        pm.dispose();
+        return trackTex(t);
+    }
+
+    private Texture createCavernBasaltTexture() {
+        int s = 256;
+        com.badlogic.gdx.graphics.Pixmap pm = new com.badlogic.gdx.graphics.Pixmap(s, s, com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888);
+        pm.setColor(0.11f, 0.10f, 0.14f, 1f);
+        pm.fill();
+        for (int r = 0; r < 6; r++) {
+            for (int c = 0; c < 6; c++) {
+                float v = 0.16f + ((r * 19 + c * 29) & 7) * 0.014f;
+                pm.setColor(v, v * 0.94f, v * 1.12f, 1f);
+                pm.fillRectangle(c * 42 + 3, r * 42 + 3, 36, 36);
+            }
+        }
+        // Subtle glowing subterranean ember & arcane veins
+        pm.setColor(0.75f, 0.26f, 0.12f, 0.50f);
+        pm.drawLine(0, 84, 256, 86);
+        pm.setColor(0.24f, 0.66f, 0.92f, 0.42f);
+        pm.drawLine(126, 0, 128, 256);
+        Texture t = new Texture(pm);
+        pm.dispose();
+        return trackTex(t);
+    }
+
+    private Texture createCathedralMarbleTexture() {
+        int s = 256;
+        com.badlogic.gdx.graphics.Pixmap pm = new com.badlogic.gdx.graphics.Pixmap(s, s, com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888);
+        int cell = 64;
+        for (int r = 0; r < 4; r++) {
+            for (int c = 0; c < 4; c++) {
+                boolean dark = (r + c) % 2 == 0;
+                if (dark) pm.setColor(0.15f, 0.13f, 0.17f, 1f);
+                else pm.setColor(0.38f, 0.34f, 0.32f, 1f);
+                pm.fillRectangle(c * cell, r * cell, cell, cell);
+                pm.setColor(0.68f, 0.56f, 0.28f, 0.35f);
+                pm.drawRectangle(c * cell + 1, r * cell + 1, cell - 2, cell - 2);
+            }
+        }
+        Texture t = new Texture(pm);
+        pm.dispose();
+        return trackTex(t);
+    }
+
+    private Model buildFlatBiomeTerrain(Texture tileTex, Color tint, float roughness, TwilightStrandMap map) {
+        Material mat = new Material(
+                PBRTextureAttribute.createBaseColorTexture(tileTex),
+                PBRColorAttribute.createBaseColorFactor(tint),
+                PBRFloatAttribute.createMetallic(0.06f),
+                PBRFloatAttribute.createRoughness(roughness)
+        );
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        float minX = -10f;
+        float maxX = TwilightStrandMap.WORLD_WIDTH * WORLD_SCALE + 14f;
+        float minZ = -TwilightStrandMap.WORLD_HEIGHT * WORLD_SCALE - 14f;
+        float maxZ = 14f;
+        int segX = 48, segZ = 18;
+        float dx = (maxX - minX) / segX;
+        float dz = (maxZ - minZ) / segZ;
+        MeshPartBuilder p = mb.part("biome_ground", GL20.GL_TRIANGLES, ATTRS_PNT, mat);
+        float uvScale = 0.24f;
+        for (int ix = 0; ix < segX; ix++) {
+            for (int iz = 0; iz < segZ; iz++) {
+                float x0 = minX + ix * dx, x1 = x0 + dx;
+                float z0 = minZ + iz * dz, z1 = z0 + dz;
+                p.rect(
+                        new MeshPartBuilder.VertexInfo().setPos(x0, 0f, z1).setNor(0, 1, 0).setUV(x0 * uvScale, z1 * uvScale),
+                        new MeshPartBuilder.VertexInfo().setPos(x1, 0f, z1).setNor(0, 1, 0).setUV(x1 * uvScale, z1 * uvScale),
+                        new MeshPartBuilder.VertexInfo().setPos(x1, 0f, z0).setNor(0, 1, 0).setUV(x1 * uvScale, z0 * uvScale),
+                        new MeshPartBuilder.VertexInfo().setPos(x0, 0f, z0).setNor(0, 1, 0).setUV(x0 * uvScale, z0 * uvScale)
+                );
+            }
+        }
+        return mb.end();
+    }
+
+    private Model buildTerrainModelWithTex(Texture tileTex, Color tint, float roughness, TwilightStrandMap map) {
+        Material mat = new Material(
+                PBRTextureAttribute.createBaseColorTexture(tileTex),
+                PBRColorAttribute.createBaseColorFactor(tint),
+                PBRFloatAttribute.createMetallic(0.05f),
+                PBRFloatAttribute.createRoughness(roughness)
+        );
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        int segX = 64, segZ = 20;
+        float minX = -4f, maxX = TwilightStrandMap.WORLD_WIDTH * WORLD_SCALE + 8f;
+        float minZ = -TwilightStrandMap.WORLD_HEIGHT * WORLD_SCALE - 10f, maxZ = 10f;
+        float dx = (maxX - minX) / segX, dz = (maxZ - minZ) / segZ;
+        MeshPartBuilder p = mb.part("coast_ground", GL20.GL_TRIANGLES, ATTRS_PNT, mat);
+        float uvScale = 0.22f;
+        for (int ix = 0; ix < segX; ix++) {
+            for (int iz = 0; iz < segZ; iz++) {
+                float x0 = minX + ix * dx, x1 = x0 + dx;
+                float z0 = minZ + iz * dz, z1 = z0 + dz;
+                float y00 = terrainElevation(x0, z0, map), y10 = terrainElevation(x1, z0, map);
+                float y01 = terrainElevation(x0, z1, map), y11 = terrainElevation(x1, z1, map);
+                p.rect(
+                        new MeshPartBuilder.VertexInfo().setPos(x0, y01, z1).setNor(0, 1, 0).setUV(x0 * uvScale, z1 * uvScale),
+                        new MeshPartBuilder.VertexInfo().setPos(x1, y11, z1).setNor(0, 1, 0).setUV(x1 * uvScale, z1 * uvScale),
+                        new MeshPartBuilder.VertexInfo().setPos(x1, y10, z0).setNor(0, 1, 0).setUV(x1 * uvScale, z0 * uvScale),
+                        new MeshPartBuilder.VertexInfo().setPos(x0, y00, z0).setNor(0, 1, 0).setUV(x0 * uvScale, z0 * uvScale)
+                );
+            }
+        }
+        return mb.end();
+    }
+
+    private Model buildTownHouseModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material stone = pbr(0.32f, 0.29f, 0.26f, 0.05f, 0.88f);
+        Material timber = pbr(0.24f, 0.15f, 0.09f, 0.04f, 0.84f);
+        Material roof = pbr(0.18f, 0.12f, 0.11f, 0.06f, 0.80f);
+        Material windowGlow = pbrEmissive(1.0f, 0.72f, 0.26f, 0.95f, 0.58f, 0.14f, 0.20f);
+
+        MeshPartBuilder w = mb.part("th_wall", GL20.GL_TRIANGLES, ATTRS_PN, stone);
+        BoxShapeBuilder.build(w, 0f, 1.8f, 0f, 5.4f, 3.6f, 3.8f);
+        MeshPartBuilder t = mb.part("th_timber", GL20.GL_TRIANGLES, ATTRS_PN, timber);
+        BoxShapeBuilder.build(t, -2.72f, 1.8f, 1.92f, 0.28f, 3.7f, 0.28f);
+        BoxShapeBuilder.build(t, 2.72f, 1.8f, 1.92f, 0.28f, 3.7f, 0.28f);
+        BoxShapeBuilder.build(t, 0f, 3.5f, 1.92f, 5.6f, 0.28f, 0.26f);
+        BoxShapeBuilder.build(t, 0f, 1.15f, 1.94f, 1.25f, 2.3f, 0.16f); // Door
+        MeshPartBuilder win = mb.part("th_win", GL20.GL_TRIANGLES, ATTRS_PN, windowGlow);
+        BoxShapeBuilder.build(win, -1.55f, 2.15f, 1.94f, 0.92f, 0.92f, 0.12f);
+        BoxShapeBuilder.build(win, 1.55f, 2.15f, 1.94f, 0.92f, 0.92f, 0.12f);
+        MeshPartBuilder r = mb.part("th_roof", GL20.GL_TRIANGLES, ATTRS_PN, roof);
+        r.setVertexTransform(new Matrix4().translate(0f, 4.7f, 0f).rotate(Vector3.Y, 45f));
+        ConeShapeBuilder.build(r, 8.2f, 2.4f, 6.2f, 4);
+        return mb.end();
+    }
+
+    private Model buildTownCampfireModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material stone = pbr(0.28f, 0.27f, 0.26f, 0.05f, 0.90f);
+        Material logM = pbr(0.22f, 0.13f, 0.08f, 0.04f, 0.88f);
+        Material fire = pbrEmissive(1.0f, 0.56f, 0.12f, 1.0f, 0.48f, 0.08f, 0.18f);
+        MeshPartBuilder st = mb.part("cf_stones", GL20.GL_TRIANGLES, ATTRS_PN, stone);
+        for (int i = 0; i < 10; i++) {
+            float a = (i / 10f) * MathUtils.PI2;
+            st.setVertexTransform(new Matrix4().translate(MathUtils.cos(a) * 0.95f, 0.16f, MathUtils.sin(a) * 0.95f));
+            SphereShapeBuilder.build(st, 0.42f, 0.30f, 0.42f, 7, 6);
+        }
+        MeshPartBuilder lg = mb.part("cf_logs", GL20.GL_TRIANGLES, ATTRS_PN, logM);
+        lg.setVertexTransform(new Matrix4().translate(0f, 0.22f, 0f).rotate(Vector3.Z, 78f));
+        CylinderShapeBuilder.build(lg, 0.18f, 1.35f, 0.18f, 7);
+        lg.setVertexTransform(new Matrix4().translate(0f, 0.24f, 0f).rotate(Vector3.Y, 65f).rotate(Vector3.Z, 78f));
+        CylinderShapeBuilder.build(lg, 0.18f, 1.35f, 0.18f, 7);
+        MeshPartBuilder fl = mb.part("cf_fire", GL20.GL_TRIANGLES, ATTRS_PN, fire);
+        fl.setVertexTransform(new Matrix4().translate(0f, 0.72f, 0f));
+        ConeShapeBuilder.build(fl, 0.95f, 1.25f, 0.95f, 8);
+        return mb.end();
+    }
+
+    private Model buildTownForgeModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material stone = pbr(0.24f, 0.22f, 0.22f, 0.08f, 0.88f);
+        Material iron = pbr(0.18f, 0.19f, 0.22f, 0.82f, 0.44f);
+        Material coal = pbrEmissive(1.0f, 0.32f, 0.06f, 1.0f, 0.28f, 0.04f, 0.22f);
+        MeshPartBuilder s = mb.part("fg_stone", GL20.GL_TRIANGLES, ATTRS_PN, stone);
+        BoxShapeBuilder.build(s, 0f, 0.75f, 0f, 2.2f, 1.5f, 1.5f);
+        BoxShapeBuilder.build(s, -0.4f, 2.2f, -0.45f, 1.1f, 2.2f, 0.7f); // Chimney
+        MeshPartBuilder c = mb.part("fg_coal", GL20.GL_TRIANGLES, ATTRS_PN, coal);
+        BoxShapeBuilder.build(c, 0.2f, 1.54f, 0.05f, 1.25f, 0.22f, 0.85f);
+        MeshPartBuilder a = mb.part("fg_anvil", GL20.GL_TRIANGLES, ATTRS_PN, iron);
+        BoxShapeBuilder.build(a, 1.75f, 0.42f, 0.55f, 0.56f, 0.84f, 0.46f);
+        BoxShapeBuilder.build(a, 1.75f, 0.92f, 0.55f, 0.95f, 0.26f, 0.44f);
+        return mb.end();
+    }
+
+    private Model buildTownArcaneStandModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material wood = pbr(0.26f, 0.16f, 0.10f, 0.05f, 0.82f);
+        Material cloth = pbr(0.34f, 0.12f, 0.48f, 0.08f, 0.78f);
+        Material orb = pbrEmissive(0.42f, 0.82f, 1.0f, 0.36f, 0.76f, 1.0f, 0.14f);
+        MeshPartBuilder w = mb.part("as_wood", GL20.GL_TRIANGLES, ATTRS_PN, wood);
+        BoxShapeBuilder.build(w, 0f, 0.55f, 0f, 2.1f, 1.1f, 1.0f);
+        MeshPartBuilder cl = mb.part("as_cloth", GL20.GL_TRIANGLES, ATTRS_PN, cloth);
+        BoxShapeBuilder.build(cl, 0f, 1.12f, 0f, 2.18f, 0.08f, 1.08f);
+        MeshPartBuilder ob = mb.part("as_orb", GL20.GL_TRIANGLES, ATTRS_PN, orb);
+        ob.setVertexTransform(new Matrix4().translate(0f, 1.48f, 0f));
+        SphereShapeBuilder.build(ob, 0.52f, 0.52f, 0.52f, 12, 10);
+        return mb.end();
+    }
+
+    private Model buildTownLecternModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material stone = pbr(0.30f, 0.29f, 0.32f, 0.08f, 0.82f);
+        Material tome = pbrEmissive(0.95f, 0.76f, 0.28f, 0.78f, 0.56f, 0.16f, 0.25f);
+        MeshPartBuilder s = mb.part("lc_stone", GL20.GL_TRIANGLES, ATTRS_PN, stone);
+        BoxShapeBuilder.build(s, 0f, 0.15f, 0f, 1.1f, 0.30f, 1.1f);
+        BoxShapeBuilder.build(s, 0f, 0.75f, 0f, 0.55f, 1.0f, 0.55f);
+        BoxShapeBuilder.build(s, 0f, 1.30f, 0f, 0.95f, 0.18f, 0.72f);
+        MeshPartBuilder t = mb.part("lc_tome", GL20.GL_TRIANGLES, ATTRS_PN, tome);
+        BoxShapeBuilder.build(t, 0f, 1.46f, 0f, 0.68f, 0.14f, 0.48f);
+        return mb.end();
+    }
+
+    private Model buildTownPalisadeModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material wood = pbr(0.24f, 0.16f, 0.10f, 0.04f, 0.88f);
+        MeshPartBuilder w = mb.part("pal_wood", GL20.GL_TRIANGLES, ATTRS_PN, wood);
+        for (int i = -3; i <= 3; i++) {
+            float x = i * 0.52f;
+            w.setVertexTransform(new Matrix4().translate(x, 1.35f, 0f));
+            CylinderShapeBuilder.build(w, 0.42f, 2.7f, 0.42f, 7);
+            w.setVertexTransform(new Matrix4().translate(x, 2.95f, 0f));
+            ConeShapeBuilder.build(w, 0.44f, 0.55f, 0.44f, 7);
+        }
+        w.setVertexTransform(new Matrix4());
+        BoxShapeBuilder.build(w, 0f, 1.0f, 0.22f, 3.8f, 0.24f, 0.16f);
+        BoxShapeBuilder.build(w, 0f, 2.0f, 0.22f, 3.8f, 0.24f, 0.16f);
+        return mb.end();
+    }
+
+    private Model buildCrystalClusterModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material crys = pbrEmissive(0.28f, 0.82f, 1.0f, 0.24f, 0.74f, 0.98f, 0.15f);
+        Material baseRock = pbr(0.14f, 0.12f, 0.18f, 0.08f, 0.86f);
+        MeshPartBuilder r = mb.part("cr_rock", GL20.GL_TRIANGLES, ATTRS_PN, baseRock);
+        r.setVertexTransform(new Matrix4().translate(0f, 0.45f, 0f));
+        ConeShapeBuilder.build(r, 2.1f, 0.95f, 2.0f, 7);
+        MeshPartBuilder c = mb.part("cr_crys", GL20.GL_TRIANGLES, ATTRS_PN, crys);
+        c.setVertexTransform(new Matrix4().translate(0f, 1.55f, 0f));
+        ConeShapeBuilder.build(c, 0.65f, 2.6f, 0.65f, 6);
+        c.setVertexTransform(new Matrix4().translate(0.55f, 1.15f, 0.30f).rotate(Vector3.Z, -22f));
+        ConeShapeBuilder.build(c, 0.48f, 1.9f, 0.48f, 6);
+        c.setVertexTransform(new Matrix4().translate(-0.50f, 1.05f, -0.25f).rotate(Vector3.Z, 26f));
+        ConeShapeBuilder.build(c, 0.44f, 1.7f, 0.44f, 6);
+        return mb.end();
+    }
+
+    private Model buildCathedralColumnModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material marble = pbr(0.32f, 0.30f, 0.34f, 0.10f, 0.55f);
+        Material gold = pbrEmissive(0.84f, 0.68f, 0.26f, 0.16f, 0.12f, 0.03f, 0.32f);
+        Material banner = pbr(0.56f, 0.06f, 0.08f, 0.06f, 0.82f);
+        MeshPartBuilder m = mb.part("cc_marble", GL20.GL_TRIANGLES, ATTRS_PN, marble);
+        BoxShapeBuilder.build(m, 0f, 0.35f, 0f, 1.65f, 0.70f, 1.65f);
+        m.setVertexTransform(new Matrix4().translate(0f, 3.2f, 0f));
+        CylinderShapeBuilder.build(m, 1.15f, 5.2f, 1.15f, 10);
+        m.setVertexTransform(new Matrix4());
+        BoxShapeBuilder.build(m, 0f, 5.8f, 0f, 1.75f, 0.55f, 1.75f);
+        MeshPartBuilder g = mb.part("cc_gold", GL20.GL_TRIANGLES, ATTRS_PN, gold);
+        BoxShapeBuilder.build(g, 0f, 0.76f, 0f, 1.45f, 0.18f, 1.45f);
+        BoxShapeBuilder.build(g, 0f, 5.45f, 0f, 1.50f, 0.20f, 1.50f);
+        MeshPartBuilder b = mb.part("cc_banner", GL20.GL_TRIANGLES, ATTRS_PN, banner);
+        BoxShapeBuilder.build(b, 0f, 3.2f, 0.65f, 0.65f, 2.8f, 0.08f);
+        return mb.end();
+    }
+
+    private Model buildCathedralCarpetModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material red = pbr(0.52f, 0.05f, 0.07f, 0.06f, 0.86f);
+        Material gold = pbr(0.82f, 0.66f, 0.24f, 0.55f, 0.42f);
+        MeshPartBuilder r = mb.part("cp_red", GL20.GL_TRIANGLES, ATTRS_PN, red);
+        BoxShapeBuilder.build(r, 0f, 0.025f, 0f, 92f, 0.04f, 4.2f);
+        MeshPartBuilder g = mb.part("cp_gold", GL20.GL_TRIANGLES, ATTRS_PN, gold);
+        BoxShapeBuilder.build(g, 0f, 0.030f, 2.02f, 92f, 0.04f, 0.22f);
+        BoxShapeBuilder.build(g, 0f, 0.030f, -2.02f, 92f, 0.04f, 0.22f);
         return mb.end();
     }
 

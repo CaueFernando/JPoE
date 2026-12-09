@@ -50,8 +50,8 @@
   ],
   "allowedWeaponsLabel": "Adagas, Espadas ou Machados",
   "detailedEffects": [
-    "Desfere 2 golpes ultrarrapidos consecutivos (88% cada = 176% total)",
-    "Concede +8% de Chance de Acerto Critico inata",
-    "Escala extremamente bem com Velocidade de Ataque e Critico"
+    "Desfere 2 golpes físicos ultra-rápidos em sequência com +5% de Chance de Crítico.",
+    "Mecânica PoE (Sangramento): aplica Sangramento (4s) e causa +35% MAIS Dano contra alvos sangrando!",
+    "Escalona excepcionalmente bem com Velocidade de Ataque e Empunhadura Dupla."
   ]
 }

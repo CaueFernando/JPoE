@@ -51,8 +51,8 @@
   ],
   "allowedWeaponsLabel": "Clavas, Machados ou Cajados",
   "detailedEffects": [
-    "Golpe concentrado devastador de 188% de dano fisico (+4% Crit)",
-    "Ao acertar, detona uma onda de choque secundaria em raio 135",
-    "Atordoamento pesado de 0.60s no alvo principal"
+    "Mecânica PoE (Trauma): cada impacto concede +1 acúmulo de Trauma (até 10x, 6s) dando +10% MAIS Dano por acúmulo.",
+    "Recuo físico próprio mitigado pela sua Armadura — recompensa builds tanques de Força!",
+    "Libera onda de choque sísmica crescente em área e atordoa os inimigos atingidos."
   ]
 }

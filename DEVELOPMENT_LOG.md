@@ -240,3 +240,25 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Redesigned `[K]` `SkillCodexOverlay` with left-side visual Active Skill Chains (56×56 icon + 5 connected support nodes + weapon compatibility alerts) and right-side full detail card (weapon rules, live DPS/Mana/CD/Crit/AoE, Portuguese effect bullets, Focus slots, and Cleide Gold shop).
 - **Tests:** Added `act1TownSafeZoneSkillWeaponRulesGoldAndStashPersistCleanly` in `SkillCodexAndResonanceTest`; `mvn -o package` -> **BUILD SUCCESS**, **32/32 passing**.
 - **Manual Validation Needed:** Visual verification in-game of *Vila do Ednaldo* layout (3D NPCs José/Amanda/Cleide + Stash scale & facing), `TownVendorOverlay`, `StashOverlay`, `[M]` Waypoint 5-area layout, and the redesigned Torchlight-style `[K]` Skill Codex.
+
+
+### 2026-12-09 — PoE Skill Mechanics (Reave Stages, Trauma, Bleed/Poison, Flicker Reset), Upgraded 3D VFX, PoE Celestial Passive Tree, 4 New Orb Icons & 5 Distinct 3D Biome Maps
+- **4 High-Res Currency Orb Icons (`GameAssets.java`, `LootService.java`, `assets/textures/icons/`):**
+  - Sliced and wired `icon_orb_trans.png`, `icon_orb_chrom.png`, `icon_orb_fusing.png`, and dedicated `icon_orb_jeweller.png` (`orb_jeweller`).
+- **PoE Signature Skill Mechanics, Tag-Driven Stats & Upgraded 3D VFX (`Player`, `Enemy`, `CombatService`, `ModelRegistry3D`, `TwilightStrand3DScreen`, `PoeHudRenderer`):**
+  - **Hold-to-Attack/Channel** on `RMB, Q, W, E, R, SPACE`.
+  - **Reave (4-Stage Expanding AoE):** stacks 1..4 stages (+25% MORE AoE/stage up to 200% reach), renders layered emerald crescent energy waves (`slashEmeraldModel` + `ringEmeraldModel`), displays `RVx` HUD buff badge, and resets when casting other offensive skills.
+  - **Boneshatter (Trauma Stacks 1..10):** +10% MORE Damage per Trauma stack + Armour-mitigated Physical recoil + expanding seismic crater + `TRx` HUD buff badge.
+  - **Double Strike (Bleed + +35% MORE vs Bleeding), Poison Strike (Stacking Chaos Poison DoT), Flicker Strike (Frenzy Cooldown Reset on Crit/Kill + emerald afterimage trail), Wild Strike (Fire Nova / 3 Fanned Cold Waves / 4-Jump Lightning Arc), Chaos Bolt (`chaosOrbModel` + `ringVioletModel`).**
+  - Made `getSkillAttackSpeedMultiplier`, `getSkillCritChance`, and `getSkillCritMultiplier` pass `skill.getTags()` into `ModifierEngine`, and added color-coded `SkillTag` pill tooltips on the bottom HUD hotbar.
+- **PoE-Faithful Celestial Passive Skill Tree (`PassiveTreeService`, `PassiveTreeOverlay`):**
+  - Added multi-source BFS `findShortestPathFromAllocated(...)` for live cyan-gold shortest-path preview on hover and **One-Click Multi-Node Path Allocation**.
+  - Added engraved concentric golden astrolabe rings, 3-sector STR/DEX/INT nebula glows, twinkling starfield, automatic Cluster Wheel orbital halos, octagonal Keystones & double-ring Notables, Left-Drag panning, quick sector jump buttons (`PED`, `SEC`, `MAC`), and a live **Keyword Search Bar** pulsing crimson-gold beacons on all matching nodes.
+- **5 Distinct 3D Biome Maps (`ModelRegistry3D`, `TwilightStrand3DScreen`):**
+  - Added 4 seamless procedural PBR ground textures & 9 architectural 3D prop models (`townHouse`, `townCampfire`, `townForge`, `townArcaneStand`, `townLectern`, `townPalisade`, `crystalCluster`, `cathedralColumn`, `cathedralCarpet`) with dynamic `rebuildBiomeEnvironment(areaId)`:
+    - **`act1_town` (*Vila do Ednaldo*):** Medieval cobblestone plaza, timber houses, palisade courtyard, campfire, José's Forge, Amanda's Arcane Stand, Cleide's Lectern, warm golden dusk lighting, rising embers (zero beach/ocean/rain!).
+    - **`twilight_strand`:** Stormy shipwreck beach, surf, rain & lightning.
+    - **`the_coast`:** Mossy cliffstone crags, weathered stone ruins, storm-teal coastal mist.
+    - **`caverns_of_wrath`:** Cracked obsidian basalt dungeon, 18 glowing cyan crystal clusters, violet-crimson fog & floating crystal dust.
+    - **`cathedral_sanctum`:** Gothic checkered marble nave, royal crimson carpet runner, fluted marble columns, gold braziers & blood-moon fog.
+- **Manual Validation Needed:** Visual inspection of all 5 3D biomes via `[M]` Waypoint / `[T]` Town Portal, Reave 4-Stage & Boneshatter Trauma combat feel, and the PoE Passive Tree `[P]` search & shortest-path allocation.

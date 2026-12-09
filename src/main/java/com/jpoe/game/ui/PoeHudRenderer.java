@@ -310,25 +310,44 @@ public class PoeHudRenderer {
             }
         }
 
-        // Active Aura Buff Bar above the center Gothic Crest (matching Image 1's buff row!)
-        if (!player.getActiveAuraIds().isEmpty()) {
+        // Active Aura & PoE Skill Stack Buff Bar above the center Gothic Crest (Reave Stages, Trauma, Auras!)
+        {
             var reg = com.jpoe.service.SkillAndAuraRegistry.getDefault();
-            int count = player.getActiveAuraIds().size();
-            float badgeSz = 34f * s;
-            float gap = 6f * s;
-            float totalW = count * badgeSz + (count - 1) * gap;
-            float bx = (sw - totalW) * 0.5f;
-            float by = hudY + hudH * 0.88f;
-            int idx = 0;
-            for (String auraId : player.getActiveAuraIds()) {
-                var aura = reg.getAura(auraId);
-                if (aura == null) continue;
-                float ax = bx + idx * (badgeSz + gap);
-                drawBorderedRect(batch, assets, ax, by, badgeSz, badgeSz,
-                        aura.getGemColor().getFillColor(), new Color(0.94f, 0.80f, 0.42f, 0.98f), 1.6f);
-                String abbr = aura.getName().length() >= 3 ? aura.getName().substring(0, 3).toUpperCase() : aura.getName().toUpperCase();
-                drawCenteredText(batch, small, abbr, ax + badgeSz * 0.5f, by + badgeSz * 0.64f, Color.WHITE);
-                idx++;
+            int extraBuffs = (player.getReaveStacks() > 0 ? 1 : 0) + (player.getTraumaStacks() > 0 ? 1 : 0);
+            int count = player.getActiveAuraIds().size() + extraBuffs;
+            if (count > 0) {
+                float badgeSz = 36f * s;
+                float gap = 6f * s;
+                float totalW = count * badgeSz + (count - 1) * gap;
+                float bx = (sw - totalW) * 0.5f;
+                float by = hudY + hudH * 0.88f;
+                int idx = 0;
+                if (player.getReaveStacks() > 0) {
+                    float ax = bx + idx * (badgeSz + gap);
+                    drawBorderedRect(batch, assets, ax, by, badgeSz, badgeSz,
+                            new Color(0.08f, 0.36f, 0.22f, 0.96f), new Color(0.32f, 1.0f, 0.58f, 1f), 1.8f);
+                    drawCenteredText(batch, small, "RV" + player.getReaveStacks(), ax + badgeSz * 0.5f, by + badgeSz * 0.68f, new Color(0.62f, 1f, 0.78f, 1f));
+                    drawCenteredText(batch, small, String.format("%.1fs", player.getReaveStackTimer()), ax + badgeSz * 0.5f, by + 11f * s, Color.WHITE);
+                    idx++;
+                }
+                if (player.getTraumaStacks() > 0) {
+                    float ax = bx + idx * (badgeSz + gap);
+                    drawBorderedRect(batch, assets, ax, by, badgeSz, badgeSz,
+                            new Color(0.42f, 0.10f, 0.08f, 0.96f), new Color(1.0f, 0.52f, 0.24f, 1f), 1.8f);
+                    drawCenteredText(batch, small, "TR" + player.getTraumaStacks(), ax + badgeSz * 0.5f, by + badgeSz * 0.68f, new Color(1f, 0.76f, 0.50f, 1f));
+                    drawCenteredText(batch, small, String.format("%.1fs", player.getTraumaStackTimer()), ax + badgeSz * 0.5f, by + 11f * s, Color.WHITE);
+                    idx++;
+                }
+                for (String auraId : player.getActiveAuraIds()) {
+                    var aura = reg.getAura(auraId);
+                    if (aura == null) continue;
+                    float ax = bx + idx * (badgeSz + gap);
+                    drawBorderedRect(batch, assets, ax, by, badgeSz, badgeSz,
+                            aura.getGemColor().getFillColor(), new Color(0.94f, 0.80f, 0.42f, 0.98f), 1.6f);
+                    String abbr = aura.getName().length() >= 3 ? aura.getName().substring(0, 3).toUpperCase() : aura.getName().toUpperCase();
+                    drawCenteredText(batch, small, abbr, ax + badgeSz * 0.5f, by + badgeSz * 0.64f, Color.WHITE);
+                    idx++;
+                }
             }
         }
 
@@ -347,6 +366,19 @@ public class PoeHudRenderer {
             float sx = slotStartX + i * (slotSize + slotGap);
             skillSlotRects.get(slot).set(sx, slotY, slotSize, slotSize);
             drawAssignableSkillSlot(batch, assets, sx, slotY, slotSize, slot, player, stateTime);
+        }
+        // Rich PoE Hover Tooltip with Color-Coded SkillTags on Hotbar Slots!
+        if (openPickerSlot == null) {
+            for (HotbarSlot slot : slots) {
+                Rectangle r = skillSlotRects.get(slot);
+                if (r.contains(mx, my)) {
+                    SkillType bound = player.getBoundSkill(slot);
+                    if (bound != null && bound != SkillType.MOVE_ONLY) {
+                        renderHotbarSkillTagTooltip(batch, assets, bound, player, r.x + r.width * 0.5f, r.y + r.height + 10f);
+                    }
+                    break;
+                }
+            }
         }
 
         // 7. 5-Flask Belt Rack inside the sculpted flask trough (x = 410..614, y_top = 160..226)
@@ -500,6 +532,67 @@ public class PoeHudRenderer {
                 new Color(0.05f, 0.045f, 0.05f, 0.96f), new Color(0.86f, 0.72f, 0.38f, 0.96f), 1.2f);
         small.setColor(0.98f, 0.90f, 0.64f, 1f);
         small.draw(batch, label, tx + 7f, ty + 15.5f);
+        batch.setColor(Color.WHITE);
+    }
+
+    private void renderHotbarSkillTagTooltip(SpriteBatch batch, GameAssets assets, SkillType skill, Player player, float cx, float bottomY) {
+        var def = com.jpoe.service.SkillAndAuraRegistry.getDefault().getSkill(skill);
+        BitmapFont ui = assets.getUiFont();
+        BitmapFont small = assets.getSmallFont();
+
+        String title = def != null ? def.getName() : skill.getDisplayName();
+        String weaponLine = (def != null && def.getAllowedWeaponsLabel() != null)
+                ? "Armas: " + def.getAllowedWeaponsLabel()
+                : "Armas: Qualquer";
+        String costLine = String.format("Mana: %.0f  |  Recarga: %.2fs  |  Área: %.0f%%",
+                player.getSkillManaCost(skill), player.getSkillMaxCooldown(skill), player.getSkillAoEMultiplier(skill) * 100f);
+        String effectLine = (def != null && !def.getDetailedEffects().isEmpty())
+                ? def.getDetailedEffects().get(0)
+                : (def != null && def.getDescription() != null ? def.getDescription() : "");
+
+        float tw = 350f;
+        float th = 108f;
+        float sw = Gdx.graphics.getWidth();
+        float tx = MathUtils.clamp(cx - tw * 0.5f, 12f, sw - tw - 12f);
+        float ty = bottomY;
+
+        drawBorderedRect(batch, assets, tx, ty, tw, th,
+                new Color(0.045f, 0.042f, 0.055f, 0.96f), new Color(0.84f, 0.68f, 0.36f, 0.98f), 1.6f);
+
+        ui.setColor(0.98f, 0.88f, 0.56f, 1f);
+        ui.draw(batch, title, tx + 10f, ty + th - 9f);
+
+        // Color-coded PoE SkillTag pills row!
+        float pillX = tx + 10f;
+        float pillY = ty + th - 48f;
+        for (com.jpoe.domain.SkillTag tag : skill.getTags()) {
+            String tLabel = tag.name();
+            layout.setText(small, tLabel);
+            float pw = layout.width + 10f;
+            if (pillX + pw > tx + tw - 8f) break;
+            Color tc = switch (tag) {
+                case FIRE -> new Color(0.75f, 0.22f, 0.08f, 0.92f);
+                case COLD -> new Color(0.12f, 0.45f, 0.72f, 0.92f);
+                case LIGHTNING -> new Color(0.24f, 0.42f, 0.82f, 0.92f);
+                case CHAOS -> new Color(0.48f, 0.14f, 0.68f, 0.92f);
+                case PHYSICAL, MELEE -> new Color(0.46f, 0.18f, 0.14f, 0.92f);
+                case AREA, PROJECTILE, CHANNELING -> new Color(0.14f, 0.44f, 0.28f, 0.92f);
+                case SPELL -> new Color(0.18f, 0.28f, 0.62f, 0.92f);
+                default -> new Color(0.22f, 0.20f, 0.24f, 0.92f);
+            };
+            drawBorderedRect(batch, assets, pillX, pillY, pw, 16f, tc, new Color(0.85f, 0.78f, 0.58f, 0.75f), 1f);
+            small.setColor(Color.WHITE);
+            small.draw(batch, tLabel, pillX + 5f, pillY + 12.5f);
+            pillX += pw + 4f;
+        }
+
+        small.setColor(0.76f, 0.88f, 1.0f, 0.96f);
+        small.draw(batch, costLine, tx + 10f, ty + 46f);
+        small.setColor(0.88f, 0.78f, 0.58f, 0.95f);
+        small.draw(batch, weaponLine, tx + 10f, ty + 30f);
+        small.setColor(0.84f, 0.86f, 0.82f, 0.95f);
+        if (effectLine.length() > 54) effectLine = effectLine.substring(0, 51) + "...";
+        small.draw(batch, effectLine, tx + 10f, ty + 14f);
         batch.setColor(Color.WHITE);
     }
 

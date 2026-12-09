@@ -109,6 +109,7 @@ public class GameAssets implements Disposable {
     private Texture iconOrbChaosTex;
     private Texture iconOrbChromTex;
     private Texture iconOrbFusingTex;
+    private Texture iconOrbJewellerTex;
 
     // Fonts
     private BitmapFont titleFont;
@@ -203,6 +204,7 @@ public class GameAssets implements Disposable {
         iconOrbChaosTex = loadExternalOrFallback("assets/textures/icons/icon_orb_chaos.png", () -> createSkillIcon(new Color(0.84f, 0.64f, 0.30f, 1f), 1));
         iconOrbChromTex = loadExternalOrFallback("assets/textures/icons/icon_orb_chrom.png", () -> createSkillIcon(new Color(0.75f, 0.55f, 0.85f, 1f), 1));
         iconOrbFusingTex = loadExternalOrFallback("assets/textures/icons/icon_orb_fusing.png", () -> createSkillIcon(new Color(0.88f, 0.78f, 0.52f, 1f), 1));
+        iconOrbJewellerTex = loadExternalOrFallback("assets/textures/icons/icon_orb_jeweller.png", () -> createSkillIcon(new Color(0.92f, 0.76f, 0.34f, 1f), 1));
 
         loadFonts();
         sounds = new ProceduralSoundBank();
@@ -305,6 +307,7 @@ public class GameAssets implements Disposable {
             case "orb_chaos" -> iconOrbChaosTex;
             case "orb_chrom" -> iconOrbChromTex;
             case "orb_fusing" -> iconOrbFusingTex;
+            case "orb_jeweller" -> iconOrbJewellerTex;
             default -> resolveDynamicIcon(iconKey);
         };
     }

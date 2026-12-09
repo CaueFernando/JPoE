@@ -337,7 +337,8 @@ public class LootService {
         else if (name.contains("Transmutation")) icon = "orb_trans";
         else if (name.contains("Augmentation") || name.contains("Annulment") || name.contains("Scouring")) icon = "orb_aug";
         else if (name.contains("Chromatic")) icon = "orb_chrom";
-        else if (name.contains("Fusing") || name.contains("Jeweller")) icon = "orb_fusing";
+        else if (name.contains("Jeweller")) icon = "orb_jeweller";
+        else if (name.contains("Fusing")) icon = "orb_fusing";
 
         return Item.builder()
                 .id(nextId())

@@ -50,8 +50,8 @@
   ],
   "allowedWeaponsLabel": "Adagas, Espadas 1M ou Machados",
   "detailedEffects": [
-    "Corte em leque largo de 132 graus com alcance longo (172)",
-    "Causa 142% de dano fisico em area + 4% de Chance de Critico",
-    "Excelente limpeza de grupos rapidos de monstros"
+    "Mecânica PoE (Estágios 1–4): segure para acumular até 4 Estágios (+25% MAIS Área por estágio, até 200% de alcance!).",
+    "Dispara ondas crescentes de energia esmeralda em camadas proporcionais ao estágio atual.",
+    "Usar outra habilidade ofensiva reseta os Estágios de Reave (skills de movimento preservam)."
   ]
 }

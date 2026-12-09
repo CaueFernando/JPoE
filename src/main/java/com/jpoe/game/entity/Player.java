@@ -77,6 +77,12 @@ public class Player {
     private final Map<HotbarSlot, SkillType> hotbarBindings = new EnumMap<>(HotbarSlot.class);
     private final Map<SkillType, Float> skillCooldowns = new EnumMap<>(SkillType.class);
 
+    // PoE Signature Skill Stack Buffs (Reave Stages 0..4, Boneshatter Trauma 0..10)
+    private int reaveStacks = 0;
+    private float reaveStackTimer = 0f;
+    private int traumaStacks = 0;
+    private float traumaStackTimer = 0f;
+
     // Leap Slam & Dash movement states
     private boolean leaping;
     private float leapStartX;
@@ -714,13 +720,36 @@ public class Player {
 
     public float getSkillAttackSpeedMultiplier(SkillType skill) {
         SkillSupportSummary sup = getSupportSummary(skill);
-        float base = (skill != null && skill.isSpell()) ? getTotalCastSpeedMultiplier() : getTotalAttackSpeedMultiplier();
+        ModifierContext ctx = buildModifierContext(skill != null ? skill.getTags() : Set.of());
+        List<Modifier> mods = collectAllModifiers();
+        StatType speedStat = (skill != null && skill.isSpell()) ? StatType.CAST_SPEED : StatType.ATTACK_SPEED;
+        float base = Math.max(0.25f, modifierEngine.evaluate(speedStat, 1f, mods, ctx));
         return base + sup.increasedAttackSpeed();
     }
 
     public float getSkillAoEMultiplier(SkillType skill) {
         float globalAoe = modifierEngine.evaluate(StatType.AREA_OF_EFFECT, 1f, collectAllModifiers(), buildModifierContext(skill != null ? skill.getTags() : Set.of()));
-        return Math.max(0.4f, globalAoe * getSupportSummary(skill).aoeRadiusMultiplier());
+        float mult = globalAoe * getSupportSummary(skill).aoeRadiusMultiplier();
+        if (skill == SkillType.REAVE && reaveStacks > 0) {
+            // PoE Reave signature mechanic: +25% MORE Area of Effect per Stage (up to 4 stages = 2.0x reach!)
+            mult *= (1f + reaveStacks * 0.25f);
+        }
+        return Math.max(0.4f, mult);
+    }
+
+    public void addReaveStage() {
+        reaveStacks = Math.min(4, reaveStacks + 1);
+        reaveStackTimer = 4.5f;
+    }
+
+    public void resetReaveStages() {
+        reaveStacks = 0;
+        reaveStackTimer = 0f;
+    }
+
+    public void addTraumaStack() {
+        traumaStacks = Math.min(10, traumaStacks + 1);
+        traumaStackTimer = 6.0f;
     }
 
     public int getProjectileCount(SkillType skill) {
@@ -780,9 +809,11 @@ public class Player {
 
     public float getSkillCritChance(SkillType skill) {
         if (passives.resoluteTechnique() || hasKeystone(StatType.RESOLUTE_TECHNIQUE)) return 0f;
+        ModifierContext ctx = buildModifierContext(skill != null ? skill.getTags() : Set.of());
+        float baseCrit = modifierEngine.evaluate(StatType.CRIT_CHANCE, balance.getPlayer().getBaseCritChance(), collectAllModifiers(), ctx);
         com.jpoe.domain.SkillDefinition def = SkillAndAuraRegistry.getDefault().getSkill(skill);
         float skillCritBonus = def != null ? def.getCritBonusChance() : 0f;
-        return Math.min(0.95f, getTotalCritChance() + skillCritBonus + getSupportSummary(skill).critChanceBonus());
+        return Math.min(0.95f, Math.max(0f, baseCrit) + skillCritBonus + getSupportSummary(skill).critChanceBonus());
     }
 
     public float getTotalCritMultiplier() {
@@ -795,7 +826,9 @@ public class Player {
 
     public float getSkillCritMultiplier(SkillType skill) {
         if (hasKeystone(StatType.ELEMENTAL_OVERLOAD)) return 1.0f;
-        return getTotalCritMultiplier() + getSupportSummary(skill).critMultiplierBonus();
+        ModifierContext ctx = buildModifierContext(skill != null ? skill.getTags() : Set.of());
+        float baseMulti = Math.max(1.0f, modifierEngine.evaluate(StatType.CRIT_MULTIPLIER, balance.getPlayer().getCritMultiplier(), collectAllModifiers(), ctx));
+        return baseMulti + getSupportSummary(skill).critMultiplierBonus();
     }
 
     public float getLifeLeechPercent() {
@@ -1055,6 +1088,14 @@ public class Player {
         if (attackAnimTimer > 0f) attackAnimTimer = Math.max(0f, attackAnimTimer - dt);
         if (hitFlashTimer > 0f) hitFlashTimer = Math.max(0f, hitFlashTimer - dt);
         if (esRechargeDelayTimer > 0f) esRechargeDelayTimer = Math.max(0f, esRechargeDelayTimer - dt);
+        if (reaveStackTimer > 0f) {
+            reaveStackTimer = Math.max(0f, reaveStackTimer - dt);
+            if (reaveStackTimer <= 0f) reaveStacks = 0;
+        }
+        if (traumaStackTimer > 0f) {
+            traumaStackTimer = Math.max(0f, traumaStackTimer - dt);
+            if (traumaStackTimer <= 0f) traumaStacks = 0;
+        }
 
         if (!alive) return;
 

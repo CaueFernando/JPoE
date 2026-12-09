@@ -55,8 +55,8 @@
   ],
   "allowedWeaponsLabel": "Qualquer arma corpo-a-corpo",
   "detailedEffects": [
-    "Converte 100% do dano fisico em Fogo, Gelo ou Raio aleatoriamente",
-    "Fogo: explosao em area | Gelo: onda com Chill | Raio: salta em cadeia",
-    "Causa 152% do dano da arma + 6% de Chance de Critico"
+    "Converte 100% do dano Físico em um elemento aleatório com efeito único do PoE a cada golpe:",
+    "Fogo = explosão ígnea com cratera | Gelo = 3 ondas gélidas perfurantes | Raio = 4 arcos elétricos encadeados!",
+    "Sinergia total com tags Attack, Melee, Fire, Cold e Lightning."
   ]
 }

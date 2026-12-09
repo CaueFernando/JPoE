@@ -157,8 +157,14 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private float projectileTrailTimer;
 
     // 3D Scene bindings
+    private Scene activeTerrainScene;
     private Scene oceanScene;
     private Scene foamScene;
+    private final List<Scene> biomeStaticScenes = new ArrayList<>();
+    private String currentBiomeAreaId = "";
+    private boolean biomeHasOcean = true;
+    private boolean biomeHasRain = true;
+    private float bgClearR = 0.022f, bgClearG = 0.026f, bgClearB = 0.036f;
     private Scene chestScene;
     private Scene gateScene;
     private Scene moveRingScene;
@@ -337,15 +343,255 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         // Load drop-in .glb models (if present in ./models/) + procedural PBR fallbacks
         models.loadAll(game.getAssets().getSandTileTex(), map);
 
-        // Static world scenes
-        sceneManager.addScene(new Scene(models.getTerrainModel()));
-        oceanScene = new Scene(models.getOceanModel());
-        sceneManager.addScene(oceanScene);
-        foamScene = new Scene(models.getFoamModel());
-        sceneManager.addScene(foamScene);
+        // Pre-allocate 4 reusable biome PointLights (braziers / town campfire / cavern crystals / cathedral torches)
+        for (int i = 0; i < 4; i++) {
+            PointLightEx pl = new PointLightEx();
+            pl.set(1.0f, 0.48f, 0.12f, 0f, -25f, 0f, 0f);
+            sceneManager.environment.add(pl);
+            brazierLights.add(pl);
+            brazierPositions.add(new Vector3(0f, -25f, 0f));
+        }
 
-        // Place 3D map props (Shipwreck, Rocks, Braziers, Dying Exile, Chest, Lioneye's Watch Gate)
+        // Reusable ocean & foam scenes (toggled dynamically per biome!)
+        oceanScene = new Scene(models.getOceanModel());
+        foamScene = new Scene(models.getFoamModel());
+
+        // Reusable ground indicator rings
+        moveRingScene = new Scene(models.getRingModel());
+        moveRingScene.modelInstance.transform.setToTranslation(0, -10, 0);
+        sceneManager.addScene(moveRingScene);
+
+        telegraphRingScene = new Scene(models.getRingModel());
+        telegraphRingScene.modelInstance.transform.setToTranslation(0, -10, 0);
+        sceneManager.addScene(telegraphRingScene);
+    }
+
+    /**
+     * Dynamically rebuilds the 3D PBR terrain, architecture, props, lighting, fog, and weather
+     * for each of the 5 distinct areas (Twilight Strand Beach, Vila do Ednaldo Medieval Town,
+     * Costa Tempestuosa Cliffs, Cavernas da Ira Crystal Dungeon, Santuário da Catedral Gothic Nave)!
+     */
+    private void rebuildBiomeEnvironment(String areaId) {
+        String target = (areaId == null || areaId.isBlank()) ? "twilight_strand" : areaId;
+        if (target.equals(currentBiomeAreaId) && activeTerrainScene != null) {
+            return;
+        }
+        currentBiomeAreaId = target;
+
+        if (activeTerrainScene != null) {
+            sceneManager.removeScene(activeTerrainScene);
+            activeTerrainScene = null;
+        }
+        sceneManager.removeScene(oceanScene);
+        sceneManager.removeScene(foamScene);
+        for (Scene s : biomeStaticScenes) {
+            sceneManager.removeScene(s);
+        }
+        biomeStaticScenes.clear();
+        chestScene = null;
+        gateScene = null;
+        for (int i = 0; i < brazierLights.size(); i++) {
+            brazierLights.get(i).intensity = 0f;
+            brazierPositions.get(i).set(0f, -25f, 0f);
+        }
+
+        switch (target) {
+            case "act1_town" -> {
+                // VILA DO EDNALDO — Warm Medieval Cobblestone Courtyard Town (ZERO beach sand / ZERO storm rain!)
+                activeTerrainScene = new Scene(models.getTownTerrainModel());
+                sceneManager.addScene(activeTerrainScene);
+                biomeHasOcean = false;
+                biomeHasRain = false;
+                bgClearR = 0.055f; bgClearG = 0.044f; bgClearB = 0.036f;
+                shadowLight.set(0.95f, 0.78f, 0.56f, -0.38f, -0.86f, -0.32f);
+                shadowLight.intensity = 1.65f;
+                sceneManager.setAmbientLight(0.28f);
+                sceneManager.environment.set(ColorAttribute.createFog(bgClearR, bgClearG, bgClearB, 1f));
+                sceneManager.environment.set(FogAttribute.createFog(24f, 62f, 1.15f));
+
+                // Central crackling Town Campfire
+                addBiomeProp(models.getTownCampfireModel(), 630f, 470f, 0f, 1.0f);
+                setBiomeLight(0, 630f, 470f, 1.9f);
+
+                // Medieval Timber & Stone Village Houses framing the northern plaza
+                addBiomeProp(models.getTownHouseModel(), 390f, 710f, 18f, 1.08f);
+                addBiomeProp(models.getTownHouseModel(), 630f, 745f, 0f, 1.15f);
+                addBiomeProp(models.getTownHouseModel(), 870f, 710f, -18f, 1.08f);
+
+                // NPC Workstations: Forge & Anvil beside José, Arcane Stand beside Amanda, Ancient Lectern beside Cleide!
+                addBiomeProp(models.getTownForgeModel(), 415f, 565f, 35f, 0.95f);
+                setBiomeLight(1, 415f, 565f, 2.2f);
+                addBiomeProp(models.getTownArcaneStandModel(), 838f, 565f, -35f, 1.0f);
+                setBiomeLight(2, 838f, 565f, 2.2f);
+                addBiomeProp(models.getTownLecternModel(), 630f, 648f, 0f, 1.05f);
+
+                // Wooden Palisade Courtyard Walls & Warm Town Braziers
+                for (float px = 280f; px <= 980f; px += 155f) {
+                    addBiomeProp(models.getTownPalisadeModel(), px, 235f, 0f, 1.0f);
+                }
+                addBiomeProp(models.getTownPalisadeModel(), 255f, 390f, 90f, 1.0f);
+                addBiomeProp(models.getTownPalisadeModel(), 255f, 545f, 90f, 1.0f);
+                addBiomeProp(models.getTownPalisadeModel(), 1005f, 390f, 90f, 1.0f);
+                addBiomeProp(models.getTownPalisadeModel(), 1005f, 545f, 90f, 1.0f);
+
+                ModelRegistry3D.ModelEntry brE = models.get("brazier");
+                if (brE != null) {
+                    addBiomeEntryProp(brE, 485f, 320f, 0f, 1.0f);
+                    addBiomeEntryProp(brE, 775f, 320f, 0f, 1.0f);
+                    setBiomeLight(3, 775f, 320f, 2.4f);
+                }
+            }
+            case "the_coast" -> {
+                // COSTA TEMPESTUOSA — Mossy Rocky Crags & Weathered Coastal Ruins!
+                activeTerrainScene = new Scene(models.getCoastTerrainModel());
+                sceneManager.addScene(activeTerrainScene);
+                sceneManager.addScene(oceanScene);
+                sceneManager.addScene(foamScene);
+                biomeHasOcean = true;
+                biomeHasRain = true;
+                bgClearR = 0.020f; bgClearG = 0.036f; bgClearB = 0.044f;
+                shadowLight.set(0.46f, 0.64f, 0.72f, -0.45f, -0.82f, -0.35f);
+                shadowLight.intensity = 1.25f;
+                sceneManager.setAmbientLight(0.18f);
+                sceneManager.environment.set(ColorAttribute.createFog(bgClearR, bgClearG, bgClearB, 1f));
+                sceneManager.environment.set(FogAttribute.createFog(18f, 48f, 1.25f));
+
+                for (float rx = 540f; rx <= 3700f; rx += 460f) {
+                    addBiomeProp(models.getCathedralColumnModel(), rx, 770f, 12f, 0.78f);
+                    addBiomeProp(models.getCathedralColumnModel(), rx + 180f, 255f, -15f, 0.65f);
+                }
+                addStandardMapProps(false);
+            }
+            case "caverns_of_wrath" -> {
+                // CAVERNAS DA IRA — Subterranean Volcanic Basalt & Glowing Cyan Crystal Dungeon!
+                activeTerrainScene = new Scene(models.getCavernTerrainModel());
+                sceneManager.addScene(activeTerrainScene);
+                biomeHasOcean = false;
+                biomeHasRain = false;
+                bgClearR = 0.030f; bgClearG = 0.016f; bgClearB = 0.044f;
+                shadowLight.set(0.56f, 0.42f, 0.88f, -0.30f, -0.90f, -0.25f);
+                shadowLight.intensity = 1.25f;
+                sceneManager.setAmbientLight(0.20f);
+                sceneManager.environment.set(ColorAttribute.createFog(bgClearR, bgClearG, bgClearB, 1f));
+                sceneManager.environment.set(FogAttribute.createFog(15f, 42f, 1.40f));
+
+                ModelRegistry3D.ModelEntry rockE = models.get("rock");
+                int lightIdx = 0;
+                for (float cx = 420f; cx <= 3950f; cx += 360f) {
+                    addBiomeProp(models.getCrystalClusterModel(), cx, 780f, (cx % 70f), 1.15f);
+                    addBiomeProp(models.getCrystalClusterModel(), cx + 160f, 240f, -(cx % 50f), 1.05f);
+                    if (rockE != null) {
+                        addBiomeEntryProp(rockE, cx + 120f, 840f, 25f, 1.55f);
+                        addBiomeEntryProp(rockE, cx - 60f, 185f, -35f, 1.45f);
+                    }
+                    if (lightIdx < 4 && (int) cx % 720 == 420) {
+                        setBiomeLight(lightIdx++, cx, 720f, 2.4f);
+                    }
+                }
+                addStandardGateAndChestOnly();
+            }
+            case "cathedral_sanctum" -> {
+                // SANTUÁRIO DA CATEDRAL — Gothic Blood-Moon Marble Nave with Crimson Carpet & Colonnade!
+                activeTerrainScene = new Scene(models.getCathedralTerrainModel());
+                sceneManager.addScene(activeTerrainScene);
+                biomeHasOcean = false;
+                biomeHasRain = false;
+                bgClearR = 0.040f; bgClearG = 0.015f; bgClearB = 0.026f;
+                shadowLight.set(0.86f, 0.56f, 0.66f, -0.35f, -0.88f, -0.30f);
+                shadowLight.intensity = 1.40f;
+                sceneManager.setAmbientLight(0.24f);
+                sceneManager.environment.set(ColorAttribute.createFog(bgClearR, bgClearG, bgClearB, 1f));
+                sceneManager.environment.set(FogAttribute.createFog(19f, 52f, 1.20f));
+
+                // Royal Crimson Carpet running down the entire Cathedral nave
+                addBiomeProp(models.getCathedralCarpetModel(), 2150f, 520f, 0f, 1.0f);
+                ModelRegistry3D.ModelEntry brE = models.get("brazier");
+                int lightIdx = 0;
+                for (float px = 420f; px <= 3900f; px += 380f) {
+                    addBiomeProp(models.getCathedralColumnModel(), px, 745f, 0f, 1.12f);
+                    addBiomeProp(models.getCathedralColumnModel(), px, 295f, 180f, 1.12f);
+                    if (brE != null && ((int) px % 760 == 420)) {
+                        addBiomeEntryProp(brE, px, 640f, 0f, 1.0f);
+                        addBiomeEntryProp(brE, px, 400f, 0f, 1.0f);
+                        if (lightIdx < 4) setBiomeLight(lightIdx++, px, 520f, 2.6f);
+                    }
+                }
+                addStandardGateAndChestOnly();
+            }
+            default -> {
+                // THE TWILIGHT STRAND — Iconic Stormy Shipwreck Beach!
+                activeTerrainScene = new Scene(models.getTerrainModel());
+                sceneManager.addScene(activeTerrainScene);
+                sceneManager.addScene(oceanScene);
+                sceneManager.addScene(foamScene);
+                biomeHasOcean = true;
+                biomeHasRain = true;
+                bgClearR = 0.022f; bgClearG = 0.026f; bgClearB = 0.036f;
+                shadowLight.set(0.42f, 0.52f, 0.74f, -0.45f, -0.82f, -0.35f);
+                shadowLight.intensity = 1.15f;
+                sceneManager.setAmbientLight(0.14f);
+                sceneManager.environment.set(ColorAttribute.createFog(bgClearR, bgClearG, bgClearB, 1f));
+                sceneManager.environment.set(FogAttribute.createFog(17f, 46f, 1.35f));
+
+                addStandardMapProps(true);
+            }
+        }
+    }
+
+    private void addBiomeProp(com.badlogic.gdx.graphics.g3d.Model model, float x2d, float y2d, float yawDeg, float scale) {
+        if (model == null) return;
+        Scene sc = new Scene(model);
+        sc.modelInstance.transform.idt()
+                .translate(x2d * S, 0f, -y2d * S)
+                .rotate(Vector3.Y, yawDeg)
+                .scale(scale, scale, scale);
+        sceneManager.addScene(sc);
+        biomeStaticScenes.add(sc);
+    }
+
+    private void addBiomeEntryProp(ModelRegistry3D.ModelEntry entry, float x2d, float y2d, float yawDeg, float extraScale) {
+        if (entry == null) return;
+        Scene sc = entry.createScene();
+        float s = entry.normScale() * extraScale;
+        sc.modelInstance.transform.idt()
+                .translate(x2d * S, entry.normOffsetY() * extraScale, -y2d * S)
+                .rotate(Vector3.Y, yawDeg)
+                .scale(s, s, s)
+                .translate(entry.normOffsetX() / entry.normScale(), 0f, entry.normOffsetZ() / entry.normScale());
+        sceneManager.addScene(sc);
+        biomeStaticScenes.add(sc);
+    }
+
+    private void setBiomeLight(int index, float x2d, float y2d, float heightY) {
+        if (index < 0 || index >= brazierPositions.size()) return;
+        brazierPositions.get(index).set(x2d * S, heightY, -y2d * S);
+    }
+
+    private void addStandardGateAndChestOnly() {
         for (MapProp p : map.getProps()) {
+            if (p.getKind() != MapProp.Kind.CHEST && p.getKind() != MapProp.Kind.IRON_GATE) continue;
+            String key = p.getKind() == MapProp.Kind.CHEST ? "chest" : "iron_gate";
+            ModelRegistry3D.ModelEntry entry = models.get(key);
+            if (entry == null) continue;
+            Scene propScene = entry.createScene();
+            float sc = entry.normScale();
+            propScene.modelInstance.transform.idt()
+                    .translate(p.getX() * S, entry.normOffsetY(), -p.getY() * S)
+                    .scale(sc, sc, sc)
+                    .translate(entry.normOffsetX() / entry.normScale(), 0f, entry.normOffsetZ() / entry.normScale());
+            sceneManager.addScene(propScene);
+            biomeStaticScenes.add(propScene);
+            if (p.getKind() == MapProp.Kind.CHEST) chestScene = propScene;
+            else gateScene = propScene;
+        }
+    }
+
+    private void addStandardMapProps(boolean includeShipwreckAndExile) {
+        int lightIdx = 0;
+        for (MapProp p : map.getProps()) {
+            if (!includeShipwreckAndExile && (p.getKind() == MapProp.Kind.SHIPWRECK || p.getKind() == MapProp.Kind.DYING_EXILE)) {
+                continue;
+            }
             String key = switch (p.getKind()) {
                 case ROCK -> "rock";
                 case SHIPWRECK -> "shipwreck";
@@ -355,6 +601,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 case IRON_GATE -> "iron_gate";
             };
             ModelRegistry3D.ModelEntry entry = models.get(key);
+            if (entry == null) continue;
             Scene propScene = entry.createScene();
             float px = p.getX() * S;
             float pz = -p.getY() * S;
@@ -365,36 +612,24 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                     .scale(sc, sc, sc)
                     .translate(entry.normOffsetX() / entry.normScale(), 0f, entry.normOffsetZ() / entry.normScale());
             sceneManager.addScene(propScene);
+            biomeStaticScenes.add(propScene);
 
             if (p.getKind() == MapProp.Kind.DYING_EXILE) {
-                // Pair the organic blood puddle with a real fallen 3D exile figure!
                 ModelRegistry3D.ModelEntry exileBase = models.get("marauder");
                 if (exileBase != null && exileBase.externalGltf()) {
                     EntityActor3D fallenExile = new EntityActor3D(exileBase);
                     fallenExile.poseAsFallenCorpse(p.getX(), p.getY(), 145f);
                     sceneManager.addScene(fallenExile.getScene());
+                    biomeStaticScenes.add(fallenExile.getScene());
                 }
             } else if (p.getKind() == MapProp.Kind.CHEST) {
                 chestScene = propScene;
             } else if (p.getKind() == MapProp.Kind.IRON_GATE) {
                 gateScene = propScene;
-            } else if (p.getKind() == MapProp.Kind.BRAZIER && brazierLights.size() < 4) {
-                PointLightEx pl = new PointLightEx();
-                pl.set(1.0f, 0.48f, 0.12f, px, 2.5f, pz, 28f);
-                sceneManager.environment.add(pl);
-                brazierLights.add(pl);
-                brazierPositions.add(new Vector3(px, 2.5f, pz));
+            } else if (p.getKind() == MapProp.Kind.BRAZIER && lightIdx < brazierLights.size()) {
+                brazierPositions.get(lightIdx++).set(px, 2.5f, pz);
             }
         }
-
-        // Reusable ground indicator rings
-        moveRingScene = new Scene(models.getRingModel());
-        moveRingScene.modelInstance.transform.setToTranslation(0, -10, 0);
-        sceneManager.addScene(moveRingScene);
-
-        telegraphRingScene = new Scene(models.getRingModel());
-        telegraphRingScene.modelInstance.transform.setToTranslation(0, -10, 0);
-        sceneManager.addScene(telegraphRingScene);
     }
 
     private void resetRun() {
@@ -488,6 +723,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         chestOpenAnim = 0f;
 
         AreaDefinition curAreaCheck = areaService.getCurrentArea();
+        rebuildBiomeEnvironment(curAreaCheck != null ? curAreaCheck.getId() : "twilight_strand");
         inSafeTown = curAreaCheck != null && curAreaCheck.isSafeZone();
         if (inSafeTown) {
             // Vila do Ednaldo (Act 1 Safe Town): 100% refill + 3 animated 3D NPCs + 3D Stash + Blue Waypoint!
@@ -788,7 +1024,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
         // Render 3D PBR World
         Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
-        Gdx.gl.glClearColor(0.022f, 0.026f, 0.036f, 1f);
+        Gdx.gl.glClearColor(bgClearR, bgClearG, bgClearB, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
         sceneManager.update(dt);
         // Sync 3D weapon onto Marauder's RightHand bone AFTER animation controller evaluates current frame bones!
@@ -801,6 +1037,9 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     }
 
     private void handleGlobalHotkeys() {
+        if (passiveTreeOpen && passiveTreeOverlay.isSearchFocused()) {
+            return;
+        }
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
             if (hudRenderer.isSkillPickerOpen()) hudRenderer.closeSkillPicker();
             else if (townVendorOpen) townVendorOpen = false;
@@ -939,21 +1178,21 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             mouseBlockedByUi = true;
         }
 
-        // Authentic PoE Assignable Hotbar Skills: RMB, Q, W, E, R (plus Spacebar quick-cast for Q!)
+        // Authentic PoE Assignable Hotbar Skills: Hold-to-Attack / Channel on RMB, Q, W, E, R (plus Spacebar for Q!)
         if (!mouseBlockedByUi) {
             if (Gdx.input.isButtonPressed(Input.Buttons.RIGHT)) {
                 tryCastBoundSlot(HotbarSlot.RMB, mouseWorldX, mouseWorldY, hoveredEnemy);
             }
-            if (Gdx.input.isKeyJustPressed(Input.Keys.Q) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {
+            if (Gdx.input.isKeyPressed(Input.Keys.Q) || Gdx.input.isKeyPressed(Input.Keys.SPACE)) {
                 tryCastBoundSlot(HotbarSlot.Q, mouseWorldX, mouseWorldY, hoveredEnemy);
             }
-            if (Gdx.input.isKeyJustPressed(Input.Keys.W)) {
+            if (Gdx.input.isKeyPressed(Input.Keys.W)) {
                 tryCastBoundSlot(HotbarSlot.W, mouseWorldX, mouseWorldY, hoveredEnemy);
             }
-            if (Gdx.input.isKeyJustPressed(Input.Keys.E)) {
+            if (Gdx.input.isKeyPressed(Input.Keys.E)) {
                 tryCastBoundSlot(HotbarSlot.E, mouseWorldX, mouseWorldY, hoveredEnemy);
             }
-            if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
+            if (Gdx.input.isKeyPressed(Input.Keys.R)) {
                 tryCastBoundSlot(HotbarSlot.R, mouseWorldX, mouseWorldY, hoveredEnemy);
             }
         }
@@ -1252,10 +1491,15 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             }
         }
 
-        float[] pos = {player.getX(), player.getY()};
-        map.resolvePropCollisions(pos, player.getRadius());
-        player.setX(pos[0]);
-        player.setY(pos[1]);
+        if (inSafeTown) {
+            player.setX(MathUtils.clamp(player.getX(), 295f, 965f));
+            player.setY(MathUtils.clamp(player.getY(), 275f, 650f));
+        } else {
+            float[] pos = {player.getX(), player.getY()};
+            map.resolvePropCollisions(pos, player.getRadius());
+            player.setX(pos[0]);
+            player.setY(pos[1]);
+        }
     }
 
     private void tryCastBoundSlot(HotbarSlot slot, float aimX, float aimY, Enemy target) {
@@ -1428,8 +1672,15 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             faceToward(tx, ty);
         }
 
-        // Instant shadow-rift blink!
-        spawnVfxRingBlue(ox, oy, 1.5f, 0.22f);
+        // Instant shadow-rift blink with emerald afterimage trail!
+        spawnVfxRingModel(models.getRingEmeraldModel(), ox, oy, 1.55f, 0.24f);
+        for (int step = 1; step <= 3; step++) {
+            float frac = step / 4f;
+            float mx = MathUtils.lerp(ox, tx, frac);
+            float my = MathUtils.lerp(oy, ty, frac);
+            spawnVfxRingModel(models.getRingEmeraldModel(), mx, my, 0.85f, 0.18f);
+            spawnParticleBurst(models.getCritSparkModel(), mx, my, 1.05f, 0f, 0f, 3, 2.2f, 1.6f, 0.22f, 0.72f, false);
+        }
         player.setX(tx);
         player.setY(ty);
         float ias = player.getSkillAttackSpeedMultiplier(SkillType.FLICKER_STRIKE);
@@ -1437,17 +1688,22 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         game.getAssets().getSounds().play(game.getAssets().getSounds().getCritHit(), 0.62f);
 
         float yaw = MathUtils.atan2(player.getFacingX(), -player.getFacingY()) * MathUtils.radiansToDegrees;
-        spawnVfxSlash(tx, ty, yaw - 18f, 22f, 80f, 2.3f, 0.22f, 0f, false);
-        spawnVfxSlash(tx, ty, yaw + 18f, -22f, -80f, 2.3f, 0.22f, 0.04f, true);
-        spawnVfxRing(tx, ty, 1.9f, 0.26f, true);
-        spawnParticleBurst(models.getCritSparkModel(), tx, ty, 1.15f, 0f, 0f, 12, 6.0f, 3.2f, 0.34f, 1.0f, false);
-        triggerImpactFlash(tx, ty, 0.32f, 0.96f, 0.62f, 115f, 0.16f);
+        spawnVfxSlashModel(models.getSlashEmeraldModel(), tx, ty, yaw - 18f, 22f, 84f, 2.35f, 0.22f, 0f);
+        spawnVfxSlashModel(models.getSlashEmeraldModel(), tx, ty, yaw + 18f, -22f, -84f, 2.45f, 0.22f, 0.04f);
+        spawnVfxRingModel(models.getRingEmeraldModel(), tx, ty, 2.0f, 0.26f);
+        spawnParticleBurst(models.getCritSparkModel(), tx, ty, 1.15f, 0f, 0f, 14, 6.4f, 3.4f, 0.34f, 1.0f, false);
+        triggerImpactFlash(tx, ty, 0.24f, 0.98f, 0.58f, 120f, 0.16f);
 
         if (victim != null && victim.isAlive()) {
             DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.FLICKER_STRIKE);
             applyDamageToEnemy(victim, dmg, kb, SkillType.FLICKER_STRIKE);
-            if (stunDur > 0f) {
+            if (stunDur > 0f && victim.isAlive()) {
                 victim.setStunTimer(Math.max(victim.getStunTimer(), victim.isBoss() ? stunDur * 0.35f : stunDur));
+            }
+            // Authentic PoE Flicker Strike reset on Crit or Kill (Frenzy chain!)
+            if (dmg.critical() || !victim.isAlive()) {
+                player.getSkillCooldowns().put(SkillType.FLICKER_STRIKE, 0.18f);
+                spawnFloatingText3D(tx, ty, 2.75f, "FRENZY RESET!", new Color(0.32f, 1.0f, 0.64f, 1f), 0.92f);
             }
             addScreenShake(0.32f);
         }
@@ -1669,11 +1925,30 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         float reach = baseRange + victim.getRadius() + 30f;
         if (dist(player.getX(), player.getY(), victim.getX(), victim.getY()) > reach) return;
 
+        // Authentic PoE Reave rule: using a non-movement attack/spell other than Reave drops Reave Stages
+        if (h.skill != SkillType.REAVE && !h.skill.isMobility()) {
+            player.resetReaveStages();
+        }
         int hits = (def != null && def.getHitCount() > 1) ? def.getHitCount() : 1;
+        boolean targetWasBleeding = victim.getBleedTimer() > 0f;
         for (int k = 0; k < hits; k++) {
             if (!victim.isAlive()) break;
             DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, h.skill);
+            // PoE Double Strike bonus: +35% MORE damage against Bleeding targets!
+            if (h.skill == SkillType.DOUBLE_STRIKE && targetWasBleeding) {
+                dmg = new DamageResult(Math.round(dmg.amount() * 1.35f), Math.round(dmg.physicalAmount() * 1.35f),
+                        Math.round(dmg.elementalAmount() * 1.35f), dmg.critical());
+            }
             applyDamageToEnemy(victim, dmg, k == hits - 1 ? kb : kb * 0.35f, h.skill);
+            if (h.skill == SkillType.DOUBLE_STRIKE && victim.isAlive()) {
+                victim.setBleedTimer(4.0f);
+                victim.setBleedDps(Math.max(victim.getBleedDps(), dmg.amount() * 0.32f));
+            }
+            if (h.skill == SkillType.POISON_STRIKE && victim.isAlive()) {
+                victim.setPoisonTimer(4.0f);
+                victim.setPoisonStacks(Math.min(12, victim.getPoisonStacks() + 1));
+                victim.setPoisonDps(victim.getPoisonDps() + Math.max(3f, dmg.amount() * 0.22f));
+            }
         }
         if (def != null && def.getStunDuration() > 0f && victim.isAlive()) {
             victim.setStunTimer(Math.max(victim.getStunTimer(), victim.isBoss() ? def.getStunDuration() * 0.35f : def.getStunDuration()));
@@ -1681,13 +1956,22 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
         // Special secondary skill effects from JSON behavior kind!
         if (h.skill == SkillType.BONESHATTER) {
-            float shockRad = (def != null && def.getBaseRadius() > 0f ? def.getBaseRadius() : 135f) * aoeMult;
+            // PoE Boneshatter signature Trauma stacking (+10% MORE dmg per stack + Armour-mitigated recoil!)
+            player.addTraumaStack();
+            int tStacks = player.getTraumaStacks();
+            float rawSelf = 3.0f * tStacks;
+            float selfDmg = game.getCombatService().calculateEnemyDamageToPlayer(rawSelf, rawSelf, 1f, player);
+            if (selfDmg >= 1f && player.getLife() > selfDmg + 2f) {
+                player.setLife(player.getLife() - selfDmg);
+            }
+            float shockRad = (def != null && def.getBaseRadius() > 0f ? def.getBaseRadius() : 135f) * aoeMult * (1f + tStacks * 0.06f);
             game.getAssets().getSounds().play(game.getAssets().getSounds().getLeapSlam(), 0.72f);
-            spawnGroundDecal(models.getCraterModel(), victim.getX(), victim.getY(), shockRad * S * 0.85f, 3.2f);
+            spawnGroundDecal(models.getCraterModel(), victim.getX(), victim.getY(), shockRad * S * 0.90f, 3.2f);
             spawnVfxRing(victim.getX(), victim.getY(), shockRad * S, 0.30f, true);
-            spawnParticleBurst(models.getDebrisRockModel(), victim.getX(), victim.getY(), 0.45f, 0f, 0f, 12, 6.0f, 5.2f, 0.65f, 1.1f, true);
-            triggerImpactFlash(victim.getX(), victim.getY(), 1.0f, 0.38f, 0.16f, 130f, 0.18f);
-            addScreenShake(0.45f);
+            spawnVfxRing(victim.getX(), victim.getY(), shockRad * S * 0.62f, 0.22f, false);
+            spawnParticleBurst(models.getDebrisRockModel(), victim.getX(), victim.getY(), 0.45f, 0f, 0f, 12 + tStacks, 6.2f, 5.4f, 0.65f, 1.15f, true);
+            triggerImpactFlash(victim.getX(), victim.getY(), 1.0f, 0.38f, 0.16f, 130f + tStacks * 8f, 0.18f);
+            addScreenShake(0.42f + tStacks * 0.03f);
             for (Enemy other : enemies) {
                 if (!other.isAlive() || other == victim) continue;
                 if (dist(victim.getX(), victim.getY(), other.getX(), other.getY()) <= shockRad + other.getRadius()) {
@@ -1699,22 +1983,30 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             float poolRad = (def != null && def.getBaseRadius() > 0f ? def.getBaseRadius() : 92f) * aoeMult;
             spawnGroundDecal(models.getAcidPuddleModel(), victim.getX(), victim.getY(), poolRad * S * 0.95f,
                     def != null && def.getPoisonDuration() > 0f ? def.getPoisonDuration() : 3.5f);
-            spawnParticleBurst(models.getVenomDropModel(), victim.getX(), victim.getY(), 0.9f, 0f, 0f, 11, 4.6f, 3.4f, 0.48f, 1.05f, true);
-            triggerImpactFlash(victim.getX(), victim.getY(), 0.30f, 0.92f, 0.24f, 95f, 0.16f);
+            spawnVfxRingModel(models.getRingEmeraldModel(), victim.getX(), victim.getY(), poolRad * S * 0.95f, 0.32f);
+            spawnParticleBurst(models.getVenomDropModel(), victim.getX(), victim.getY(), 0.9f, 0f, 0f, 14, 4.8f, 3.6f, 0.50f, 1.10f, true);
+            triggerImpactFlash(victim.getX(), victim.getY(), 0.24f, 0.96f, 0.32f, 105f, 0.16f);
             for (Enemy other : enemies) {
                 if (!other.isAlive() || other == victim) continue;
                 if (dist(victim.getX(), victim.getY(), other.getX(), other.getY()) <= poolRad + other.getRadius()) {
                     DamageResult splash = game.getCombatService().calculatePlayerDamage(player, SkillType.POISON_STRIKE);
                     applyDamageToEnemy(other, new DamageResult(Math.max(1f, splash.amount() * 0.55f), 0f, Math.round(splash.amount() * 0.55f), false), 20f, SkillType.POISON_STRIKE);
+                    if (other.isAlive()) {
+                        other.setPoisonTimer(3.5f);
+                        other.setPoisonStacks(Math.min(12, other.getPoisonStacks() + 1));
+                        other.setPoisonDps(other.getPoisonDps() + Math.max(2f, splash.amount() * 0.16f));
+                    }
                 }
             }
         } else if (h.skill == SkillType.WILD_STRIKE) {
             float wildRad = (def != null && def.getBaseRadius() > 0f ? def.getBaseRadius() : 135f) * aoeMult;
-            int rollElem = MathUtils.random(2); // 0=Fire explosion, 1=Cold wave + Chill, 2=Lightning arc!
+            int rollElem = MathUtils.random(2); // 0=Fire explosion, 1=3 Fanned Cold Icy Waves, 2=4-Jump Lightning Arc!
             if (rollElem == 0) {
                 spawnVfxRing(victim.getX(), victim.getY(), wildRad * S, 0.28f, true);
-                spawnParticleBurst(models.getCritSparkModel(), victim.getX(), victim.getY(), 1.1f, 0f, 0f, 12, 6.2f, 3.8f, 0.38f, 1.1f, false);
-                triggerImpactFlash(victim.getX(), victim.getY(), 1.0f, 0.44f, 0.10f, 115f, 0.16f);
+                spawnVfxRing(victim.getX(), victim.getY(), wildRad * S * 0.65f, 0.22f, false);
+                spawnGroundDecal(models.getCraterModel(), victim.getX(), victim.getY(), wildRad * S * 0.65f, 2.2f);
+                spawnParticleBurst(models.getCritSparkModel(), victim.getX(), victim.getY(), 1.1f, 0f, 0f, 16, 6.6f, 4.0f, 0.40f, 1.15f, false);
+                triggerImpactFlash(victim.getX(), victim.getY(), 1.0f, 0.44f, 0.10f, 125f, 0.16f);
                 for (Enemy other : enemies) {
                     if (!other.isAlive() || other == victim) continue;
                     if (dist(victim.getX(), victim.getY(), other.getX(), other.getY()) <= wildRad + other.getRadius()) {
@@ -1723,39 +2015,43 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                     }
                 }
             } else if (rollElem == 1) {
-                spawnVfxRingBlue(victim.getX(), victim.getY(), wildRad * S, 0.30f);
-                spawnParticleBurst(models.getFrostShardModel(), victim.getX(), victim.getY(), 1.1f, 0f, 0f, 12, 5.4f, 3.6f, 0.44f, 1.05f, true);
-                triggerImpactFlash(victim.getX(), victim.getY(), 0.28f, 0.80f, 1.0f, 110f, 0.16f);
-                float chill = (def != null && def.getChillDuration() > 0f) ? def.getChillDuration() : 2.4f;
-                victim.setChillTimer(Math.max(victim.getChillTimer(), chill));
-                for (Enemy other : enemies) {
-                    if (!other.isAlive() || other == victim) continue;
-                    if (dist(victim.getX(), victim.getY(), other.getX(), other.getY()) <= wildRad + other.getRadius()) {
-                        other.setChillTimer(Math.max(other.getChillTimer(), chill));
-                        DamageResult coldDmg = game.getCombatService().calculatePlayerDamage(player, SkillType.WILD_STRIKE);
-                        applyDamageToEnemy(other, coldDmg, 45f, SkillType.WILD_STRIKE);
-                    }
+                // PoE Cold Wild Strike: fan 3 piercing icy waves forward!
+                float baseAng = MathUtils.atan2(player.getFacingY(), player.getFacingX());
+                for (int w = -1; w <= 1; w++) {
+                    float a = baseAng + w * 0.28f;
+                    spawnPlayerProjectile(SkillType.FROSTBOLT, models.getFrostOrbModel(),
+                            victim.getX(), victim.getY(),
+                            MathUtils.cos(a) * 440f, MathUtils.sin(a) * 440f,
+                            20f * aoeMult, 0.85f, aoeMult, true, 0);
                 }
+                spawnVfxRingBlue(victim.getX(), victim.getY(), wildRad * S * 0.85f, 0.30f);
+                spawnParticleBurst(models.getFrostShardModel(), victim.getX(), victim.getY(), 1.1f, 0f, 0f, 14, 5.6f, 3.8f, 0.46f, 1.1f, true);
+                triggerImpactFlash(victim.getX(), victim.getY(), 0.28f, 0.84f, 1.0f, 115f, 0.16f);
+                float chill = (def != null && def.getChillDuration() > 0f) ? def.getChillDuration() : 2.6f;
+                victim.setChillTimer(Math.max(victim.getChillTimer(), chill));
             } else {
                 Enemy prev = victim;
                 int arcs = 0;
                 for (Enemy other : enemies) {
-                    if (!other.isAlive() || other == victim || arcs >= 3) continue;
-                    if (dist(prev.getX(), prev.getY(), other.getX(), other.getY()) <= wildRad * 1.45f + other.getRadius()) {
+                    if (!other.isAlive() || other == victim || arcs >= 4) continue;
+                    if (dist(prev.getX(), prev.getY(), other.getX(), other.getY()) <= wildRad * 1.55f + other.getRadius()) {
                         spawnLightningBeam(prev.getX(), prev.getY(), other.getX(), other.getY(), 0.22f);
-                        spawnVfxRingBlue(other.getX(), other.getY(), 1.3f, 0.22f);
+                        spawnVfxRingBlue(other.getX(), other.getY(), 1.35f, 0.22f);
                         DamageResult arcDmg = game.getCombatService().calculatePlayerDamage(player, SkillType.WILD_STRIKE);
                         applyDamageToEnemy(other, arcDmg, 35f, SkillType.WILD_STRIKE);
                         prev = other;
                         arcs++;
                     }
                 }
-                triggerImpactFlash(victim.getX(), victim.getY(), 0.48f, 0.82f, 1.0f, 115f, 0.15f);
+                triggerImpactFlash(victim.getX(), victim.getY(), 0.48f, 0.82f, 1.0f, 120f, 0.15f);
             }
         }
     }
 
     private void executeMeleeArcOrNovaImpact(SkillType skill) {
+        if (skill != SkillType.REAVE) {
+            player.resetReaveStages();
+        }
         com.jpoe.domain.SkillDefinition def = com.jpoe.service.SkillAndAuraRegistry.getDefault().getSkill(skill);
         float aoeMult = player.getSkillAoEMultiplier(skill);
         float baseRange = (def != null && def.getRange() > 0f) ? def.getRange() : balance.getSkills().getCleave().getRange();
@@ -1768,23 +2064,43 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
         game.getAssets().getSounds().play(game.getAssets().getSounds().getCleave(), 0.65f);
         float arcRad = effectiveRange * S * 1.08f;
-        if (arcDeg >= 350f) {
+        if (skill == SkillType.REAVE) {
+            // PoE Signature Reave: Layered expanding emerald energy waves scaling visually with Stages (1..4)!
+            int stage = Math.max(1, player.getReaveStacks() + 1);
+            for (int layer = 0; layer < Math.min(4, stage); layer++) {
+                float layerScale = arcRad * (0.55f + 0.18f * layer);
+                float fwdOff = 14f * layer;
+                spawnVfxSlashModel(models.getSlashEmeraldModel(),
+                        player.getX() + player.getFacingX() * fwdOff,
+                        player.getY() + player.getFacingY() * fwdOff,
+                        yaw + (layer % 2 == 0 ? -12f : 12f),
+                        layer % 2 == 0 ? 12f : -12f,
+                        layer % 2 == 0 ? 74f : -74f,
+                        layerScale, 0.24f, layer * 0.032f);
+            }
+            spawnVfxRingModel(models.getRingEmeraldModel(),
+                    player.getX() + player.getFacingX() * (effectiveRange * 0.35f),
+                    player.getY() + player.getFacingY() * (effectiveRange * 0.35f),
+                    effectiveRange * S * 0.82f, 0.30f);
+            triggerImpactFlash(player.getX() + player.getFacingX() * 64f, player.getY() + player.getFacingY() * 64f,
+                    0.22f, 1.0f, 0.56f, 92f + stage * 16f, 0.16f);
+        } else if (arcDeg >= 350f) {
             // Full 360-degree Sweep!
             spawnVfxSlash(player.getX(), player.getY(), yaw, 10f, 180f, arcRad, 0.26f, 0f, false);
             spawnVfxSlash(player.getX(), player.getY(), yaw + 180f, -10f, 180f, arcRad * 1.04f, 0.26f, 0.03f, true);
             spawnVfxRing(player.getX(), player.getY(), effectiveRange * S * 0.98f, 0.30f, true);
             triggerImpactFlash(player.getX(), player.getY(), 1.0f, 0.38f, 0.18f, 110f, 0.16f);
         } else {
+            // Cleave: Twin crimson & fiery steel arcs!
             spawnVfxSlash(player.getX(), player.getY(), yaw - 14f, +18f, 68f, arcRad, 0.25f, 0f, false);
-            spawnVfxSlash(player.getX(), player.getY(), yaw + 14f, -18f, -68f, arcRad * 1.05f, 0.25f, 0.045f, skill == SkillType.CLEAVE);
-            spawnVfxRing(player.getX(), player.getY(), effectiveRange * S * 0.90f, 0.28f, skill == SkillType.REAVE);
+            spawnVfxSlash(player.getX(), player.getY(), yaw + 14f, -18f, -68f, arcRad * 1.05f, 0.25f, 0.045f, true);
+            spawnVfxRing(player.getX(), player.getY(), effectiveRange * S * 0.90f, 0.28f, false);
             triggerImpactFlash(player.getX() + player.getFacingX() * 48f, player.getY() + player.getFacingY() * 48f,
-                    skill == SkillType.REAVE ? 0.30f : 1.0f, skill == SkillType.REAVE ? 0.92f : 0.44f,
-                    skill == SkillType.REAVE ? 0.56f : 0.14f, 88f, 0.14f);
+                    1.0f, 0.44f, 0.14f, 92f, 0.14f);
         }
-        spawnParticleBurst(models.getCritSparkModel(),
-                player.getX() + player.getFacingX() * 42f, player.getY() + player.getFacingY() * 42f, 1.05f,
-                player.getFacingX(), player.getFacingY(), 8, 5.4f, 2.2f, 0.28f, 0.90f, false);
+        spawnParticleBurst(skill == SkillType.REAVE ? models.getVenomDropModel() : models.getCritSparkModel(),
+                player.getX() + player.getFacingX() * 48f, player.getY() + player.getFacingY() * 48f, 1.05f,
+                player.getFacingX(), player.getFacingY(), 10, 5.8f, 2.4f, 0.28f, 0.92f, false);
 
         float halfArc = (arcDeg * 0.5f) * MathUtils.degreesToRadians;
         boolean hitAny = false;
@@ -1805,6 +2121,17 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 }
             }
         }
+        if (skill == SkillType.REAVE) {
+            // Gain a Reave Stage on every hit (or refresh if swinging) — max 4 Stages (+100% MORE AoE!)
+            if (hitAny || player.getReaveStacks() < 4) {
+                int prev = player.getReaveStacks();
+                player.addReaveStage();
+                if (player.getReaveStacks() > prev) {
+                    spawnFloatingText3D(player.getX(), player.getY(), 2.65f,
+                            "REAVE STAGE " + player.getReaveStacks() + "/4", new Color(0.28f, 1.0f, 0.58f, 1f), 0.90f);
+                }
+            }
+        }
         if (hitAny) addScreenShake(arcDeg >= 350f ? 0.38f : 0.30f);
     }
 
@@ -1815,9 +2142,10 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         float kb = (def != null && def.getKnockback() > 0f) ? def.getKnockback() : 35f;
         float spinYaw = MathUtils.random(0f, 360f);
 
-        spawnVfxSlash(player.getX(), player.getY(), spinYaw, 8f, 180f, rad * S, 0.16f, 0f, false);
-        spawnVfxRing(player.getX(), player.getY(), rad * S * 0.92f, 0.18f, true);
-        triggerImpactFlash(player.getX(), player.getY(), 0.32f, 0.94f, 0.58f, 75f, 0.10f);
+        spawnVfxSlashModel(models.getSlashEmeraldModel(), player.getX(), player.getY(), spinYaw, 8f, 180f, rad * S, 0.16f, 0f);
+        spawnVfxSlashModel(models.getSlashEmeraldModel(), player.getX(), player.getY(), spinYaw + 180f, -8f, 180f, rad * S * 1.06f, 0.16f, 0.02f);
+        spawnVfxRingModel(models.getRingEmeraldModel(), player.getX(), player.getY(), rad * S * 0.96f, 0.18f);
+        triggerImpactFlash(player.getX(), player.getY(), 0.24f, 0.96f, 0.58f, 82f, 0.10f);
 
         for (Enemy e : enemies) {
             if (!e.isAlive()) continue;
@@ -1898,7 +2226,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         for (int i = 0; i < projCount; i++) {
             float a = ang + (i - (projCount - 1) * 0.5f) * spread;
             float pnx = MathUtils.cos(a), pny = MathUtils.sin(a);
-            spawnPlayerProjectile(SkillType.CHAOS_BOLT, models.getOrbModel(),
+            spawnPlayerProjectile(SkillType.CHAOS_BOLT, models.getChaosOrbModel(),
                     player.getX() + pnx * 28f, player.getY() + pny * 28f,
                     pnx * spd, pny * spd, rad * aoeMult, life, aoeMult, true, 0);
         }
@@ -2152,9 +2480,9 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                         DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.CHAOS_BOLT);
                         applyDamageToEnemy(e, dmg, 50f, SkillType.CHAOS_BOLT);
                         spawnParticleBurst(models.getVenomDropModel(), e.getX(), e.getY(), 1.15f,
-                                0f, 0f, 8, 4.8f, 3.2f, 0.40f, 0.95f, false);
-                        spawnVfxRing(e.getX(), e.getY(), 1.25f, 0.22f, false);
-                        triggerImpactFlash(e.getX(), e.getY(), 0.72f, 0.24f, 0.98f, 85f, 0.13f);
+                                0f, 0f, 10, 5.2f, 3.4f, 0.42f, 0.95f, false);
+                        spawnVfxRingModel(models.getRingVioletModel(), e.getX(), e.getY(), 1.55f, 0.26f);
+                        triggerImpactFlash(e.getX(), e.getY(), 0.78f, 0.24f, 1.0f, 95f, 0.14f);
                     } else {
                         // SPARKS
                         DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.SPARKS);
@@ -2489,6 +2817,36 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             if (e.getAttackAnimTimer() > 0f) e.setAttackAnimTimer(Math.max(0f, e.getAttackAnimTimer() - dt));
             if (e.getStunTimer() > 0f) e.setStunTimer(Math.max(0f, e.getStunTimer() - dt));
             if (e.getChillTimer() > 0f) e.setChillTimer(Math.max(0f, e.getChillTimer() - dt));
+            // Process PoE Bleed & Poison DoT ticks!
+            boolean hasDot = e.getBleedTimer() > 0f || e.getPoisonTimer() > 0f;
+            if (e.getBleedTimer() > 0f) {
+                e.setBleedTimer(Math.max(0f, e.getBleedTimer() - dt));
+                if (e.getBleedTimer() <= 0f) e.setBleedDps(0f);
+            }
+            if (e.getPoisonTimer() > 0f) {
+                e.setPoisonTimer(Math.max(0f, e.getPoisonTimer() - dt));
+                if (e.getPoisonTimer() <= 0f) {
+                    e.setPoisonDps(0f);
+                    e.setPoisonStacks(0);
+                }
+            }
+            if (hasDot) {
+                e.setDotTickAccum(e.getDotTickAccum() + dt);
+                if (e.getDotTickAccum() >= 0.50f) {
+                    e.setDotTickAccum(0f);
+                    if (e.getBleedDps() > 0f && e.isAlive()) {
+                        float tick = Math.max(1f, Math.round(e.getBleedDps() * 0.5f));
+                        applyDamageToEnemy(e, new DamageResult(tick, Math.round(tick), 0, false), 0f, SkillType.DOUBLE_STRIKE);
+                        spawnParticleBurst(models.getBloodDropModel(), e.getX(), e.getY(), 1.1f, 0f, 0f, 3, 2.2f, 2.0f, 0.35f, 0.7f, true);
+                    }
+                    if (e.getPoisonDps() > 0f && e.isAlive()) {
+                        float tick = Math.max(1f, Math.round(e.getPoisonDps() * 0.5f));
+                        applyDamageToEnemy(e, new DamageResult(tick, 0, Math.round(tick), false), 0f, SkillType.POISON_STRIKE);
+                        spawnParticleBurst(models.getVenomDropModel(), e.getX(), e.getY(), 1.1f, 0f, 0f, 3, 2.0f, 2.2f, 0.35f, 0.7f, false);
+                    }
+                    if (!e.isAlive()) continue;
+                }
+            }
 
             if (Math.abs(e.getKnockVx()) > 1f || Math.abs(e.getKnockVy()) > 1f) {
                 e.setX(e.getX() + e.getKnockVx() * dt);
@@ -2935,16 +3293,27 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             );
         }
 
-        // 3. Ocean wave surge & foam bob
-        float surge = MathUtils.sin(stateTime * 1.9f) * 0.45f;
-        oceanScene.modelInstance.transform.idt().translate(0f, MathUtils.sin(stateTime * 1.4f) * 0.05f, surge * 0.5f);
-        foamScene.modelInstance.transform.idt().translate(0f, 0f, surge);
+        // 3. Ocean wave surge & foam bob (coastal biomes only)
+        if (biomeHasOcean) {
+            float surge = MathUtils.sin(stateTime * 1.9f) * 0.45f;
+            oceanScene.modelInstance.transform.idt().translate(0f, MathUtils.sin(stateTime * 1.4f) * 0.05f, surge * 0.5f);
+            foamScene.modelInstance.transform.idt().translate(0f, 0f, surge);
+        }
 
-        // 4. Blazing flickering brazier firelights + Diablo hero Light Radius + Hillock crimson rage
+        // 4. Blazing flickering biome lights (braziers / town campfire / forge / cavern crystals!)
+        boolean isCavern = "caverns_of_wrath".equals(currentBiomeAreaId);
         for (int i = 0; i < brazierLights.size(); i++) {
-            float fl = 0.84f + 0.16f * MathUtils.sin(stateTime * 13.3f + i * 2.3f);
             Vector3 bp = brazierPositions.get(i);
-            brazierLights.get(i).set(1.0f, 0.38f, 0.08f, bp.x, bp.y + 0.2f, bp.z, 54f * fl);
+            if (bp.y < -10f) {
+                brazierLights.get(i).intensity = 0f;
+                continue;
+            }
+            float fl = 0.84f + 0.16f * MathUtils.sin(stateTime * 13.3f + i * 2.3f);
+            if (isCavern) {
+                brazierLights.get(i).set(0.32f, 0.78f, 1.0f, bp.x, bp.y, bp.z, 58f * fl);
+            } else {
+                brazierLights.get(i).set(1.0f, 0.42f, 0.12f, bp.x, bp.y + 0.2f, bp.z, (inSafeTown ? 72f : 54f) * fl);
+            }
         }
         float heroFl = 0.94f + 0.06f * MathUtils.sin(stateTime * 7.2f);
         heroLight.set(1.0f, 0.64f, 0.34f, player.getX() * S, 3.0f + player.getLeapHeight() * S, -player.getY() * S, 35f * heroFl);
@@ -3151,8 +3520,12 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     }
 
     private void spawnVfxRingBlue(float x2d, float y2d, float radiusMeters, float duration) {
+        spawnVfxRingModel(models.getRingBlueModel(), x2d, y2d, radiusMeters, duration);
+    }
+
+    private void spawnVfxRingModel(com.badlogic.gdx.graphics.g3d.Model ringM, float x2d, float y2d, float radiusMeters, float duration) {
         Vfx3D v = new Vfx3D();
-        v.scene = new Scene(models.getRingBlueModel());
+        v.scene = new Scene(ringM);
         v.x = x2d * S;
         v.y = 0.07f;
         v.z = -y2d * S;
@@ -3190,8 +3563,15 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
     private void spawnVfxSlash(float x2d, float y2d, float yawDeg, float rollDeg, float sweepDeg,
                                float radiusMeters, float duration, float delay, boolean crimson) {
+        spawnVfxSlashModel(crimson ? models.getSlashCrimsonModel() : models.getSlashArcModel(),
+                x2d, y2d, yawDeg, rollDeg, sweepDeg, radiusMeters, duration, delay);
+    }
+
+    private void spawnVfxSlashModel(com.badlogic.gdx.graphics.g3d.Model slashM, float x2d, float y2d,
+                                    float yawDeg, float rollDeg, float sweepDeg,
+                                    float radiusMeters, float duration, float delay) {
         Vfx3D v = new Vfx3D();
-        v.scene = new Scene(crimson ? models.getSlashCrimsonModel() : models.getSlashArcModel());
+        v.scene = new Scene(slashM);
         v.x = x2d * S;
         v.y = 0.14f;
         v.z = -y2d * S;
@@ -3342,16 +3722,32 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             hudBatch.draw(assets.getHudVignetteTex(), 0, 0, sw, sh);
         }
 
-        // Subtle storm rain streaks & lightning flash over 3D scene
-        hudBatch.setColor(0.65f, 0.74f, 0.86f, 0.18f);
-        for (int i = 0; i < 85; i++) {
-            float rx = ((i * 107f - stateTime * 195f) % (sw + 200f) + (sw + 200f)) % (sw + 200f) - 100f;
-            float ry = ((i * 139f - stateTime * 720f) % (sh + 120f) + (sh + 120f)) % (sh + 120f);
-            hudBatch.draw(assets.getWhitePixel(), rx, ry, 0, 0, 1.4f, 24f, 1f, 1f, -14f, 0, 0, 2, 2, false, false);
-        }
-        if (lightningAlpha > 0.01f) {
-            hudBatch.setColor(0.78f, 0.88f, 1f, lightningAlpha);
-            hudBatch.draw(assets.getWhitePixel(), 0, 0, sw, sh);
+        // Biome-specific weather: Storm rain on coastal areas, rising warm embers in Vila do Ednaldo, crystal dust in Caverns!
+        if (biomeHasRain) {
+            hudBatch.setColor(0.65f, 0.74f, 0.86f, 0.18f);
+            for (int i = 0; i < 85; i++) {
+                float rx = ((i * 107f - stateTime * 195f) % (sw + 200f) + (sw + 200f)) % (sw + 200f) - 100f;
+                float ry = ((i * 139f - stateTime * 720f) % (sh + 120f) + (sh + 120f)) % (sh + 120f);
+                hudBatch.draw(assets.getWhitePixel(), rx, ry, 0, 0, 1.4f, 24f, 1f, 1f, -14f, 0, 0, 2, 2, false, false);
+            }
+            if (lightningAlpha > 0.01f) {
+                hudBatch.setColor(0.78f, 0.88f, 1f, lightningAlpha);
+                hudBatch.draw(assets.getWhitePixel(), 0, 0, sw, sh);
+            }
+        } else if (inSafeTown) {
+            hudBatch.setColor(1.0f, 0.68f, 0.24f, 0.28f);
+            for (int i = 0; i < 28; i++) {
+                float ex = ((i * 157f + MathUtils.sin(stateTime * 1.4f + i) * 28f) % sw + sw) % sw;
+                float ey = ((i * 93f + stateTime * 34f) % sh + sh) % sh;
+                hudBatch.draw(assets.getWhitePixel(), ex, ey, 2.5f, 2.5f);
+            }
+        } else if ("caverns_of_wrath".equals(currentBiomeAreaId)) {
+            hudBatch.setColor(0.36f, 0.84f, 1.0f, 0.22f);
+            for (int i = 0; i < 32; i++) {
+                float ex = ((i * 149f + MathUtils.cos(stateTime * 1.1f + i) * 24f) % sw + sw) % sw;
+                float ey = ((i * 89f + stateTime * 22f) % sh + sh) % sh;
+                hudBatch.draw(assets.getWhitePixel(), ex, ey, 2.5f, 2.5f);
+            }
         }
         hudBatch.setColor(Color.WHITE);
 

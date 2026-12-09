@@ -205,6 +205,46 @@ public class PassiveTreeService {
         return path;
     }
 
+    /**
+     * Multi-source BFS finding the shortest sequence of unallocated nodes connecting the player's
+     * currently allocated web to {@code toId} (just like Path of Exile's path-preview & auto-allocation!).
+     * Returns only the unallocated nodes in allocation order (including {@code toId}).
+     */
+    public List<String> findShortestPathFromAllocated(Set<String> allocatedIds, String toId) {
+        if (allocatedIds == null || allocatedIds.isEmpty() || !nodes.containsKey(toId) || allocatedIds.contains(toId)) {
+            return List.of();
+        }
+        Map<String, String> parent = new LinkedHashMap<>();
+        Queue<String> q = new ArrayDeque<>();
+        for (String start : allocatedIds) {
+            if (nodes.containsKey(start)) {
+                parent.put(start, null);
+                q.add(start);
+            }
+        }
+        boolean found = false;
+        while (!q.isEmpty()) {
+            String cur = q.poll();
+            if (cur.equals(toId)) {
+                found = true;
+                break;
+            }
+            for (String nb : nodes.get(cur).getNeighbors()) {
+                if (!parent.containsKey(nb)) {
+                    parent.put(nb, cur);
+                    q.add(nb);
+                }
+            }
+        }
+        if (!found) return List.of();
+        List<String> steps = new ArrayList<>();
+        for (String cur = toId; cur != null && !allocatedIds.contains(cur); cur = parent.get(cur)) {
+            steps.add(cur);
+        }
+        Collections.reverse(steps);
+        return steps;
+    }
+
     public Collection<PassiveNode> getAllNodes() {
         return Collections.unmodifiableCollection(nodes.values());
     }

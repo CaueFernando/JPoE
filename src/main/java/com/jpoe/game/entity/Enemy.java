@@ -47,6 +47,12 @@ public class Enemy {
     private float attackAnimTimer;
     private float stunTimer;
     private float chillTimer;
+    private float bleedTimer;
+    private float bleedDps;
+    private float poisonTimer;
+    private float poisonDps;
+    private int poisonStacks;
+    private float dotTickAccum;
     private float knockVx;
     private float knockVy;
 
