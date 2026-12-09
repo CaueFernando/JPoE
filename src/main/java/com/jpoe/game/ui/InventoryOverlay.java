@@ -646,7 +646,7 @@ public class InventoryOverlay {
             Color border = (activeCraftingOrb == item) ? Color.GOLD : (hov ? Color.WHITE : item.getRarity().getTextColor());
             drawBox(batch, assets, ix + 2f, iy + 2f, iw - 4f, ih - 4f, tint, border, hov ? 2.0f : 1.3f);
 
-            drawItemIconFit(batch, assets.getItemIcon(item.getIconKey()), ix + 4f, iy + 4f, iw - 8f, ih - 8f);
+            drawItemIconFit(batch, assets.getItemIcon(item.getIconKey()), ix + 3f, iy + 3f, iw - 6f, ih - 6f);
 
             // Tiny badge letter on Support Gems in grid so you spot M/F/A/E/C/L instantly!
             if (item.isSupportGem()) {
@@ -740,12 +740,12 @@ public class InventoryOverlay {
         List<SocketResonanceDefinition.ActiveResonance> resonances = player.getActiveEquipmentResonances();
 
         // Left half: Active Link Resonances (click to cycle if multiple!)
-        float dividerX = r.x + r.width * 0.47f;
+        float dividerX = r.x + r.width * 0.44f;
         if (resonances.isEmpty()) {
             small.setColor(0.88f, 0.76f, 0.46f, 1f);
             small.draw(batch, "No Active Link Resonance", r.x + 10f, r.y + r.height - 8f);
             small.setColor(0.62f, 0.60f, 0.54f, 1f);
-            small.draw(batch, "Fill linked R/G/B sockets with Essence Stones", r.x + 10f, r.y + 16f);
+            small.draw(batch, "Link Essence Stones in gear sockets", r.x + 10f, r.y + 16f);
         } else {
             activeLinkPageIndex = activeLinkPageIndex % resonances.size();
             SocketResonanceDefinition.ActiveResonance active = resonances.get(activeLinkPageIndex);
@@ -759,7 +759,7 @@ public class InventoryOverlay {
                     r.x + 10f, r.y + r.height - 8f);
             small.setColor(0.56f, 0.94f, 0.84f, 1f);
             String desc = def.getDescription();
-            if (desc.length() > 46) desc = desc.substring(0, 44) + "..";
+            if (desc.length() > 38) desc = desc.substring(0, 36) + "..";
             small.draw(batch, desc, r.x + 10f, r.y + 16f);
         }
 
@@ -772,18 +772,18 @@ public class InventoryOverlay {
         SkillCodex.FocusEvaluation focusEval = player.evaluateCodexFocus();
         float statsX = dividerX + 10f;
         small.setColor(0.92f, 0.88f, 0.78f, 1f);
-        small.draw(batch, String.format("Lv %d  |  HP %.0f  |  ES %.0f  |  Arm %.0f  |  Res %d/%d/%d%%",
+        small.draw(batch, String.format("Lv%d | HP %.0f | ES %.0f | Arm %.0f | Res %d/%d/%d%%",
                 player.getLevel(), player.getMaxLife(), player.getMaxEnergyShield(), player.getTotalArmor(),
                 Math.round(player.getFireResistance()), Math.round(player.getColdResistance()), Math.round(player.getLightningResistance())),
                 statsX, r.y + r.height - 8f);
 
         if (focusEval.overBudget()) {
             small.setColor(0.98f, 0.44f, 0.38f, 1f);
-            small.draw(batch, String.format("Focus: %d/%d (OVER!)  |  [K] Codex  |  [ALT] Base",
+            small.draw(batch, String.format("Focus: %d/%d (OVER!) | [K] Codex | [C] Stats",
                     focusEval.requiredFocus(), focusEval.availableFocus()), statsX, r.y + 16f);
         } else {
             small.setColor(0.52f, 0.88f, 0.98f, 1f);
-            small.draw(batch, String.format("Focus: %d/%d  |  [K] Skill Codex  |  [ALT] Base  |  [C] Stats",
+            small.draw(batch, String.format("Focus: %d/%d | [K] Codex | [ALT] Base | [C] Stats",
                     focusEval.usedFocus(), focusEval.availableFocus()), statsX, r.y + 16f);
         }
         batch.setColor(Color.WHITE);
@@ -829,7 +829,7 @@ public class InventoryOverlay {
         Item hoveredSocketGem = null;
         if (item != null) {
             drawItemIconFit(batch, assets.getItemIcon(item.getIconKey()),
-                    rect.x + 4f, rect.y + 4f, rect.width - 8f, rect.height - 8f);
+                    rect.x + 3f, rect.y + 3f, rect.width - 6f, rect.height - 6f);
 
             if (item.hasSockets()) {
                 float sockSz = Math.min(26f, Math.min(rect.width, rect.height) * 0.34f);
@@ -1067,9 +1067,9 @@ public class InventoryOverlay {
 
         small.setColor(0.80f, 0.78f, 0.74f, 1f);
         String ilvlTag = item.isEquippable()
-                ? ("  —  ilvl " + item.getItemLevel())
+                ? ("  -  ilvl " + item.getItemLevel())
                 : (item.isStackable()
-                    ? ("  —  Stack " + item.getStackCount() + " / " + item.getEffectiveMaxStackSize())
+                    ? ("  -  Stack " + item.getStackCount() + " / " + item.getEffectiveMaxStackSize())
                     : ("  [" + item.getGridWidth() + "x" + item.getGridHeight() + "]"));
         String sub = item.getBaseType() + ilvlTag;
         layout.setText(small, sub);
