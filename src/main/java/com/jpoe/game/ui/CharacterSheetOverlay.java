@@ -268,27 +268,32 @@ public class CharacterSheetOverlay {
         ui.draw(batch, "DEFENCE  &  CHARACTER", lx, cy);
 
         cy -= 24f;
-        drawStatRow(batch, small, lx, rx, cy, "Maximum Life",
-                String.format("%.0f  (+%.1f/s regen)", player.getMaxLife(), player.getLifeRegenPerSec()),
-                new Color(0.98f, 0.44f, 0.40f, 1f));
+        drawStatRow(batch, small, lx, rx, cy, "Life / Energy Shield",
+                String.format("%.0f (+%.1f/s)  |  ES %.0f", player.getMaxLife(), player.getLifeRegenPerSec(), player.getMaxEnergyShield()),
+                new Color(0.98f, 0.52f, 0.48f, 1f));
         cy -= 19f;
-        drawStatRow(batch, small, lx, rx, cy, "Maximum Mana",
+        drawStatRow(batch, small, lx, rx, cy, "Mana (Reserved / Regen)",
                 player.getPassives().bloodMagic()
                         ? "0 (Blood Magic)"
-                        : String.format("%.0f  (+%.1f/s regen)", player.getMaxMana(), player.getManaRegenPerSec()),
+                        : String.format("%.0f / %.0f  (Res %.0f, +%.1f/s)",
+                        player.getAvailableMaxMana(), player.getMaxMana(), player.getReservedMana(), player.getManaRegenPerSec()),
                 new Color(0.46f, 0.72f, 1.0f, 1f));
         cy -= 19f;
-        drawStatRow(batch, small, lx, rx, cy, "Armour (Est. Phys DR)",
-                String.format("%.0f  (%.0f%% reduction)", player.getTotalArmor(), player.getEstimatedPhysDamageReduction() * 100f),
+        drawStatRow(batch, small, lx, rx, cy, "Armour / Evasion / Block",
+                String.format("%.0f (%.0f%%)  |  Ev %.0f  |  Blk %.0f%%",
+                        player.getTotalArmor(), player.getEstimatedPhysDamageReduction() * 100f,
+                        player.getTotalEvasion(), player.getBlockChance()),
                 new Color(0.88f, 0.86f, 0.80f, 1f));
         cy -= 19f;
-        drawStatRow(batch, small, lx, rx, cy, "Elemental Resistances",
-                String.format("Fire %.0f%%  |  Cold %.0f%%  |  Light %.0f%%",
-                        player.getFireResistance(), player.getColdResistance(), player.getLightningResistance()),
+        drawStatRow(batch, small, lx, rx, cy, "Resistances (F / C / L / Ch)",
+                String.format("%.0f%% / %.0f%% / %.0f%% / %.0f%%",
+                        player.getFireResistance(), player.getColdResistance(),
+                        player.getLightningResistance(), player.getChaosResistance()),
                 new Color(0.96f, 0.74f, 0.42f, 1f));
         cy -= 19f;
-        drawStatRow(batch, small, lx, rx, cy, "Movement Speed",
-                String.format("%.0f  (+%.0f%%)", player.getTotalMoveSpeed(), player.getMoveSpeedBonusPercent() * 100f),
+        drawStatRow(batch, small, lx, rx, cy, "Move Speed / Aura Effect",
+                String.format("%.0f (+%.0f%%)  |  Aura x%.2f",
+                        player.getTotalMoveSpeed(), player.getMoveSpeedBonusPercent() * 100f, player.getAuraEffectMultiplier()),
                 new Color(0.76f, 0.94f, 0.76f, 1f));
         cy -= 19f;
 

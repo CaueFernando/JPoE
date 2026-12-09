@@ -26,6 +26,7 @@ public class CombatService {
 
     private final GameBalanceProperties balance;
     private final ModifierEngine modifierEngine;
+    private final SkillAndAuraRegistry skillAndAuraRegistry;
 
     public float getSkillDamageMultiplier(SkillType skill) {
         if (skill == null) return 1.0f;
@@ -51,17 +52,8 @@ public class CombatService {
         ModifierContext ctx = player.buildModifierContext(tags);
 
         List<Modifier> allMods = new ArrayList<>(player.collectAllModifiers());
-        // Inject linked support gem modifiers cleanly into the same Modifier Engine pipeline
-        if (sup.morePhysicalMultiplier() > 1f) {
-            allMods.add(Modifier.more(StatType.PHYSICAL_DAMAGE, sup.morePhysicalMultiplier() - 1f, Set.of(SkillTag.MELEE), "support:melee_phys"));
-        }
-        if (sup.extraFireRatio() > 0f) {
-            if (skill != null && skill.isSpell()) {
-                allMods.add(Modifier.more(StatType.FIRE_DAMAGE, sup.extraFireRatio(), Set.of(SkillTag.SPELL), "support:added_fire_spell"));
-            } else {
-                allMods.add(Modifier.flat(StatType.PHYS_AS_EXTRA_FIRE, sup.extraFireRatio(), "support:added_fire"));
-            }
-        }
+        // Inject ALL tag-compatible linked support gem modifiers cleanly from data/supports.yml!
+        allMods.addAll(skillAndAuraRegistry.collectSupportModifiers(skill, sup.supports()));
         if (player.hasKeystone(StatType.ELEMENTAL_OVERLOAD)) {
             allMods.add(Modifier.more(StatType.ELEMENTAL_DAMAGE, 0.40f, "keystone:elemental_overload"));
         }

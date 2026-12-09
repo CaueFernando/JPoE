@@ -1,0 +1,110 @@
+# JPoE Data-Driven Active Skills (Levelless Gems — power scales via gear, attributes, passives, supports & auras)
+
+skills:
+  - id: heavy_strike
+    skillType: HEAVY_STRIKE
+    name: "Heavy Strike"
+    gemColor: RED
+    manaCost: 0
+    baseCooldown: 0.58
+    damageMultiplier: 1.05
+    baseRadius: 76
+    baseDuration: 0
+    baseProjectiles: 0
+    tags: [ATTACK, MELEE, PHYSICAL]
+
+  - id: cleave
+    skillType: CLEAVE
+    name: "Cleave"
+    gemColor: RED
+    manaCost: 8
+    baseCooldown: 0.72
+    damageMultiplier: 1.65
+    baseRadius: 118
+    baseDuration: 0
+    baseProjectiles: 0
+    tags: [ATTACK, MELEE, AREA, PHYSICAL]
+
+  - id: leap_slam
+    skillType: LEAP_SLAM
+    name: "Leap Slam"
+    gemColor: RED
+    manaCost: 12
+    baseCooldown: 2.35
+    damageMultiplier: 1.95
+    baseRadius: 115
+    baseDuration: 0
+    baseProjectiles: 0
+    tags: [ATTACK, MELEE, AREA, MOVEMENT, PHYSICAL]
+
+  - id: ground_slam
+    skillType: GROUND_SLAM
+    name: "Ground Slam"
+    gemColor: RED
+    manaCost: 9
+    baseCooldown: 0.92
+    damageMultiplier: 1.55
+    baseRadius: 130
+    baseDuration: 0
+    baseProjectiles: 0
+    tags: [ATTACK, MELEE, AREA, PHYSICAL]
+
+  - id: dash
+    skillType: DASH
+    name: "Dash"
+    gemColor: GREEN
+    manaCost: 6
+    baseCooldown: 1.75
+    damageMultiplier: 0
+    baseRadius: 0
+    baseDuration: 0.22
+    baseProjectiles: 0
+    tags: [SPELL, MOVEMENT, DURATION]
+
+  - id: firebolt
+    skillType: FIREBOLT
+    name: "Fire Bolt"
+    gemColor: BLUE
+    manaCost: 10
+    baseCooldown: 0.76
+    damageMultiplier: 1.0
+    baseRadius: 68
+    baseDuration: 0
+    baseProjectiles: 1
+    tags: [SPELL, PROJECTILE, AREA, FIRE]
+
+  - id: frostbolt
+    skillType: FROSTBOLT
+    name: "Frost Bolt"
+    gemColor: BLUE
+    manaCost: 9
+    baseCooldown: 0.82
+    damageMultiplier: 1.0
+    baseRadius: 0
+    baseDuration: 0
+    baseProjectiles: 1
+    tags: [SPELL, PROJECTILE, COLD]
+
+  - id: sparks
+    skillType: SPARKS
+    name: "Spark"
+    gemColor: BLUE
+    manaCost: 11
+    baseCooldown: 0.88
+    damageMultiplier: 1.0
+    baseRadius: 0
+    baseDuration: 2.2
+    baseProjectiles: 4
+    tags: [SPELL, PROJECTILE, LIGHTNING, DURATION]
+
+  - id: chain_lightning
+    skillType: CHAIN_LIGHTNING
+    name: "Chain Lightning"
+    gemColor: BLUE
+    manaCost: 13
+    baseCooldown: 1.05
+    damageMultiplier: 1.0
+    baseRadius: 0
+    baseDuration: 0
+    baseProjectiles: 0
+    tags: [SPELL, LIGHTNING]

@@ -26,3 +26,12 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Upgraded `InventoryOverlay` with all 10 interactive paper-doll slots and enhanced tooltips showing `ilvl`, `Req Lv`, Natural Implicits, Corruption Implicit, dynamic effective amplified values, and `[ALT]` Original Base Rolls.
 - **Tests:** `mvn -o test` -> **11/11 passing** (`JpoeServicesTest`: 3/3, `ModifierEngineTest`: 4/4, `EquipmentAndCraftingTest`: 4/4).
 - **Manual Validation Needed:** Visual verification of the expanded 10-slot paper-doll layout and `[ALT]` tooltip rendering in-game.
+
+## Delivery 3 — Tag-Driven Skill & Support Registry + Flat Mana Reservation Auras
+- **Implemented:**
+  - Added `src/main/resources/data/skills.yml` (9 levelless active skills with `SkillTag` sets), `supports.yml` (10 tag-filtered Support Gems emitting standard `Modifier`s — including Faster Casting, Multiple Projectiles, Void Manipulation, Increased Duration), and `auras.yml` (8 flat-mana-reservation Auras: Determination, Anger, Hatred, Grace, Wrath, Discipline, Clarity, Purity of Elements).
+  - Created `SkillDefinition`, `SupportDefinition`, `AuraDefinition`, and `SkillAndAuraRegistry` (including LAN-ready `PartyAuraBundle` proximity aura sharing with `AURA_EFFECT` and `AURA_AREA` scaling).
+  - Integrated strictly flat mana reservation (zero % reservation, zero reservation efficiency), aura activation/deactivation cleanup, conditional `WITH_ACTIVE_AURA` evaluation, and tag-filtered support aggregation directly into `Player` and `CombatService`.
+  - Upgraded `PoeHudRenderer` (Energy Shield bar on Life Globe, Reserved Mana indicator on Mana Globe, Active Aura buff bar above center crest) and `CharacterSheetOverlay` (ES, Evasion, Block, Chaos Res, Reserved Mana, Aura Effect).
+- **Tests:** `mvn -o test` -> **13/13 passing** (`JpoeServicesTest`: 3/3, `ModifierEngineTest`: 4/4, `EquipmentAndCraftingTest`: 4/4, `SkillTagsAndAuraTest`: 2/2).
+- **Manual Validation Needed:** Visual verification of HUD Energy Shield bar, Reserved Mana display, and Active Aura buff row during live gameplay.

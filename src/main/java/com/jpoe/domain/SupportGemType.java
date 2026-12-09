@@ -4,8 +4,8 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Authentic Path of Exile Support Gems: socket into a linked slot on the same Weapon or Armour
- * as an Active Skill Gem to empower it with extra damage, fire conversion, attack speed, AoE, crit, or leech!
+ * Path of Exile Support Gems: socket into a linked slot on equipped gear to empower
+ * compatible Active Skill Gems based on {@link SkillTag} matching in {@code data/supports.yml}!
  */
 @Getter
 @RequiredArgsConstructor
@@ -63,6 +63,42 @@ public enum SupportGemType {
             0f, 0f, 0f, 0.04f, 0.45f, 0f, 0f, 1.20f,
             "+4% to Critical Strike Chance & +45% Crit Multi",
             "120% Mana Cost Multiplier"
+    ),
+    FASTER_CASTING(
+            "Faster Casting Support",
+            "S",
+            GemColor.BLUE,
+            "support_blue",
+            0f, 0f, 0.30f, 0f, 0f, 0f, 0f, 1.15f,
+            "+30% Increased Cast Speed (Spells Only)",
+            "115% Mana Cost Multiplier"
+    ),
+    MULTIPLE_PROJECTILES(
+            "Multiple Projectiles Support",
+            "P",
+            GemColor.GREEN,
+            "support_green",
+            0f, 0f, 0f, 0f, 0f, 0f, 0f, 1.35f,
+            "+2 Additional Projectiles, 15% Less Projectile Damage",
+            "135% Mana Cost Multiplier"
+    ),
+    VOID_MANIPULATION(
+            "Void Manipulation Support",
+            "V",
+            GemColor.GREEN,
+            "support_green",
+            0f, 0f, 0f, 0f, 0f, 0f, 0f, 1.25f,
+            "Gain 25% Phys / 20% Elem as Extra Chaos Damage",
+            "125% Mana Cost Multiplier"
+    ),
+    INCREASED_DURATION(
+            "Increased Duration Support",
+            "D",
+            GemColor.RED,
+            "support_red",
+            0f, 0f, 0f, 0f, 0f, 0f, 0f, 1.15f,
+            "+45% Increased Skill Effect Duration",
+            "115% Mana Cost Multiplier"
     );
 
     private final String displayName;

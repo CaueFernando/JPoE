@@ -1,0 +1,137 @@
+# JPoE Tag-Driven Support Gem Definitions (evaluated directly through ModifierEngine)
+# No per-combination Java classes: compatibility is strictly tag-based.
+
+supports:
+  - id: melee_physical_damage
+    supportType: MELEE_PHYSICAL_DAMAGE
+    name: "Melee Physical Damage Support"
+    badge: "M"
+    gemColor: RED
+    manaMultiplier: 1.30
+    requiredAllTags: [ATTACK, MELEE]
+    modifiers:
+      - stat: PHYSICAL_DAMAGE
+        op: MORE
+        value: 0.38
+
+  - id: added_fire_damage
+    supportType: ADDED_FIRE_DAMAGE
+    name: "Added Fire Damage Support"
+    badge: "F"
+    gemColor: RED
+    manaMultiplier: 1.20
+    requiredAnyTags: [ATTACK, SPELL]
+    excludedTags: [AURA]
+    modifiers:
+      - stat: PHYS_AS_EXTRA_FIRE
+        op: FLAT
+        value: 0.35
+
+  - id: life_leech
+    supportType: LIFE_LEECH
+    name: "Life Leech Support"
+    badge: "L"
+    gemColor: RED
+    manaMultiplier: 1.15
+    requiredAnyTags: [ATTACK, SPELL]
+    excludedTags: [AURA]
+    modifiers:
+      - stat: LIFE_LEECH
+        op: FLAT
+        value: 0.06
+
+  - id: faster_attacks
+    supportType: FASTER_ATTACKS
+    name: "Faster Attacks Support"
+    badge: "A"
+    gemColor: GREEN
+    manaMultiplier: 1.15
+    requiredAllTags: [ATTACK]
+    modifiers:
+      - stat: ATTACK_SPEED
+        op: INCREASED
+        value: 0.32
+
+  - id: increased_area
+    supportType: INCREASED_AREA
+    name: "Increased Area of Effect Support"
+    badge: "E"
+    gemColor: BLUE
+    manaMultiplier: 1.20
+    requiredAllTags: [AREA]
+    modifiers:
+      - stat: AREA_OF_EFFECT
+        op: INCREASED
+        value: 0.40
+
+  - id: increased_crit
+    supportType: INCREASED_CRIT
+    name: "Increased Critical Strikes Support"
+    badge: "C"
+    gemColor: BLUE
+    manaMultiplier: 1.20
+    requiredAnyTags: [ATTACK, SPELL]
+    excludedTags: [AURA]
+    modifiers:
+      - stat: CRIT_CHANCE
+        op: FLAT
+        value: 0.04
+      - stat: CRIT_MULTIPLIER
+        op: FLAT
+        value: 0.45
+
+  - id: faster_casting
+    supportType: FASTER_CASTING
+    name: "Faster Casting Support"
+    badge: "S"
+    gemColor: BLUE
+    manaMultiplier: 1.15
+    requiredAllTags: [SPELL]
+    excludedTags: [AURA]
+    modifiers:
+      - stat: CAST_SPEED
+        op: INCREASED
+        value: 0.30
+
+  - id: multiple_projectiles
+    supportType: MULTIPLE_PROJECTILES
+    name: "Multiple Projectiles Support"
+    badge: "P"
+    gemColor: GREEN
+    manaMultiplier: 1.35
+    requiredAllTags: [PROJECTILE]
+    modifiers:
+      - stat: PROJECTILE_COUNT
+        op: FLAT
+        value: 2
+      - stat: PROJECTILE_DAMAGE
+        op: LESS
+        value: 0.15
+
+  - id: void_manipulation
+    supportType: VOID_MANIPULATION
+    name: "Void Manipulation Support"
+    badge: "V"
+    gemColor: GREEN
+    manaMultiplier: 1.25
+    requiredAnyTags: [ATTACK, SPELL]
+    excludedTags: [AURA]
+    modifiers:
+      - stat: PHYS_AS_EXTRA_CHAOS
+        op: FLAT
+        value: 0.25
+      - stat: ELEMENTAL_AS_EXTRA_CHAOS
+        op: FLAT
+        value: 0.20
+
+  - id: increased_duration
+    supportType: INCREASED_DURATION
+    name: "Increased Duration Support"
+    badge: "D"
+    gemColor: RED
+    manaMultiplier: 1.15
+    requiredAllTags: [DURATION]
+    modifiers:
+      - stat: SKILL_DURATION
+        op: INCREASED
+        value: 0.45

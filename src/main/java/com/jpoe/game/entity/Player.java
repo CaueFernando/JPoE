@@ -1,6 +1,7 @@
 package com.jpoe.game.entity;
 
 import com.jpoe.config.GameBalanceProperties;
+import com.jpoe.domain.AuraDefinition;
 import com.jpoe.domain.EquipmentLoadout;
 import com.jpoe.domain.EquipmentSlot;
 import com.jpoe.domain.HotbarSlot;
@@ -17,6 +18,7 @@ import com.jpoe.engine.modifier.ModifierContext;
 import com.jpoe.engine.modifier.ModifierEngine;
 import com.jpoe.engine.modifier.StatType;
 import com.jpoe.service.PassiveTreeService;
+import com.jpoe.service.SkillAndAuraRegistry;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -54,8 +56,9 @@ public class Player {
     private float esRechargeDelayTimer = 0f;
     private boolean alive = true;
 
-    // Shared Modifier Engine & external modifiers (auras, party auras, buffs)
+    // Shared Modifier Engine, Active Flat-Reservation Auras & external modifiers (party auras, buffs)
     private final ModifierEngine modifierEngine = new ModifierEngine();
+    private final Set<String> activeAuraIds = new LinkedHashSet<>();
     private final List<Modifier> externalModifiers = new ArrayList<>();
 
     // Flasks
@@ -236,25 +239,71 @@ public class Player {
     }
 
     /**
-     * Computes aggregated linked Support Gem bonuses for a skill from equipped gear.
+     * Computes aggregated tag-compatible linked Support Gem bonuses for a skill from equipped gear.
      */
     public SkillSupportSummary getSupportSummary(SkillType skill) {
         if (skill == null) return SkillSupportSummary.UNAVAILABLE;
         if (!skill.isRequiresGem()) return SkillSupportSummary.INNATE;
 
+        SkillAndAuraRegistry reg = SkillAndAuraRegistry.getDefault();
         boolean found = false;
         List<SupportGemType> bestSupports = List.of();
         for (Item eq : getEquippedItems()) {
             if (eq.containsSkillGem(skill)) {
                 found = true;
-                List<SupportGemType> linked = eq.getLinkedSupportsFor(skill);
-                if (linked.size() >= bestSupports.size()) {
-                    bestSupports = linked;
+                List<SupportGemType> compatible = reg.filterCompatibleSupports(skill, eq.getLinkedSupportsFor(skill));
+                if (compatible.size() >= bestSupports.size()) {
+                    bestSupports = compatible;
                 }
             }
         }
         if (!found) return SkillSupportSummary.UNAVAILABLE;
         return SkillSupportSummary.fromLinkedSupports(bestSupports);
+    }
+
+    // ==================== FLAT MANA RESERVATION AURAS ====================
+
+    public boolean isAuraActive(String auraId) {
+        return activeAuraIds.contains(auraId);
+    }
+
+    /** Exact sum of flat mana reserved by all active auras (NO % reservation, NO reservation efficiency!). */
+    public float getReservedMana() {
+        SkillAndAuraRegistry reg = SkillAndAuraRegistry.getDefault();
+        float total = 0f;
+        for (String id : activeAuraIds) {
+            AuraDefinition def = reg.getAura(id);
+            if (def != null) total += def.getFlatManaReservation();
+        }
+        return total;
+    }
+
+    /** Remaining unreserved mana ceiling available for casting skills. */
+    public float getAvailableMaxMana() {
+        return Math.max(0f, getMaxMana() - getReservedMana());
+    }
+
+    public boolean activateAura(String auraId) {
+        AuraDefinition def = SkillAndAuraRegistry.getDefault().getAura(auraId);
+        if (def == null || activeAuraIds.contains(auraId)) return false;
+        if (passives.bloodMagic() || hasKeystone(StatType.BLOOD_MAGIC)) return false;
+        if (getAvailableMaxMana() < def.getFlatManaReservation()) return false;
+        activeAuraIds.add(auraId);
+        clampResources();
+        return true;
+    }
+
+    public boolean deactivateAura(String auraId) {
+        if (!activeAuraIds.remove(auraId)) return false;
+        clampResources();
+        return true;
+    }
+
+    public boolean toggleAura(String auraId) {
+        if (activeAuraIds.contains(auraId)) {
+            return deactivateAura(auraId);
+        }
+        return activateAura(auraId);
     }
 
     public SkillType getBoundSkill(HotbarSlot slot) {
@@ -297,7 +346,7 @@ public class Player {
                 .dualWielding(equipment.isDualWielding())
                 .holdingShield(equipment.isHoldingShield())
                 .twoHanded(equipment.isTwoHanded())
-                .activeAuraCount(0)
+                .activeAuraCount(activeAuraIds.size())
                 .lifeRatio(Math.min(1f, life / maxL))
                 .energyShieldRatio(1f)
                 .mainHandCategory(equipment.getMainHandCategoryName())
@@ -305,14 +354,13 @@ public class Player {
                 .build();
     }
 
-    /** Collects raw modifiers from equipped gear, allocated passives, stance bonuses, and external buffs/auras. */
-    public List<Modifier> collectRawModifiers() {
+    /** Base modifiers from gear, stance, passives, and external buffs (excluding self-cast auras to prevent recursion). */
+    public List<Modifier> collectBaseModifiersWithoutAuras() {
         List<Modifier> mods = new ArrayList<>();
         for (Item eq : getEquippedItems()) {
             mods.addAll(eq.toModifiers());
         }
         if (equipment.isDualWielding()) {
-            // Inherent PoE Dual Wielding bonus: 10% more Attack Speed & +15% Block Chance
             mods.add(Modifier.more(StatType.ATTACK_SPEED, 0.10f, Set.of(), "stance:dual_wield"));
             mods.add(Modifier.flat(StatType.BLOCK_CHANCE, 15f, "stance:dual_wield"));
         }
@@ -321,6 +369,22 @@ public class Player {
         }
         if (!externalModifiers.isEmpty()) {
             mods.addAll(externalModifiers);
+        }
+        return mods;
+    }
+
+    /** Collects raw modifiers including active self-cast Auras scaled by Aura Effect. */
+    public List<Modifier> collectRawModifiers() {
+        List<Modifier> mods = collectBaseModifiersWithoutAuras();
+        if (!activeAuraIds.isEmpty()) {
+            float auraEffect = getAuraEffectMultiplier();
+            SkillAndAuraRegistry reg = SkillAndAuraRegistry.getDefault();
+            for (String auraId : activeAuraIds) {
+                AuraDefinition def = reg.getAura(auraId);
+                if (def != null) {
+                    mods.addAll(def.buildScaledModifiers(auraEffect, "self"));
+                }
+            }
         }
         return mods;
     }
@@ -412,9 +476,10 @@ public class Player {
 
     public float getTotalArmor() {
         List<Modifier> mods = collectAllModifiers();
-        float armour = Math.max(0f, modifierEngine.evaluate(StatType.ARMOUR, balance.getPlayer().getBaseArmor(), mods, ModifierContext.DEFAULT));
-        if (modifierEngine.evaluateFlag(StatType.IRON_REFLEXES, mods, ModifierContext.DEFAULT)) {
-            float convertedEv = Math.max(0f, modifierEngine.evaluate(StatType.EVASION, 0f, mods, ModifierContext.DEFAULT));
+        ModifierContext ctx = buildModifierContext(Set.of());
+        float armour = Math.max(0f, modifierEngine.evaluate(StatType.ARMOUR, balance.getPlayer().getBaseArmor(), mods, ctx));
+        if (modifierEngine.evaluateFlag(StatType.IRON_REFLEXES, mods, ctx)) {
+            float convertedEv = Math.max(0f, modifierEngine.evaluate(StatType.EVASION, 0f, mods, ctx));
             armour += convertedEv;
         }
         return armour;
@@ -422,16 +487,17 @@ public class Player {
 
     public float getTotalEvasion() {
         List<Modifier> mods = collectAllModifiers();
-        if (modifierEngine.evaluateFlag(StatType.IRON_REFLEXES, mods, ModifierContext.DEFAULT)) {
+        ModifierContext ctx = buildModifierContext(Set.of());
+        if (modifierEngine.evaluateFlag(StatType.IRON_REFLEXES, mods, ctx)) {
             return 0f;
         }
-        return Math.max(0f, modifierEngine.evaluate(StatType.EVASION, 0f, mods, ModifierContext.DEFAULT));
+        return Math.max(0f, modifierEngine.evaluate(StatType.EVASION, 0f, mods, ctx));
     }
 
     public float getBlockChance() {
         List<Modifier> mods = collectAllModifiers();
         return Math.min(ModifierEngine.HARD_CAP_BLOCK,
-                Math.max(0f, modifierEngine.evaluate(StatType.BLOCK_CHANCE, 0f, mods, ModifierContext.DEFAULT)));
+                Math.max(0f, modifierEngine.evaluate(StatType.BLOCK_CHANCE, 0f, mods, buildModifierContext(Set.of()))));
     }
 
     /** Estimated PoE Physical Damage Reduction against a typical Act 1 ~20-dmg hit. */
@@ -533,28 +599,45 @@ public class Player {
     }
 
     public int getProjectileCount(SkillType skill) {
-        float extra = modifierEngine.evaluate(StatType.PROJECTILE_COUNT, 1f, collectAllModifiers(), buildModifierContext(skill != null ? skill.getTags() : Set.of()));
-        return Math.max(1, Math.round(extra));
+        List<Modifier> mods = new ArrayList<>(collectAllModifiers());
+        SkillSupportSummary sup = getSupportSummary(skill);
+        mods.addAll(SkillAndAuraRegistry.getDefault().collectSupportModifiers(skill, sup.supports()));
+        int baseProj = 1;
+        var def = SkillAndAuraRegistry.getDefault().getSkill(skill);
+        if (def != null && def.getBaseProjectiles() > 0) baseProj = def.getBaseProjectiles();
+        float count = modifierEngine.evaluate(StatType.PROJECTILE_COUNT, baseProj, mods,
+                buildModifierContext(skill != null ? skill.getTags() : Set.of()));
+        return Math.max(1, Math.round(count));
     }
 
     public float getProjectileSpeedMultiplier(SkillType skill) {
-        return Math.max(0.3f, modifierEngine.evaluate(StatType.PROJECTILE_SPEED, 1f, collectAllModifiers(), buildModifierContext(skill != null ? skill.getTags() : Set.of())));
+        List<Modifier> mods = new ArrayList<>(collectAllModifiers());
+        mods.addAll(SkillAndAuraRegistry.getDefault().collectSupportModifiers(skill, getSupportSummary(skill).supports()));
+        return Math.max(0.3f, modifierEngine.evaluate(StatType.PROJECTILE_SPEED, 1f, mods,
+                buildModifierContext(skill != null ? skill.getTags() : Set.of())));
     }
 
     public float getSkillDurationMultiplier(SkillType skill) {
-        return Math.max(0.25f, modifierEngine.evaluate(StatType.SKILL_DURATION, 1f, collectAllModifiers(), buildModifierContext(skill != null ? skill.getTags() : Set.of())));
+        List<Modifier> mods = new ArrayList<>(collectAllModifiers());
+        mods.addAll(SkillAndAuraRegistry.getDefault().collectSupportModifiers(skill, getSupportSummary(skill).supports()));
+        return Math.max(0.25f, modifierEngine.evaluate(StatType.SKILL_DURATION, 1f, mods,
+                buildModifierContext(skill != null ? skill.getTags() : Set.of())));
     }
 
+    /** Evaluated strictly from base modifiers (without active auras) to prevent recursive aura scaling. */
     public float getAuraEffectMultiplier() {
-        return Math.max(0.1f, modifierEngine.evaluate(StatType.AURA_EFFECT, 1f, collectAllModifiers(), ModifierContext.DEFAULT));
+        return Math.max(0.1f, modifierEngine.evaluate(StatType.AURA_EFFECT, 1f,
+                collectBaseModifiersWithoutAuras(), buildModifierContext(Set.of(SkillTag.AURA))));
     }
 
     public float getAuraAreaMultiplier() {
-        return Math.max(0.25f, modifierEngine.evaluate(StatType.AURA_AREA, 1f, collectAllModifiers(), ModifierContext.DEFAULT));
+        return Math.max(0.25f, modifierEngine.evaluate(StatType.AURA_AREA, 1f,
+                collectBaseModifiersWithoutAuras(), buildModifierContext(Set.of(SkillTag.AURA, SkillTag.AREA))));
     }
 
     public float getTotalMoveSpeed() {
-        return modifierEngine.evaluate(StatType.MOVEMENT_SPEED, balance.getPlayer().getMoveSpeed(), collectAllModifiers(), ModifierContext.DEFAULT);
+        return modifierEngine.evaluate(StatType.MOVEMENT_SPEED, balance.getPlayer().getMoveSpeed(),
+                collectAllModifiers(), buildModifierContext(Set.of()));
     }
 
     public float getMoveSpeedBonusPercent() {
@@ -839,7 +922,7 @@ public class Player {
 
     private void clampResources() {
         life = Math.min(life, getMaxLife());
-        mana = Math.min(mana, getMaxMana());
+        mana = Math.min(mana, getAvailableMaxMana());
         energyShield = Math.min(energyShield, getMaxEnergyShield());
     }
 
@@ -861,7 +944,7 @@ public class Player {
         }
         float manaRegen = getManaRegenPerSec();
         if (manaRegen > 0f) {
-            mana = Math.min(getMaxMana(), mana + manaRegen * dt);
+            mana = Math.min(getAvailableMaxMana(), mana + manaRegen * dt);
         } else if (passives.bloodMagic() || hasKeystone(StatType.BLOOD_MAGIC)) {
             mana = 0f;
         }
@@ -885,7 +968,7 @@ public class Player {
         if (manaFlaskRemaining > 0f) {
             float tick = Math.min(manaFlaskRemaining, manaFlaskRate * dt);
             manaFlaskRemaining -= tick;
-            mana = Math.min(getMaxMana(), mana + tick);
+            mana = Math.min(getAvailableMaxMana(), mana + tick);
         }
     }
 }

@@ -276,18 +276,60 @@ public class PoeHudRenderer {
         BitmapFont small = assets.getSmallFont();
         BitmapFont heading = assets.getHeadingFont();
 
-        // 5. Crisp Life & Mana Numbers centered on the orbs
-        drawCenteredText(batch, small, "Life", lifeCx, globeCy + 20f * s, new Color(0.98f, 0.90f, 0.80f, 0.95f));
+        // 5. Crisp Life, Energy Shield & Mana (with Flat Reservation!) centered on the orbs
+        float maxEs = player.getMaxEnergyShield();
+        drawCenteredText(batch, small, "Life", lifeCx, globeCy + (maxEs > 0f ? 26f : 20f) * s, new Color(0.98f, 0.90f, 0.80f, 0.95f));
         drawCenteredText(batch, ui, String.format("%.0f / %.0f", player.getLife(), player.getMaxLife()),
-                lifeCx, globeCy + 1f * s, Color.WHITE);
+                lifeCx, globeCy + (maxEs > 0f ? 8f : 1f) * s, Color.WHITE);
+        if (maxEs > 0f) {
+            float esBarW = 86f * s;
+            float esBarH = 7f * s;
+            float esBarX = lifeCx - esBarW * 0.5f;
+            float esBarY = globeCy - 24f * s;
+            float esFrac = MathUtils.clamp(player.getEnergyShield() / maxEs, 0f, 1f);
+            drawBorderedRect(batch, assets, esBarX, esBarY, esBarW, esBarH,
+                    new Color(0.04f, 0.08f, 0.14f, 0.92f), new Color(0.46f, 0.82f, 1.0f, 0.95f), 1.1f);
+            batch.setColor(0.32f, 0.78f, 1.0f, 0.96f);
+            batch.draw(assets.getWhitePixel(), esBarX + 1f, esBarY + 1f, (esBarW - 2f) * esFrac, esBarH - 2f);
+            batch.setColor(Color.WHITE);
+            drawCenteredText(batch, small, String.format("ES %.0f / %.0f", player.getEnergyShield(), maxEs),
+                    lifeCx, esBarY - 3f * s, new Color(0.56f, 0.90f, 1.0f, 0.98f));
+        }
 
         if (bloodMagic) {
             drawCenteredText(batch, small, "BLOOD", manaCx, globeCy + 14f * s, new Color(0.98f, 0.40f, 0.30f, 0.98f));
             drawCenteredText(batch, small, "MAGIC", manaCx, globeCy - 4f * s, new Color(0.98f, 0.40f, 0.30f, 0.98f));
         } else {
-            drawCenteredText(batch, small, "Mana", manaCx, globeCy + 20f * s, new Color(0.86f, 0.93f, 1.0f, 0.95f));
-            drawCenteredText(batch, ui, String.format("%.0f / %.0f", player.getMana(), player.getMaxMana()),
-                    manaCx, globeCy + 1f * s, Color.WHITE);
+            float reserved = player.getReservedMana();
+            drawCenteredText(batch, small, "Mana", manaCx, globeCy + (reserved > 0f ? 26f : 20f) * s, new Color(0.86f, 0.93f, 1.0f, 0.95f));
+            drawCenteredText(batch, ui, String.format("%.0f / %.0f", player.getMana(), player.getAvailableMaxMana()),
+                    manaCx, globeCy + (reserved > 0f ? 8f : 1f) * s, Color.WHITE);
+            if (reserved > 0f) {
+                drawCenteredText(batch, small, String.format("Res: %.0f / %.0f", reserved, player.getMaxMana()),
+                        manaCx, globeCy - 14f * s, new Color(0.76f, 0.64f, 1.0f, 0.96f));
+            }
+        }
+
+        // Active Aura Buff Bar above the center Gothic Crest (matching Image 1's buff row!)
+        if (!player.getActiveAuraIds().isEmpty()) {
+            var reg = com.jpoe.service.SkillAndAuraRegistry.getDefault();
+            int count = player.getActiveAuraIds().size();
+            float badgeSz = 34f * s;
+            float gap = 6f * s;
+            float totalW = count * badgeSz + (count - 1) * gap;
+            float bx = (sw - totalW) * 0.5f;
+            float by = hudY + hudH * 0.88f;
+            int idx = 0;
+            for (String auraId : player.getActiveAuraIds()) {
+                var aura = reg.getAura(auraId);
+                if (aura == null) continue;
+                float ax = bx + idx * (badgeSz + gap);
+                drawBorderedRect(batch, assets, ax, by, badgeSz, badgeSz,
+                        aura.getGemColor().getFillColor(), new Color(0.94f, 0.80f, 0.42f, 0.98f), 1.6f);
+                String abbr = aura.getName().length() >= 3 ? aura.getName().substring(0, 3).toUpperCase() : aura.getName().toUpperCase();
+                drawCenteredText(batch, small, abbr, ax + badgeSz * 0.5f, by + badgeSz * 0.64f, Color.WHITE);
+                idx++;
+            }
         }
 
         // 6. 6 Assignable PoE Skill Slots (LMB, RMB, Q, W, E, R) inside the sculpted obsidian skill tray!

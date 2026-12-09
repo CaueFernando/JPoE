@@ -49,7 +49,7 @@
   - Generic tag-based support compatibility & modifier injection into `ModifierEngine` (no per-combination Java classes).
   - Flat mana reservation Aura system (NO % reservation, NO reservation efficiency) with `AURA_EFFECT`, `AURA_AREA`, conditional `WITH_ACTIVE_AURA` interactions, clean activation/deactivation, and HUD Energy Shield + Mana Reservation + Aura bar integration.
 - **Completion Criteria:** Tag filtering, support aggregation, flat mana reservation accounting, aura effect scaling, and toggle cleanup pass `SkillTagsAndAuraTest`.
-- **Status:** `[IN PROGRESS — Delivery 3]`
+- **Status:** `[COMPLETED — Delivery 3]`
 
 ### Phase 4 — Data-Driven 600+ Node Passive Skill Tree & Zoom/Pan Tree UI `[PRIORITY: HIGH | COMPLEXITY: HIGH]`
 - **Dependencies:** Phase 1 (`ModifierEngine`), Phase 3 (`Aura` & `SkillTag` modifiers).
@@ -59,7 +59,7 @@
   - Automated graph validator (node count >= 600, unique IDs, symmetric edges, 100% BFS reachability from start, valid modifier definitions).
   - Upgraded `PassiveTreeOverlay` with smooth zoom, drag-pan, culling, and cluster titles.
 - **Completion Criteria:** `PassiveTreeGraphTest` validates >= 600 reachable nodes, valid modifiers, and Keystone rules through `ModifierEngine`; existing passive tests pass.
-- **Status:** `[PLANNED — Delivery 4]`
+- **Status:** `[IN PROGRESS — Delivery 4]`
 
 ### Phase 5 — Character Persistence, Monster Rarities (Normal/Magic/Rare/Boss), & Area Progression `[PRIORITY: MEDIUM-HIGH | COMPLEXITY: MEDIUM]`
 - **Dependencies:** Phases 1–4.

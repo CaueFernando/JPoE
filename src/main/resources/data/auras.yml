@@ -1,0 +1,117 @@
+# JPoE Flat Mana Reservation Aura Definitions
+# STRICT RULE: Fixed flat mana reservation ONLY (NO percentage reservation, NO reservation efficiency!).
+# Aura bonuses scale with AURA_EFFECT and share with nearby party members within baseRadius * AURA_AREA.
+
+auras:
+  - id: determination
+    name: "Determination"
+    gemColor: RED
+    flatManaReservation: 100
+    baseRadius: 360
+    tags: [AURA, AREA, SPELL]
+    description: "Grants +240 Armour and 25% more Armour to you and nearby allies."
+    modifiers:
+      - stat: ARMOUR
+        op: FLAT
+        value: 240
+      - stat: ARMOUR
+        op: MORE
+        value: 0.25
+
+  - id: anger
+    name: "Anger"
+    gemColor: RED
+    flatManaReservation: 110
+    baseRadius: 360
+    tags: [AURA, AREA, SPELL, FIRE]
+    description: "Adds 14 to 26 Fire Damage to attacks and spells."
+    modifiers:
+      - stat: FIRE_DAMAGE
+        op: FLAT
+        minValue: 14
+        maxValue: 26
+
+  - id: hatred
+    name: "Hatred"
+    gemColor: GREEN
+    flatManaReservation: 120
+    baseRadius: 360
+    tags: [AURA, AREA, SPELL, COLD]
+    description: "Gain 25% of Physical Damage as Extra Cold Damage and 18% more Cold Damage."
+    modifiers:
+      - stat: PHYS_AS_EXTRA_COLD
+        op: FLAT
+        value: 0.25
+      - stat: COLD_DAMAGE
+        op: MORE
+        value: 0.18
+
+  - id: grace
+    name: "Grace"
+    gemColor: GREEN
+    flatManaReservation: 100
+    baseRadius: 360
+    tags: [AURA, AREA, SPELL]
+    description: "Grants +260 Evasion Rating and 20% more Evasion Rating."
+    modifiers:
+      - stat: EVASION
+        op: FLAT
+        value: 260
+      - stat: EVASION
+        op: MORE
+        value: 0.20
+
+  - id: wrath
+    name: "Wrath"
+    gemColor: BLUE
+    flatManaReservation: 110
+    baseRadius: 360
+    tags: [AURA, AREA, SPELL, LIGHTNING]
+    description: "Adds 6 to 38 Lightning Damage and 18% more Lightning Damage."
+    modifiers:
+      - stat: LIGHTNING_DAMAGE
+        op: FLAT
+        minValue: 6
+        maxValue: 38
+      - stat: LIGHTNING_DAMAGE
+        op: MORE
+        value: 0.18
+
+  - id: discipline
+    name: "Discipline"
+    gemColor: BLUE
+    flatManaReservation: 100
+    baseRadius: 360
+    tags: [AURA, AREA, SPELL]
+    description: "Grants +120 Maximum Energy Shield and +12 Energy Shield Regenerated per second."
+    modifiers:
+      - stat: MAX_ENERGY_SHIELD
+        op: FLAT
+        value: 120
+      - stat: ENERGY_SHIELD_REGEN
+        op: FLAT
+        value: 12
+
+  - id: clarity
+    name: "Clarity"
+    gemColor: BLUE
+    flatManaReservation: 60
+    baseRadius: 360
+    tags: [AURA, AREA, SPELL]
+    description: "Grants +8.5 Mana Regenerated per second."
+    modifiers:
+      - stat: MANA_REGEN
+        op: FLAT
+        value: 8.5
+
+  - id: purity_of_elements
+    name: "Purity of Elements"
+    gemColor: BLUE
+    flatManaReservation: 130
+    baseRadius: 360
+    tags: [AURA, AREA, SPELL]
+    description: "Grants +28% to All Elemental Resistances."
+    modifiers:
+      - stat: ALL_ELEMENTAL_RESISTANCES
+        op: FLAT
+        value: 28
