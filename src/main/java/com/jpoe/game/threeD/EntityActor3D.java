@@ -126,6 +126,7 @@ public class EntityActor3D {
         tmpHandWorld.getRotation(tmpHandRot, true);
 
         boolean isMacumbeira = "macumbeira".equals(entry.key());
+        boolean isSecreto = "secreto".equals(entry.key());
         if (isMacumbeira) {
             // In Macumbeira's Magic animations her right wrist rolls inward so bone +X points across her face,
             // while bone +Y points cleanly outward (-X), up (+Y), and forward (+Z) — ideal for Wands/Staves/Blades!
@@ -134,6 +135,17 @@ public class EntityActor3D {
                     .rotate(tmpHandRot)
                     .translate(0.0f, 0.08f, 0.02f)
                     .rotate(Vector3.X, 16f)
+                    .scale(sc, sc, sc);
+        } else if (isSecreto) {
+            // In Secreto's Sword & Shield rig, RightHand +X points up toward the hood while +Y/+Z point forward-outward.
+            // Orient weapon shaft (+Y) cleanly forward & slightly outward along the attack line, with blade facing outward-down!
+            weaponScene.modelInstance.transform.idt()
+                    .translate(tmpHandPos)
+                    .rotate(tmpHandRot)
+                    .translate(0.01f, 0.07f, 0.02f)
+                    .rotate(Vector3.Z, -20f)
+                    .rotate(Vector3.X, 24f)
+                    .rotate(Vector3.Y, 165f)
                     .scale(sc, sc, sc);
         } else {
             weaponScene.modelInstance.transform.idt()
@@ -196,13 +208,13 @@ public class EntityActor3D {
         tmpHandWorld.getTranslation(tmpHandPos);
         tmpHandWorld.getRotation(tmpHandRot, true);
 
-        float alongArm = (anchor == leftForeArmBone) ? 0.22f : 0.05f;
+        float alongArm = (anchor == leftForeArmBone) ? 0.18f : 0.04f;
         // In Mixamo's LeftForeArm bone space across Pedreiro, Secreto & Macumbeira, -Z points OUTWARD away from the torso!
-        // Offset along -Z to clear the arm/cloak completely, and rotate 180° Y so weapon_shield.glb's +Z front boss faces OUTWARD!
+        // Keep snug (-0.11m) against the forearm bracer and rotate 180° Y so weapon_shield.glb's +Z front boss faces OUTWARD!
         shieldScene.modelInstance.transform.idt()
                 .translate(tmpHandPos)
                 .rotate(tmpHandRot)
-                .translate(0.0f, alongArm, -0.20f)
+                .translate(0.0f, alongArm, -0.11f)
                 .rotate(Vector3.Y, 180f)
                 .rotate(Vector3.X, 10f)
                 .scale(sc, sc, sc);
