@@ -303,4 +303,61 @@ class SkillCodexAndResonanceTest {
         assertTrue(sessionServer.joinOrReconnect("p_codex", "codex_hero", "Kaelen", CharacterClass.PEDREIRO, restored));
         assertEquals(1, sessionServer.buildSnapshots().size());
     }
+
+    @Test
+    void twentyOneJsonSkillsLoadWithClassDefaultsIconsAndCrossClassFreedom() {
+        assertEquals(21, skillRegistry.getAllSkills().size(), "All 21 individual JSON skills must load");
+        assertEquals(7, skillRegistry.getSkillsForClass(CharacterClass.PEDREIRO).size(), "Pedreiro must have 7 STR skills");
+        assertEquals(7, skillRegistry.getSkillsForClass(CharacterClass.SECRETO).size(), "Secreto must have 7 DEX skills");
+        assertEquals(7, skillRegistry.getSkillsForClass(CharacterClass.MACUMBEIRA).size(), "Macumbeira must have 7 INT skills");
+
+        for (var def : skillRegistry.getAllSkills()) {
+            assertNotNull(def.getName());
+            assertFalse(def.getName().isBlank());
+            assertNotNull(def.getDescription());
+            assertFalse(def.getDescription().isBlank());
+            assertNotNull(getClass().getClassLoader().getResource(def.getIconPath()),
+                    "Missing icon PNG on classpath for skill: " + def.getIconPath());
+        }
+
+        // Verify class-tailored starter defaults (no lock!)
+        Player pedreiro = new Player(balance, lootService.createStarterWeaponForClass(CharacterClass.PEDREIRO), 0f, 0f, CharacterClass.PEDREIRO);
+        Player secreto = new Player(balance, lootService.createStarterWeaponForClass(CharacterClass.SECRETO), 0f, 0f, CharacterClass.SECRETO);
+        Player macumbeira = new Player(balance, lootService.createStarterWeaponForClass(CharacterClass.MACUMBEIRA), 0f, 0f, CharacterClass.MACUMBEIRA);
+
+        assertTrue(pedreiro.getSkillCodex().isSkillLearned(SkillType.HEAVY_STRIKE));
+        assertTrue(pedreiro.getSkillCodex().isSkillLearned(SkillType.CLEAVE));
+        assertTrue(pedreiro.getSkillCodex().isSkillLearned(SkillType.CHARGE));
+
+        assertTrue(secreto.getSkillCodex().isSkillLearned(SkillType.DOUBLE_STRIKE));
+        assertTrue(secreto.getSkillCodex().isSkillLearned(SkillType.REAVE));
+        assertTrue(secreto.getSkillCodex().isSkillLearned(SkillType.DASH));
+
+        assertTrue(macumbeira.getSkillCodex().isSkillLearned(SkillType.FIREBOLT));
+        assertTrue(macumbeira.getSkillCodex().isSkillLearned(SkillType.FROSTBOLT));
+        assertTrue(macumbeira.getSkillCodex().isSkillLearned(SkillType.SPARKS));
+
+        // Cross-class freedom: Pedreiro can learn Chaos Bolt & Flicker Strike, and CombatService evaluates all 21 cleanly!
+        assertTrue(pedreiro.getSkillCodex().learnSkill(SkillType.CHAOS_BOLT));
+        assertTrue(pedreiro.getSkillCodex().learnSkill(SkillType.FLICKER_STRIKE));
+        assertTrue(secreto.getSkillCodex().learnSkill(SkillType.POISON_STRIKE));
+        assertTrue(secreto.getSkillCodex().learnSkill(SkillType.WILD_STRIKE));
+        assertTrue(secreto.getSkillCodex().learnSkill(SkillType.CYCLONE));
+        assertTrue(macumbeira.getSkillCodex().learnSkill(SkillType.ICE_NOVA));
+        assertTrue(macumbeira.getSkillCodex().learnSkill(SkillType.SHOCK_NOVA));
+        assertTrue(macumbeira.getSkillCodex().learnSkill(SkillType.CHAOS_BOLT));
+
+        var poisonStats = combatService.computeSkillStats(secreto, SkillType.POISON_STRIKE);
+        assertTrue(poisonStats.chaosMax() > 0f && poisonStats.estimatedDps() > 0f, "Poison Strike must convert Phys to Chaos");
+
+        var wildStats = combatService.computeSkillStats(secreto, SkillType.WILD_STRIKE);
+        assertTrue(wildStats.fireMax() > 0f && wildStats.coldMax() > 0f && wildStats.lightningMax() > 0f,
+                "Wild Strike must deal elemental damage");
+
+        var chaosBoltStats = combatService.computeSkillStats(macumbeira, SkillType.CHAOS_BOLT);
+        assertTrue(chaosBoltStats.chaosMax() > 0f && chaosBoltStats.estimatedDps() > 0f, "Chaos Bolt must deal pure Chaos spell damage");
+
+        var doubleStrikeStats = combatService.computeSkillStats(secreto, SkillType.DOUBLE_STRIKE);
+        assertTrue(doubleStrikeStats.estimatedDps() > 0f, "Double Strike must compute positive multi-hit DPS");
+    }
 }

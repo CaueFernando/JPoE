@@ -376,38 +376,46 @@ public class EntityActor3D {
         float ias = Math.max(0.75f, attackSpeedMult);
         boolean isPedreiro = "pedreiro".equals(entry.key()) || "marauder".equals(entry.key());
 
-        if (skill == SkillType.CLEAVE && cleaveAnimId != null) {
+        if ((skill == SkillType.CLEAVE || skill == SkillType.SWEEP || skill == SkillType.REAVE || skill == SkillType.CYCLONE) && cleaveAnimId != null) {
             if (isPedreiro) {
-                playClipWindow(cleaveAnimId, 0.25f, 1.32f, 2.45f * ias, 0.07f);
+                playClipWindow(cleaveAnimId, 0.25f, 1.32f, (skill == SkillType.CYCLONE ? 3.20f : 2.45f) * ias, 0.07f);
             } else {
-                playClipWindow(cleaveAnimId, 0.12f, 1.50f, 2.35f * ias, 0.07f);
+                playClipWindow(cleaveAnimId, 0.12f, 1.50f, (skill == SkillType.CYCLONE ? 3.10f : 2.35f) * ias, 0.07f);
             }
-        } else if (skill == SkillType.GROUND_SLAM && slamAnimId != null) {
+        } else if ((skill == SkillType.GROUND_SLAM || skill == SkillType.BONESHATTER) && slamAnimId != null) {
             if (isPedreiro) {
                 // Dedicated grounded overhead GroundSlam: raise weapon high (0.64s) -> SMASH into sand (0.91s) -> recover (1.58s)!
                 playClipWindow(slamAnimId, 0.64f, 0.94f, 1.65f * ias, 0.06f);
             } else {
                 playClipWindow(slamAnimId, 0.08f, 1.40f, 2.00f * ias, 0.06f);
             }
-        } else if ((skill == SkillType.HEAVY_STRIKE || skill == SkillType.BASIC_ATTACK || skill == SkillType.GROUND_SLAM) && attackAnimId != null) {
+        } else if ((skill == SkillType.HEAVY_STRIKE || skill == SkillType.BASIC_ATTACK || skill == SkillType.GROUND_SLAM
+                || skill == SkillType.DOUBLE_STRIKE || skill == SkillType.WILD_STRIKE
+                || skill == SkillType.POISON_STRIKE || skill == SkillType.FLICKER_STRIKE
+                || skill == SkillType.BONESHATTER || skill == SkillType.SWEEP || skill == SkillType.REAVE) && attackAnimId != null) {
+            float extraSpd = (skill == SkillType.DOUBLE_STRIKE || skill == SkillType.FLICKER_STRIKE) ? 1.35f : 1.0f;
             if (isPedreiro) {
-                playClipWindow(attackAnimId, 0.44f, 1.22f, 2.55f * ias, 0.07f);
+                playClipWindow(attackAnimId, 0.44f, 1.22f, 2.55f * extraSpd * ias, 0.07f);
             } else {
-                playClipWindow(attackAnimId, 0.10f, 1.25f, 2.40f * ias, 0.07f);
+                playClipWindow(attackAnimId, 0.10f, 1.25f, 2.40f * extraSpd * ias, 0.07f);
             }
-        } else if (skill.isSpell() && attackAnimId != null) {
-            // Crisp quick cast flourish for Firebolt / Frostbolt / Sparks / Chain Lightning!
-            if (isPedreiro) {
-                playClipWindow(attackAnimId, 0.55f, 0.85f, 3.40f * ias, 0.05f);
-            } else {
-                playClipWindow(attackAnimId, 0.15f, 1.40f, 3.10f * ias, 0.05f);
+        } else if (skill.isSpell()) {
+            // Area Nova spells use 2H area cast (cleaveAnimId) when available; projectile spells use 1H cast (attackAnimId)
+            boolean isNova = (skill == SkillType.ICE_NOVA || skill == SkillType.SHOCK_NOVA);
+            String castClip = (isNova && cleaveAnimId != null) ? cleaveAnimId : attackAnimId;
+            if (castClip != null) {
+                if (isPedreiro) {
+                    playClipWindow(castClip, 0.55f, 0.85f, 3.40f * ias, 0.05f);
+                } else {
+                    playClipWindow(castClip, 0.15f, 1.40f, (isNova ? 2.60f : 3.10f) * ias, 0.05f);
+                }
             }
         } else if (skill == SkillType.LEAP_SLAM && slamAnimId != null && isPedreiro) {
             // Airborne overhead smash! Starts high in mid-air (0.36s) and slams straight into the earth on landing (~0.91s)!
             playClipWindow(slamAnimId, 0.36f, 1.20f, 1.55f, 0.06f);
-        } else if ((skill == SkillType.LEAP_SLAM || skill == SkillType.DASH) && leapAnimId != null) {
-            float speed = (skill == SkillType.DASH) ? 4.20f : 3.10f;
-            float windowDur = (skill == SkillType.DASH) ? 0.65f : 1.15f;
+        } else if ((skill == SkillType.LEAP_SLAM || skill == SkillType.DASH || skill == SkillType.CHARGE) && leapAnimId != null) {
+            float speed = (skill == SkillType.DASH || skill == SkillType.CHARGE) ? 4.20f : 3.10f;
+            float windowDur = (skill == SkillType.DASH || skill == SkillType.CHARGE) ? 0.65f : 1.15f;
             playClipWindow(leapAnimId, 0.25f, windowDur, speed, 0.05f);
         }
     }
@@ -433,13 +441,15 @@ public class EntityActor3D {
         }
         float ias = Math.max(0.75f, attackSpeedMult);
         return switch (skill) {
-            case CLEAVE -> (0.96f - 0.25f) / (2.45f * ias);
-            case GROUND_SLAM -> slamAnimId != null
+            case CLEAVE, SWEEP, REAVE -> (0.96f - 0.25f) / (2.45f * ias);
+            case GROUND_SLAM, BONESHATTER -> slamAnimId != null
                     ? ((0.91f - 0.64f) / (1.65f * ias))   // Exact frame weapon smashes into the sand!
                     : ((1.00f - 0.44f) / (2.55f * ias));
-            case HEAVY_STRIKE, BASIC_ATTACK -> (1.00f - 0.44f) / (2.55f * ias);
-            case FIREBOLT, FROSTBOLT, SPARKS, CHAIN_LIGHTNING -> 0.08f / ias;
-            case LEAP_SLAM, DASH, MOVE_ONLY -> 0f;
+            case HEAVY_STRIKE, BASIC_ATTACK, WILD_STRIKE, POISON_STRIKE -> (1.00f - 0.44f) / (2.55f * ias);
+            case DOUBLE_STRIKE -> 0.10f / ias;
+            case CYCLONE -> 0.05f / ias;
+            case FIREBOLT, FROSTBOLT, SPARKS, CHAIN_LIGHTNING, ICE_NOVA, SHOCK_NOVA, CHAOS_BOLT -> 0.08f / ias;
+            case LEAP_SLAM, DASH, CHARGE, FLICKER_STRIKE, MOVE_ONLY -> 0f;
         };
     }
 

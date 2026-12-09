@@ -11,18 +11,33 @@ focus:
   # Progressive Focus cost per support slot index (1st, 2nd, 3rd, 4th, 5th support on a skill)
   supportSlotCosts: [0, 10, 25, 45, 70]
 
-# Deterministic NPC / Level-based Skill Unlock Progression (zero random gem drops!)
-# Skills & Supports remain levelless forever — once acquired, they stay permanently in the Codex.
+# Deterministic NPC / Level-based Skill Unlock Progression (overrides/synced with data/skills/*.json)
+# Any class can acquire ANY skill once unlocked — preferredClass only determines class starter defaults!
 skillUnlocks:
+  # Strength (Pedreiro)
   HEAVY_STRIKE: 1
   CLEAVE: 1
-  DASH: 1
+  CHARGE: 1
   GROUND_SLAM: 2
-  FIREBOLT: 2
-  FROSTBOLT: 3
-  LEAP_SLAM: 4
-  SPARKS: 5
-  CHAIN_LIGHTNING: 6
+  LEAP_SLAM: 3
+  SWEEP: 4
+  BONESHATTER: 5
+  # Dexterity (Secreto)
+  DASH: 1
+  DOUBLE_STRIKE: 1
+  REAVE: 1
+  POISON_STRIKE: 2
+  WILD_STRIKE: 3
+  FLICKER_STRIKE: 4
+  CYCLONE: 5
+  # Intelligence (Macumbeira)
+  FIREBOLT: 1
+  FROSTBOLT: 1
+  SPARKS: 1
+  ICE_NOVA: 2
+  SHOCK_NOVA: 3
+  CHAIN_LIGHTNING: 4
+  CHAOS_BOLT: 5
 
 supportUnlocks:
   ADDED_FIRE_DAMAGE: 1

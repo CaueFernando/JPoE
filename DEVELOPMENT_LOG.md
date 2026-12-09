@@ -186,3 +186,18 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Identified that Mixamo's `.fbx` exports stripped embedded textures from `secreto.glb` and `macumbeira.glb` (while keeping `TEXCOORD_0` UVs intact).
   - Added `applyExternalTextureOrPbrFallback(...)` to automatically bind companion `models/characters/<key>.png`/`.jpg` textures if dropped in, and apply rich dark-fantasy PBR fallback finishes for untextured characters and 3D weapons instead of flat white.
 - **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **30/30 passing**.
+
+
+### 2026-12-09 — 21 JSON-Driven Skills (STR / DEX / INT), Ornate Icons, Class Defaults & Cross-Class Codex
+- **21 Individual Skill JSON Configs (`src/main/resources/data/skills/*.json` + `index.json`):**
+  - Migrated active skill definitions to per-skill JSON files containing `title`, `subtitle`, `description`, `icon`, `gemColor`, `preferredClass`, `starterForPreferredClass`, `unlockLevel`, `npcPrice`, `tags`, and full `behavior` parameters (`manaCost`, `baseCooldown`, `damageMultiplier`, `range`, `baseRadius`, `arcDegrees`, `knockback`, `hitCount`, `baseProjectiles`, `projectileSpeed`, `piercing`, `bounces`, `dashDistance`, `stunDuration`, `chillDuration`, `poisonDuration`, `critBonusChance`, `physToChaosConversion`, `randomElementalConversion`, `spellBaseDamageMin/Max`, `spellDamageType`) so any buff/nerf/rebalance can be applied directly in JSON without recompiling Java.
+- **21 Ornate Framed Skill Icons (`src/main/resources/assets/textures/icons/skills/`):**
+  - Sliced all 21 framed icons from the Strength (Red), Dexterity (Green), and Intelligence (Blue) sheets and wired dynamic icon loading in `GameAssets.getSkillIcon(...)`.
+- **12 Brand-New Skills Implemented in 3D Combat & CombatService:**
+  - **Força / Pedreiro (7 total):** Heavy Strike, Cleave, **Charge** (path-crushing dash + stun), Ground Slam, Leap Slam, **Sweep** (360° knockback spin), **Boneshatter** (crushing hit + AoE crater shockwave).
+  - **Destreza / Secreto (7 total):** Dash, **Double Strike** (dual rapid strikes + crit bonus), **Reave** (wide emerald cleave arc), **Poison Strike** (60% Phys->Chaos + corrosive acid pool), **Wild Strike** (random Fire/Cold/Lightning conversion + elemental proc), **Flicker Strike** (instant teleport rift strike + crit), **Cyclone** (advancing 3-pulse 360° spin).
+  - **Inteligência / Macumbeira (7 total):** Fire Bolt, Frost Bolt, Sparks, **Ice Nova** (360° Cold crystal burst + Chill), **Shock Nova** (360° Lightning ring with outer-ring bonus), Chain Lightning, **Chaos Bolt** (piercing pure Chaos orb).
+- **Class Inclinations with Cross-Class Freedom (`SkillCodex`, `Player`, `SkillCodexOverlay`):**
+  - Pedreiro starts with Heavy Strike / Cleave / Charge; Secreto starts with Double Strike / Reave / Dash; Macumbeira starts with Fire Bolt / Frost Bolt / Sparks.
+  - Upgraded the `[K]` Skill Codex Trainer tab into 3 attribute columns (Força / Destreza / Inteligência) with icons & hover descriptions, allowing ANY class to acquire ANY of the 21 skills.
+- **Tests:** Added `twentyOneJsonSkillsLoadWithClassDefaultsIconsAndCrossClassFreedom` in `SkillCodexAndResonanceTest`; `mvn -o package` -> **BUILD SUCCESS**, **31/31 passing**.

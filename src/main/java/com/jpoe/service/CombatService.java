@@ -34,15 +34,13 @@ public class CombatService {
 
     public float getSkillDamageMultiplier(SkillType skill) {
         if (skill == null) return 1.0f;
-        return switch (skill) {
-            case BASIC_ATTACK -> 0.85f;
-            case HEAVY_STRIKE -> balance.getSkills().getHeavyStrike().getDamageMultiplier();
-            case CLEAVE -> balance.getSkills().getCleave().getDamageMultiplier();
-            case LEAP_SLAM -> balance.getSkills().getLeapSlam().getDamageMultiplier();
-            case GROUND_SLAM -> 1.55f;
-            case DASH, MOVE_ONLY -> 0f;
-            case FIREBOLT, FROSTBOLT, SPARKS, CHAIN_LIGHTNING -> 1.0f;
-        };
+        if (skill == SkillType.BASIC_ATTACK) return 0.85f;
+        if (skill == SkillType.DASH || skill == SkillType.MOVE_ONLY) return 0f;
+        com.jpoe.domain.SkillDefinition def = skillAndAuraRegistry.getSkill(skill);
+        if (def != null) {
+            return def.getDamageMultiplier();
+        }
+        return 1.0f;
     }
 
     /**
@@ -67,20 +65,25 @@ public class CombatService {
         }
 
         DamageBreakdown breakdown;
+        com.jpoe.domain.SkillDefinition sDef = skillAndAuraRegistry.getSkill(skill);
         if (skill == null || skill == SkillType.DASH || skill == SkillType.MOVE_ONLY) {
             breakdown = new DamageBreakdown(0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         } else if (skill.isSpell()) {
             float spellPower = levelScale * (1f + Math.max(0, player.getIntelligence() - 14) * 0.012f);
-            float bFireMin = 0f, bFireMax = 0f, bColdMin = 0f, bColdMax = 0f, bLightMin = 0f, bLightMax = 0f;
-            switch (skill) {
-                case FIREBOLT -> { bFireMin = 18f * spellPower; bFireMax = 30f * spellPower; }
-                case FROSTBOLT -> { bColdMin = 15f * spellPower; bColdMax = 25f * spellPower; }
-                case SPARKS -> { bLightMin = 7f * spellPower; bLightMax = 26f * spellPower; }
-                case CHAIN_LIGHTNING -> { bLightMin = 13f * spellPower; bLightMax = 38f * spellPower; }
-                default -> {}
+            float bFireMin = 0f, bFireMax = 0f, bColdMin = 0f, bColdMax = 0f, bLightMin = 0f, bLightMax = 0f, bChaosMin = 0f, bChaosMax = 0f;
+            if (sDef != null && sDef.getSpellBaseDamageMax() > 0f) {
+                float sMin = sDef.getSpellBaseDamageMin() * spellPower;
+                float sMax = sDef.getSpellBaseDamageMax() * spellPower;
+                String dType = sDef.getSpellDamageType() != null ? sDef.getSpellDamageType().toUpperCase() : "FIRE";
+                switch (dType) {
+                    case "COLD" -> { bColdMin = sMin; bColdMax = sMax; }
+                    case "LIGHTNING" -> { bLightMin = sMin; bLightMax = sMax; }
+                    case "CHAOS" -> { bChaosMin = sMin; bChaosMax = sMax; }
+                    default -> { bFireMin = sMin; bFireMax = sMax; }
+                }
             }
             breakdown = modifierEngine.evaluateDamagePipeline(
-                    0f, 0f, bFireMin, bFireMax, bColdMin, bColdMax, bLightMin, bLightMax, 0f, 0f,
+                    0f, 0f, bFireMin, bFireMax, bColdMin, bColdMax, bLightMin, bLightMax, bChaosMin, bChaosMax,
                     spellPower, allMods, ctx);
         } else {
             float skillMult = getSkillDamageMultiplier(skill);
@@ -88,6 +91,15 @@ public class CombatService {
             float[] weaponRange = player.getWeaponDamageRangeForSkill(skill, advanceDualWieldHand);
             float bPhysMin = weaponRange[0] * scale;
             float bPhysMax = weaponRange[1] * scale;
+            // Apply innate skill-JSON conversions (e.g. Poison Strike Phys->Chaos, Wild Strike Phys->Elemental)
+            if (sDef != null && sDef.getPhysToChaosConversion() > 0f) {
+                allMods.add(Modifier.flat(StatType.PHYS_TO_CHAOS_CONVERSION, sDef.getPhysToChaosConversion(), "skill:" + sDef.getId()));
+            }
+            if (sDef != null && sDef.isRandomElementalConversion()) {
+                allMods.add(Modifier.flat(StatType.PHYS_TO_FIRE_CONVERSION, 0.34f, "skill:" + sDef.getId()));
+                allMods.add(Modifier.flat(StatType.PHYS_TO_COLD_CONVERSION, 0.33f, "skill:" + sDef.getId()));
+                allMods.add(Modifier.flat(StatType.PHYS_TO_LIGHTNING_CONVERSION, 0.33f, "skill:" + sDef.getId()));
+            }
             breakdown = modifierEngine.evaluateDamagePipeline(
                     bPhysMin, bPhysMax, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f,
                     scale, allMods, ctx);
@@ -95,9 +107,10 @@ public class CombatService {
 
         float totalMin = breakdown.totalMin();
         float totalMax = breakdown.totalMax();
+        int multiHits = (sDef != null && sDef.getHitCount() > 1 && !skill.isSpell()) ? sDef.getHitCount() : 1;
 
         float cd = Math.max(0.12f, player.getSkillMaxCooldown(skill));
-        float aps = 1f / cd;
+        float aps = (1f / cd) * multiHits;
         float critChance = player.getSkillCritChance(skill);
         float critMulti = player.getSkillCritMultiplier(skill);
         float avgHit = 0.5f * (totalMin + totalMax) * (1f + critChance * (critMulti - 1f));

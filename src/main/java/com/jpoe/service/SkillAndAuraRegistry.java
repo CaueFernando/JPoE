@@ -1,6 +1,7 @@
 package com.jpoe.service;
 
 import com.jpoe.domain.AuraDefinition;
+import com.jpoe.domain.CharacterClass;
 import com.jpoe.domain.GemColor;
 import com.jpoe.domain.SkillDefinition;
 import com.jpoe.domain.SkillTag;
@@ -59,6 +60,10 @@ public class SkillAndAuraRegistry {
                 skillsByType.size(), supportsById.size(), aurasById.size(), supportSlotCosts);
     }
 
+    public static SkillAndAuraRegistry getDefaultIfInitialized() {
+        return defaultInstance;
+    }
+
     public static SkillAndAuraRegistry getDefault() {
         if (defaultInstance == null) {
             synchronized (SkillAndAuraRegistry.class) {
@@ -82,26 +87,64 @@ public class SkillAndAuraRegistry {
         }
     }
 
+    /**
+     * Loads all active skills from individual JSON files listed in {@code data/skills/index.json}.
+     * JSON is a strict subset of YAML 1.2 so SnakeYAML parses every {@code data/skills/<id>.json} cleanly
+     * with zero extra runtime dependencies, while keeping each skill independently editable for buffs/nerfs!
+     */
     @SuppressWarnings("unchecked")
     private void loadSkills() {
-        Map<String, Object> root = loadYaml("data/skills.yml");
-        List<Map<String, Object>> list = (List<Map<String, Object>>) root.getOrDefault("skills", List.of());
-        for (Map<String, Object> s : list) {
+        Map<String, Object> indexRoot = loadYaml("data/skills/index.json");
+        List<String> files = (List<String>) indexRoot.getOrDefault("skills", List.of());
+        for (String fileName : files) {
+            Map<String, Object> s = loadYaml("data/skills/" + fileName);
+            Map<String, Object> b = (Map<String, Object>) s.getOrDefault("behavior", Map.of());
             SkillType st = SkillType.valueOf(String.valueOf(s.get("skillType")));
+            CharacterClass prefClass = s.containsKey("preferredClass")
+                    ? CharacterClass.fromSaveName(String.valueOf(s.get("preferredClass")))
+                    : CharacterClass.PEDREIRO;
+            int unlockLv = asInt(s.get("unlockLevel"), 1);
             SkillDefinition def = SkillDefinition.builder()
                     .id(String.valueOf(s.get("id")))
                     .skillType(st)
-                    .name(String.valueOf(s.get("name")))
+                    .name(String.valueOf(s.getOrDefault("title", s.getOrDefault("name", st.name()))))
+                    .subtitle(String.valueOf(s.getOrDefault("subtitle", "")))
+                    .description(String.valueOf(s.getOrDefault("description", "")))
+                    .iconPath(String.valueOf(s.getOrDefault("icon", "assets/textures/icons/skills/skill_" + s.get("id") + ".png")))
                     .gemColor(GemColor.valueOf(String.valueOf(s.get("gemColor"))))
-                    .manaCost(asFloat(s.get("manaCost"), 0f))
-                    .baseCooldown(asFloat(s.get("baseCooldown"), 0.75f))
-                    .damageMultiplier(asFloat(s.get("damageMultiplier"), 1.0f))
-                    .baseRadius(asFloat(s.get("baseRadius"), 0f))
-                    .baseDuration(asFloat(s.get("baseDuration"), 0f))
-                    .baseProjectiles(asInt(s.get("baseProjectiles"), 0))
+                    .preferredClass(prefClass)
+                    .starterForPreferredClass(Boolean.TRUE.equals(s.get("starterForPreferredClass")))
+                    .unlockLevel(unlockLv)
+                    .npcPrice(asInt(s.get("npcPrice"), 10))
+                    .hotkey(String.valueOf(s.getOrDefault("hotkey", st.getHotkey())))
+                    .behaviorKind(String.valueOf(b.getOrDefault("kind", "SINGLE_STRIKE")))
+                    .manaCost(asFloat(b.get("manaCost"), 0f))
+                    .baseCooldown(asFloat(b.get("baseCooldown"), 0.75f))
+                    .damageMultiplier(asFloat(b.get("damageMultiplier"), 1.0f))
+                    .range(asFloat(b.get("range"), 95f))
+                    .baseRadius(asFloat(b.get("baseRadius"), 0f))
+                    .arcDegrees(asFloat(b.get("arcDegrees"), 90f))
+                    .knockback(asFloat(b.get("knockback"), 65f))
+                    .hitCount(asInt(b.get("hitCount"), 1))
+                    .baseProjectiles(asInt(b.get("baseProjectiles"), 0))
+                    .projectileSpeed(asFloat(b.get("projectileSpeed"), 420f))
+                    .piercing(Boolean.TRUE.equals(b.get("piercing")))
+                    .bounces(asInt(b.get("bounces"), 0))
+                    .baseDuration(asFloat(b.get("baseDuration"), 0f))
+                    .dashDistance(asFloat(b.get("dashDistance"), 0f))
+                    .stunDuration(asFloat(b.get("stunDuration"), 0f))
+                    .chillDuration(asFloat(b.get("chillDuration"), 0f))
+                    .poisonDuration(asFloat(b.get("poisonDuration"), 0f))
+                    .critBonusChance(asFloat(b.get("critBonusChance"), 0f))
+                    .physToChaosConversion(asFloat(b.get("physToChaosConversion"), 0f))
+                    .randomElementalConversion(Boolean.TRUE.equals(b.get("randomElementalConversion")))
+                    .spellBaseDamageMin(asFloat(b.get("spellBaseDamageMin"), 0f))
+                    .spellBaseDamageMax(asFloat(b.get("spellBaseDamageMax"), 0f))
+                    .spellDamageType(String.valueOf(b.getOrDefault("spellDamageType", "PHYSICAL")))
                     .tags(parseTags((List<String>) s.get("tags")))
                     .build();
             skillsByType.put(st, def);
+            skillUnlockLevels.put(st, unlockLv);
         }
     }
 
@@ -192,7 +235,7 @@ public class SkillAndAuraRegistry {
         Map<String, Object> sUnlocks = (Map<String, Object>) root.getOrDefault("skillUnlocks", Map.of());
         for (var e : sUnlocks.entrySet()) {
             try {
-                skillUnlockLevels.put(SkillType.valueOf(e.getKey()), asInt(e.getValue(), 1));
+                skillUnlockLevels.putIfAbsent(SkillType.valueOf(e.getKey()), asInt(e.getValue(), 1));
             } catch (IllegalArgumentException ignored) {}
         }
         Map<String, Object> supUnlocks = (Map<String, Object>) root.getOrDefault("supportUnlocks", Map.of());
@@ -221,6 +264,30 @@ public class SkillAndAuraRegistry {
 
     public Map<SupportGemType, Integer> getSupportUnlockLevels() {
         return Collections.unmodifiableMap(supportUnlockLevels);
+    }
+
+    public Collection<SkillDefinition> getAllSkills() {
+        return Collections.unmodifiableCollection(skillsByType.values());
+    }
+
+    public List<SkillDefinition> getSkillsForClass(CharacterClass charClass) {
+        List<SkillDefinition> out = new ArrayList<>();
+        for (SkillDefinition def : skillsByType.values()) {
+            if (def.getPreferredClass() == charClass) {
+                out.add(def);
+            }
+        }
+        return out;
+    }
+
+    public List<SkillType> getStarterSkillsForClass(CharacterClass charClass) {
+        List<SkillType> out = new ArrayList<>();
+        for (SkillDefinition def : skillsByType.values()) {
+            if (def.getPreferredClass() == charClass && def.isStarterForPreferredClass()) {
+                out.add(def.getSkillType());
+            }
+        }
+        return out;
     }
 
     public SkillDefinition getSkill(SkillType type) {

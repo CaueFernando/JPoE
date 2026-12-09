@@ -866,7 +866,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                         player.setMoveTargetX(mouseWorldX);
                         player.setMoveTargetY(mouseWorldY);
                         player.setHasMoveTarget(true);
-                    } else if (lmbSkill == SkillType.HEAVY_STRIKE || lmbSkill == SkillType.BASIC_ATTACK) {
+                    } else if (isSingleTargetMeleeStrike(lmbSkill)) {
                         approachAttackSkill = player.isSkillUnlocked(lmbSkill) ? lmbSkill : SkillType.BASIC_ATTACK;
                         attackTarget = hoveredEnemy;
                     } else {
@@ -889,7 +889,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 && !pendingChestInteract && !pendingGateInteract) {
             SkillType lmbSkill = player.getBoundSkill(HotbarSlot.LMB);
             if (hoveredEnemy != null && attackTarget == null && lmbSkill != SkillType.MOVE_ONLY && lmbSkill != null) {
-                if (lmbSkill == SkillType.HEAVY_STRIKE || lmbSkill == SkillType.BASIC_ATTACK) {
+                if (isSingleTargetMeleeStrike(lmbSkill)) {
                     approachAttackSkill = player.isSkillUnlocked(lmbSkill) ? lmbSkill : SkillType.BASIC_ATTACK;
                     attackTarget = hoveredEnemy;
                 } else {
@@ -1037,21 +1037,32 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         tryCastSkill(bound, aimX, aimY, target);
     }
 
+    private boolean isSingleTargetMeleeStrike(SkillType s) {
+        return s == SkillType.HEAVY_STRIKE || s == SkillType.BASIC_ATTACK
+                || s == SkillType.DOUBLE_STRIKE || s == SkillType.BONESHATTER
+                || s == SkillType.POISON_STRIKE || s == SkillType.WILD_STRIKE;
+    }
+
     private void tryCastSkill(SkillType skill, float aimX, float aimY, Enemy target) {
         if (skill == null || !skill.isCombatSkill()) return;
         switch (skill) {
             case CLEAVE -> tryUseCleave(aimX, aimY);
+            case REAVE -> tryUseMeleeArcSkill(SkillType.REAVE, aimX, aimY);
+            case SWEEP -> tryUseMeleeArcSkill(SkillType.SWEEP, aimX, aimY);
             case LEAP_SLAM -> tryUseLeapSlam(aimX, aimY);
             case GROUND_SLAM -> tryUseGroundSlam(aimX, aimY);
             case DASH -> tryUseDash(aimX, aimY);
-            case FIREBOLT -> tryUseSpell(SkillType.FIREBOLT, aimX, aimY, target);
-            case FROSTBOLT -> tryUseSpell(SkillType.FROSTBOLT, aimX, aimY, target);
-            case SPARKS -> tryUseSpell(SkillType.SPARKS, aimX, aimY, target);
-            case CHAIN_LIGHTNING -> tryUseSpell(SkillType.CHAIN_LIGHTNING, aimX, aimY, target);
-            case HEAVY_STRIKE, BASIC_ATTACK -> {
+            case CHARGE -> tryUseCharge(aimX, aimY);
+            case FLICKER_STRIKE -> tryUseFlickerStrike(aimX, aimY, target);
+            case CYCLONE -> tryUseCyclone(aimX, aimY);
+            case FIREBOLT, FROSTBOLT, SPARKS, CHAIN_LIGHTNING, ICE_NOVA, SHOCK_NOVA, CHAOS_BOLT ->
+                    tryUseSpell(skill, aimX, aimY, target);
+            case HEAVY_STRIKE, BASIC_ATTACK, DOUBLE_STRIKE, BONESHATTER, POISON_STRIKE, WILD_STRIKE -> {
                 if (target != null && target.isAlive()) {
+                    com.jpoe.domain.SkillDefinition sDef = com.jpoe.service.SkillAndAuraRegistry.getDefault().getSkill(skill);
+                    float baseReach = (sDef != null && sDef.getRange() > 0f) ? sDef.getRange() : balance.getSkills().getHeavyStrike().getRange();
                     float d = dist(player.getX(), player.getY(), target.getX(), target.getY());
-                    float reach = balance.getSkills().getHeavyStrike().getRange() + target.getRadius();
+                    float reach = baseReach + target.getRadius();
                     if (d <= reach) {
                         if (player.canUseSkill(skill)) {
                             executeSingleTargetStrike(skill, target, target.getX(), target.getY());
@@ -1066,6 +1077,192 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 }
             }
             default -> {}
+        }
+    }
+
+    private void tryUseMeleeArcSkill(SkillType skill, float aimX, float aimY) {
+        if (!player.canUseSkill(skill)) return;
+        player.startCooldown(skill);
+        player.setHasMoveTarget(false);
+        attackTarget = null;
+        faceToward(aimX, aimY);
+
+        float ias = player.getSkillAttackSpeedMultiplier(skill);
+        playerActor.triggerSkillAnimation(skill, ias);
+
+        PendingSkillHit hit = new PendingSkillHit();
+        hit.skill = skill;
+        hit.timer = playerActor.getHitImpactDelay(skill, ias);
+        hit.aimX = aimX;
+        hit.aimY = aimY;
+        pendingHits.add(hit);
+    }
+
+    private void tryUseCharge(float aimX, float aimY) {
+        if (!player.canUseSkill(SkillType.CHARGE)) return;
+        com.jpoe.domain.SkillDefinition def = com.jpoe.service.SkillAndAuraRegistry.getDefault().getSkill(SkillType.CHARGE);
+        float aoeMult = player.getSkillAoEMultiplier(SkillType.CHARGE);
+        float maxDist = (def != null && def.getDashDistance() > 0f ? def.getDashDistance() : 255f) * aoeMult;
+        float hitRadius = (def != null && def.getBaseRadius() > 0f ? def.getBaseRadius() : 85f) * aoeMult;
+        float kb = (def != null && def.getKnockback() > 0f) ? def.getKnockback() : 210f;
+        float stunDur = (def != null && def.getStunDuration() > 0f) ? def.getStunDuration() : 0.55f;
+
+        float sx = player.getX(), sy = player.getY();
+        float dx = aimX - sx, dy = aimY - sy;
+        float d = (float) Math.sqrt(dx * dx + dy * dy);
+        float nx = d > 1f ? (dx / d) : player.getFacingX();
+        float ny = d > 1f ? (dy / d) : player.getFacingY();
+        float distGo = Math.min(maxDist, Math.max(130f, d));
+        float tx = map.clampX(sx + nx * distGo, player.getRadius());
+        float ty = map.clampY(tx, sy + ny * distGo, player.getRadius());
+
+        player.startCooldown(SkillType.CHARGE);
+        player.setHasMoveTarget(false);
+        attackTarget = null;
+        faceToward(tx, ty);
+
+        player.setDashing(true);
+        player.setDashStartX(sx);
+        player.setDashStartY(sy);
+        player.setDashTargetX(tx);
+        player.setDashTargetY(ty);
+        player.setDashElapsed(0f);
+        player.setDashDuration(def != null && def.getBaseDuration() > 0.05f ? def.getBaseDuration() : 0.18f);
+        playerActor.triggerSkillAnimation(SkillType.CHARGE, 1.3f);
+
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getLeapSlam(), 0.65f);
+        spawnVfxRing(sx, sy, 1.9f, 0.25f, false);
+        spawnVfxRing(tx, ty, hitRadius * S * 1.05f, 0.32f, true);
+        spawnParticleBurst(models.getDebrisRockModel(), sx, sy, 0.5f, -nx, -ny, 10, 5.5f, 4.0f, 0.55f, 1.0f, true);
+        triggerImpactFlash(tx, ty, 1.0f, 0.36f, 0.14f, 115f, 0.18f);
+
+        // Damage & stun every enemy caught along the Charge path segment!
+        float segX = tx - sx, segY = ty - sy;
+        float segLenSq = Math.max(1f, segX * segX + segY * segY);
+        boolean hitAny = false;
+        for (Enemy e : enemies) {
+            if (!e.isAlive()) continue;
+            float t = MathUtils.clamp(((e.getX() - sx) * segX + (e.getY() - sy) * segY) / segLenSq, 0f, 1f);
+            float cx = sx + t * segX, cy = sy + t * segY;
+            if (dist(cx, cy, e.getX(), e.getY()) <= hitRadius + e.getRadius()) {
+                DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.CHARGE);
+                applyDamageToEnemy(e, dmg, kb, SkillType.CHARGE);
+                e.setStunTimer(Math.max(e.getStunTimer(), e.isBoss() ? stunDur * 0.35f : stunDur));
+                hitAny = true;
+            }
+        }
+        if (hitAny) addScreenShake(0.40f);
+    }
+
+    private void tryUseFlickerStrike(float aimX, float aimY, Enemy preferred) {
+        if (!player.canUseSkill(SkillType.FLICKER_STRIKE)) return;
+        com.jpoe.domain.SkillDefinition def = com.jpoe.service.SkillAndAuraRegistry.getDefault().getSkill(SkillType.FLICKER_STRIKE);
+        float maxRange = (def != null && def.getRange() > 0f) ? def.getRange() : 330f;
+        float kb = (def != null && def.getKnockback() > 0f) ? def.getKnockback() : 75f;
+        float stunDur = (def != null) ? def.getStunDuration() : 0.22f;
+
+        Enemy victim = null;
+        if (preferred != null && preferred.isAlive()
+                && dist(player.getX(), player.getY(), preferred.getX(), preferred.getY()) <= maxRange + preferred.getRadius()) {
+            victim = preferred;
+        } else {
+            float bestD = Float.MAX_VALUE;
+            for (Enemy e : enemies) {
+                if (!e.isAlive()) continue;
+                float dPlayer = dist(player.getX(), player.getY(), e.getX(), e.getY());
+                float dCursor = dist(aimX, aimY, e.getX(), e.getY());
+                if (dPlayer <= maxRange + e.getRadius() && dCursor < bestD) {
+                    bestD = dCursor;
+                    victim = e;
+                }
+            }
+        }
+
+        player.startCooldown(SkillType.FLICKER_STRIKE);
+        player.setHasMoveTarget(false);
+        attackTarget = null;
+
+        float ox = player.getX(), oy = player.getY();
+        float tx, ty;
+        if (victim != null) {
+            float ang = MathUtils.atan2(victim.getY() - oy, victim.getX() - ox);
+            float offset = victim.getRadius() + player.getRadius() + 10f;
+            tx = map.clampX(victim.getX() - MathUtils.cos(ang) * offset, player.getRadius());
+            ty = map.clampY(tx, victim.getY() - MathUtils.sin(ang) * offset, player.getRadius());
+            faceToward(victim.getX(), victim.getY());
+        } else {
+            float ang = MathUtils.atan2(aimY - oy, aimX - ox);
+            float d = Math.min(maxRange * 0.72f, Math.max(110f, dist(ox, oy, aimX, aimY)));
+            tx = map.clampX(ox + MathUtils.cos(ang) * d, player.getRadius());
+            ty = map.clampY(tx, oy + MathUtils.sin(ang) * d, player.getRadius());
+            faceToward(tx, ty);
+        }
+
+        // Instant shadow-rift blink!
+        spawnVfxRingBlue(ox, oy, 1.5f, 0.22f);
+        player.setX(tx);
+        player.setY(ty);
+        float ias = player.getSkillAttackSpeedMultiplier(SkillType.FLICKER_STRIKE);
+        playerActor.triggerSkillAnimation(SkillType.FLICKER_STRIKE, ias);
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getCritHit(), 0.62f);
+
+        float yaw = MathUtils.atan2(player.getFacingX(), -player.getFacingY()) * MathUtils.radiansToDegrees;
+        spawnVfxSlash(tx, ty, yaw - 18f, 22f, 80f, 2.3f, 0.22f, 0f, false);
+        spawnVfxSlash(tx, ty, yaw + 18f, -22f, -80f, 2.3f, 0.22f, 0.04f, true);
+        spawnVfxRing(tx, ty, 1.9f, 0.26f, true);
+        spawnParticleBurst(models.getCritSparkModel(), tx, ty, 1.15f, 0f, 0f, 12, 6.0f, 3.2f, 0.34f, 1.0f, false);
+        triggerImpactFlash(tx, ty, 0.32f, 0.96f, 0.62f, 115f, 0.16f);
+
+        if (victim != null && victim.isAlive()) {
+            DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.FLICKER_STRIKE);
+            applyDamageToEnemy(victim, dmg, kb, SkillType.FLICKER_STRIKE);
+            if (stunDur > 0f) {
+                victim.setStunTimer(Math.max(victim.getStunTimer(), victim.isBoss() ? stunDur * 0.35f : stunDur));
+            }
+            addScreenShake(0.32f);
+        }
+    }
+
+    private void tryUseCyclone(float aimX, float aimY) {
+        if (!player.canUseSkill(SkillType.CYCLONE)) return;
+        com.jpoe.domain.SkillDefinition def = com.jpoe.service.SkillAndAuraRegistry.getDefault().getSkill(SkillType.CYCLONE);
+        float stepDist = (def != null && def.getDashDistance() > 0f) ? def.getDashDistance() : 125f;
+        int pulses = (def != null && def.getHitCount() > 1) ? def.getHitCount() : 3;
+        float dur = (def != null && def.getBaseDuration() > 0.1f) ? def.getBaseDuration() : 0.36f;
+
+        float sx = player.getX(), sy = player.getY();
+        float dx = aimX - sx, dy = aimY - sy;
+        float d = (float) Math.sqrt(dx * dx + dy * dy);
+        float nx = d > 1f ? (dx / d) : player.getFacingX();
+        float ny = d > 1f ? (dy / d) : player.getFacingY();
+        float go = Math.min(stepDist, Math.max(45f, d));
+        float tx = map.clampX(sx + nx * go, player.getRadius());
+        float ty = map.clampY(tx, sy + ny * go, player.getRadius());
+
+        player.startCooldown(SkillType.CYCLONE);
+        player.setHasMoveTarget(false);
+        attackTarget = null;
+        faceToward(tx, ty);
+
+        player.setDashing(true);
+        player.setDashStartX(sx);
+        player.setDashStartY(sy);
+        player.setDashTargetX(tx);
+        player.setDashTargetY(ty);
+        player.setDashElapsed(0f);
+        player.setDashDuration(dur);
+
+        float ias = player.getSkillAttackSpeedMultiplier(SkillType.CYCLONE);
+        playerActor.triggerSkillAnimation(SkillType.CYCLONE, ias);
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getCleave(), 0.65f);
+
+        for (int p = 0; p < pulses; p++) {
+            PendingSkillHit hit = new PendingSkillHit();
+            hit.skill = SkillType.CYCLONE;
+            hit.timer = (dur / pulses) * p + 0.03f;
+            hit.aimX = tx;
+            hit.aimY = ty;
+            pendingHits.add(hit);
         }
     }
 
@@ -1183,68 +1380,12 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             it.remove();
             if (!player.isAlive()) continue;
 
-            if (h.skill == SkillType.HEAVY_STRIKE || h.skill == SkillType.BASIC_ATTACK) {
-                float yaw = MathUtils.atan2(player.getFacingX(), -player.getFacingY()) * MathUtils.radiansToDegrees;
-                spawnVfxSlash(player.getX(), player.getY(), yaw, -20f, 52f,
-                        h.skill == SkillType.HEAVY_STRIKE ? 2.0f : 1.75f, 0.18f, 0f, false);
-                Enemy victim = h.targetEnemy;
-                float baseRange = balance.getSkills().getHeavyStrike().getRange();
-                if (victim == null || !victim.isAlive()) {
-                    // Find nearest enemy right in front of swing when casting in place!
-                    float bestD = Float.MAX_VALUE;
-                    for (Enemy e : enemies) {
-                        if (!e.isAlive()) continue;
-                        float d = dist(player.getX(), player.getY(), e.getX(), e.getY());
-                        if (d <= baseRange + e.getRadius() + 18f && d < bestD) {
-                            bestD = d;
-                            victim = e;
-                        }
-                    }
-                }
-                if (victim != null && victim.isAlive()) {
-                    float reach = baseRange + victim.getRadius() + 28f;
-                    if (dist(player.getX(), player.getY(), victim.getX(), victim.getY()) <= reach) {
-                        DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, h.skill);
-                        float kb = (h.skill == SkillType.HEAVY_STRIKE) ? balance.getSkills().getHeavyStrike().getKnockback() : 55f;
-                        applyDamageToEnemy(victim, dmg, kb, h.skill);
-                    }
-                }
-            } else if (h.skill == SkillType.CLEAVE) {
-                var cfg = balance.getSkills().getCleave();
-                float aoeMult = player.getSkillAoEMultiplier(SkillType.CLEAVE);
-                float effectiveRange = cfg.getRange() * aoeMult;
-                float aimAngle = MathUtils.atan2(player.getFacingY(), player.getFacingX());
-                float yaw = MathUtils.atan2(player.getFacingX(), -player.getFacingY()) * MathUtils.radiansToDegrees;
-
-                game.getAssets().getSounds().play(game.getAssets().getSounds().getCleave(), 0.65f);
-                // Signature PoE double crossed X-slash arcs scaled LIVE by Increased AoE Support!
-                float arcRad = effectiveRange * S * 1.12f;
-                spawnVfxSlash(player.getX(), player.getY(), yaw - 14f, +18f, 68f, arcRad, 0.25f, 0f, false);
-                spawnVfxSlash(player.getX(), player.getY(), yaw + 14f, -18f, -68f, arcRad * 1.05f, 0.25f, 0.045f, true);
-                spawnVfxRing(player.getX(), player.getY(), effectiveRange * S * 0.94f, 0.28f, false);
-                triggerImpactFlash(player.getX() + player.getFacingX() * 48f, player.getY() + player.getFacingY() * 48f,
-                        1.0f, 0.44f, 0.14f, 88f, 0.14f);
-                spawnParticleBurst(models.getCritSparkModel(),
-                        player.getX() + player.getFacingX() * 42f, player.getY() + player.getFacingY() * 42f, 1.05f,
-                        player.getFacingX(), player.getFacingY(), 7, 5.2f, 2.2f, 0.28f, 0.85f, false);
-
-                float halfArc = (cfg.getArcDegrees() * 0.5f) * MathUtils.degreesToRadians;
-                boolean hitAny = false;
-                for (Enemy e : enemies) {
-                    if (!e.isAlive()) continue;
-                    float dx = e.getX() - player.getX();
-                    float dy = e.getY() - player.getY();
-                    float d = (float) Math.sqrt(dx * dx + dy * dy);
-                    if (d <= effectiveRange + e.getRadius()) {
-                        float diff = Math.abs(normalizeAngle(MathUtils.atan2(dy, dx) - aimAngle));
-                        if (diff <= halfArc || d < e.getRadius() + 34f) {
-                            DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.CLEAVE);
-                            applyDamageToEnemy(e, dmg, cfg.getKnockback(), SkillType.CLEAVE);
-                            hitAny = true;
-                        }
-                    }
-                }
-                if (hitAny) addScreenShake(0.32f);
+            if (isSingleTargetMeleeStrike(h.skill)) {
+                executeSingleTargetImpact(h);
+            } else if (h.skill == SkillType.CLEAVE || h.skill == SkillType.REAVE || h.skill == SkillType.SWEEP) {
+                executeMeleeArcOrNovaImpact(h.skill);
+            } else if (h.skill == SkillType.CYCLONE) {
+                executeCyclonePulse();
             } else if (h.skill == SkillType.GROUND_SLAM) {
                 executeGroundSlamImpact();
             } else if (h.skill == SkillType.FIREBOLT) {
@@ -1255,8 +1396,284 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 launchSparks(h.aimX, h.aimY);
             } else if (h.skill == SkillType.CHAIN_LIGHTNING) {
                 executeChainLightning(h.aimX, h.aimY, h.targetEnemy);
+            } else if (h.skill == SkillType.ICE_NOVA) {
+                executeIceNova();
+            } else if (h.skill == SkillType.SHOCK_NOVA) {
+                executeShockNova();
+            } else if (h.skill == SkillType.CHAOS_BOLT) {
+                launchChaosBolt(h.aimX, h.aimY);
             }
         }
+    }
+
+    private void executeSingleTargetImpact(PendingSkillHit h) {
+        com.jpoe.domain.SkillDefinition def = com.jpoe.service.SkillAndAuraRegistry.getDefault().getSkill(h.skill);
+        float yaw = MathUtils.atan2(player.getFacingX(), -player.getFacingY()) * MathUtils.radiansToDegrees;
+        float baseRange = (def != null && def.getRange() > 0f) ? def.getRange() : balance.getSkills().getHeavyStrike().getRange();
+        float kb = (def != null && def.getKnockback() > 0f) ? def.getKnockback()
+                : ((h.skill == SkillType.HEAVY_STRIKE) ? balance.getSkills().getHeavyStrike().getKnockback() : 55f);
+        float aoeMult = player.getSkillAoEMultiplier(h.skill);
+
+        if (h.skill == SkillType.DOUBLE_STRIKE) {
+            spawnVfxSlash(player.getX(), player.getY(), yaw - 14f, 18f, 62f, 1.95f, 0.16f, 0f, false);
+            spawnVfxSlash(player.getX(), player.getY(), yaw + 14f, -18f, -62f, 2.05f, 0.16f, 0.07f, true);
+        } else {
+            spawnVfxSlash(player.getX(), player.getY(), yaw, -20f, 52f,
+                    h.skill == SkillType.HEAVY_STRIKE || h.skill == SkillType.BONESHATTER ? 2.15f : 1.85f, 0.18f, 0f,
+                    h.skill == SkillType.BONESHATTER);
+        }
+
+        Enemy victim = h.targetEnemy;
+        if (victim == null || !victim.isAlive()) {
+            float bestD = Float.MAX_VALUE;
+            for (Enemy e : enemies) {
+                if (!e.isAlive()) continue;
+                float d = dist(player.getX(), player.getY(), e.getX(), e.getY());
+                if (d <= baseRange + e.getRadius() + 20f && d < bestD) {
+                    bestD = d;
+                    victim = e;
+                }
+            }
+        }
+        if (victim == null || !victim.isAlive()) return;
+        float reach = baseRange + victim.getRadius() + 30f;
+        if (dist(player.getX(), player.getY(), victim.getX(), victim.getY()) > reach) return;
+
+        int hits = (def != null && def.getHitCount() > 1) ? def.getHitCount() : 1;
+        for (int k = 0; k < hits; k++) {
+            if (!victim.isAlive()) break;
+            DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, h.skill);
+            applyDamageToEnemy(victim, dmg, k == hits - 1 ? kb : kb * 0.35f, h.skill);
+        }
+        if (def != null && def.getStunDuration() > 0f && victim.isAlive()) {
+            victim.setStunTimer(Math.max(victim.getStunTimer(), victim.isBoss() ? def.getStunDuration() * 0.35f : def.getStunDuration()));
+        }
+
+        // Special secondary skill effects from JSON behavior kind!
+        if (h.skill == SkillType.BONESHATTER) {
+            float shockRad = (def != null && def.getBaseRadius() > 0f ? def.getBaseRadius() : 135f) * aoeMult;
+            game.getAssets().getSounds().play(game.getAssets().getSounds().getLeapSlam(), 0.72f);
+            spawnGroundDecal(models.getCraterModel(), victim.getX(), victim.getY(), shockRad * S * 0.85f, 3.2f);
+            spawnVfxRing(victim.getX(), victim.getY(), shockRad * S, 0.30f, true);
+            spawnParticleBurst(models.getDebrisRockModel(), victim.getX(), victim.getY(), 0.45f, 0f, 0f, 12, 6.0f, 5.2f, 0.65f, 1.1f, true);
+            triggerImpactFlash(victim.getX(), victim.getY(), 1.0f, 0.38f, 0.16f, 130f, 0.18f);
+            addScreenShake(0.45f);
+            for (Enemy other : enemies) {
+                if (!other.isAlive() || other == victim) continue;
+                if (dist(victim.getX(), victim.getY(), other.getX(), other.getY()) <= shockRad + other.getRadius()) {
+                    DamageResult shockDmg = game.getCombatService().calculatePlayerDamage(player, SkillType.BONESHATTER);
+                    applyDamageToEnemy(other, shockDmg, kb * 0.75f, SkillType.BONESHATTER);
+                }
+            }
+        } else if (h.skill == SkillType.POISON_STRIKE) {
+            float poolRad = (def != null && def.getBaseRadius() > 0f ? def.getBaseRadius() : 92f) * aoeMult;
+            spawnGroundDecal(models.getAcidPuddleModel(), victim.getX(), victim.getY(), poolRad * S * 0.95f,
+                    def != null && def.getPoisonDuration() > 0f ? def.getPoisonDuration() : 3.5f);
+            spawnParticleBurst(models.getVenomDropModel(), victim.getX(), victim.getY(), 0.9f, 0f, 0f, 11, 4.6f, 3.4f, 0.48f, 1.05f, true);
+            triggerImpactFlash(victim.getX(), victim.getY(), 0.30f, 0.92f, 0.24f, 95f, 0.16f);
+            for (Enemy other : enemies) {
+                if (!other.isAlive() || other == victim) continue;
+                if (dist(victim.getX(), victim.getY(), other.getX(), other.getY()) <= poolRad + other.getRadius()) {
+                    DamageResult splash = game.getCombatService().calculatePlayerDamage(player, SkillType.POISON_STRIKE);
+                    applyDamageToEnemy(other, new DamageResult(Math.max(1f, splash.amount() * 0.55f), 0f, Math.round(splash.amount() * 0.55f), false), 20f, SkillType.POISON_STRIKE);
+                }
+            }
+        } else if (h.skill == SkillType.WILD_STRIKE) {
+            float wildRad = (def != null && def.getBaseRadius() > 0f ? def.getBaseRadius() : 135f) * aoeMult;
+            int rollElem = MathUtils.random(2); // 0=Fire explosion, 1=Cold wave + Chill, 2=Lightning arc!
+            if (rollElem == 0) {
+                spawnVfxRing(victim.getX(), victim.getY(), wildRad * S, 0.28f, true);
+                spawnParticleBurst(models.getCritSparkModel(), victim.getX(), victim.getY(), 1.1f, 0f, 0f, 12, 6.2f, 3.8f, 0.38f, 1.1f, false);
+                triggerImpactFlash(victim.getX(), victim.getY(), 1.0f, 0.44f, 0.10f, 115f, 0.16f);
+                for (Enemy other : enemies) {
+                    if (!other.isAlive() || other == victim) continue;
+                    if (dist(victim.getX(), victim.getY(), other.getX(), other.getY()) <= wildRad + other.getRadius()) {
+                        DamageResult fireDmg = game.getCombatService().calculatePlayerDamage(player, SkillType.WILD_STRIKE);
+                        applyDamageToEnemy(other, fireDmg, 65f, SkillType.WILD_STRIKE);
+                    }
+                }
+            } else if (rollElem == 1) {
+                spawnVfxRingBlue(victim.getX(), victim.getY(), wildRad * S, 0.30f);
+                spawnParticleBurst(models.getFrostShardModel(), victim.getX(), victim.getY(), 1.1f, 0f, 0f, 12, 5.4f, 3.6f, 0.44f, 1.05f, true);
+                triggerImpactFlash(victim.getX(), victim.getY(), 0.28f, 0.80f, 1.0f, 110f, 0.16f);
+                float chill = (def != null && def.getChillDuration() > 0f) ? def.getChillDuration() : 2.4f;
+                victim.setChillTimer(Math.max(victim.getChillTimer(), chill));
+                for (Enemy other : enemies) {
+                    if (!other.isAlive() || other == victim) continue;
+                    if (dist(victim.getX(), victim.getY(), other.getX(), other.getY()) <= wildRad + other.getRadius()) {
+                        other.setChillTimer(Math.max(other.getChillTimer(), chill));
+                        DamageResult coldDmg = game.getCombatService().calculatePlayerDamage(player, SkillType.WILD_STRIKE);
+                        applyDamageToEnemy(other, coldDmg, 45f, SkillType.WILD_STRIKE);
+                    }
+                }
+            } else {
+                Enemy prev = victim;
+                int arcs = 0;
+                for (Enemy other : enemies) {
+                    if (!other.isAlive() || other == victim || arcs >= 3) continue;
+                    if (dist(prev.getX(), prev.getY(), other.getX(), other.getY()) <= wildRad * 1.45f + other.getRadius()) {
+                        spawnLightningBeam(prev.getX(), prev.getY(), other.getX(), other.getY(), 0.22f);
+                        spawnVfxRingBlue(other.getX(), other.getY(), 1.3f, 0.22f);
+                        DamageResult arcDmg = game.getCombatService().calculatePlayerDamage(player, SkillType.WILD_STRIKE);
+                        applyDamageToEnemy(other, arcDmg, 35f, SkillType.WILD_STRIKE);
+                        prev = other;
+                        arcs++;
+                    }
+                }
+                triggerImpactFlash(victim.getX(), victim.getY(), 0.48f, 0.82f, 1.0f, 115f, 0.15f);
+            }
+        }
+    }
+
+    private void executeMeleeArcOrNovaImpact(SkillType skill) {
+        com.jpoe.domain.SkillDefinition def = com.jpoe.service.SkillAndAuraRegistry.getDefault().getSkill(skill);
+        float aoeMult = player.getSkillAoEMultiplier(skill);
+        float baseRange = (def != null && def.getRange() > 0f) ? def.getRange() : balance.getSkills().getCleave().getRange();
+        float effectiveRange = baseRange * aoeMult;
+        float arcDeg = (def != null && def.getArcDegrees() > 0f) ? def.getArcDegrees() : 145f;
+        float kb = (def != null && def.getKnockback() > 0f) ? def.getKnockback() : 115f;
+        float stunDur = (def != null) ? def.getStunDuration() : 0f;
+        float aimAngle = MathUtils.atan2(player.getFacingY(), player.getFacingX());
+        float yaw = MathUtils.atan2(player.getFacingX(), -player.getFacingY()) * MathUtils.radiansToDegrees;
+
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getCleave(), 0.65f);
+        float arcRad = effectiveRange * S * 1.08f;
+        if (arcDeg >= 350f) {
+            // Full 360-degree Sweep!
+            spawnVfxSlash(player.getX(), player.getY(), yaw, 10f, 180f, arcRad, 0.26f, 0f, false);
+            spawnVfxSlash(player.getX(), player.getY(), yaw + 180f, -10f, 180f, arcRad * 1.04f, 0.26f, 0.03f, true);
+            spawnVfxRing(player.getX(), player.getY(), effectiveRange * S * 0.98f, 0.30f, true);
+            triggerImpactFlash(player.getX(), player.getY(), 1.0f, 0.38f, 0.18f, 110f, 0.16f);
+        } else {
+            spawnVfxSlash(player.getX(), player.getY(), yaw - 14f, +18f, 68f, arcRad, 0.25f, 0f, false);
+            spawnVfxSlash(player.getX(), player.getY(), yaw + 14f, -18f, -68f, arcRad * 1.05f, 0.25f, 0.045f, skill == SkillType.CLEAVE);
+            spawnVfxRing(player.getX(), player.getY(), effectiveRange * S * 0.90f, 0.28f, skill == SkillType.REAVE);
+            triggerImpactFlash(player.getX() + player.getFacingX() * 48f, player.getY() + player.getFacingY() * 48f,
+                    skill == SkillType.REAVE ? 0.30f : 1.0f, skill == SkillType.REAVE ? 0.92f : 0.44f,
+                    skill == SkillType.REAVE ? 0.56f : 0.14f, 88f, 0.14f);
+        }
+        spawnParticleBurst(models.getCritSparkModel(),
+                player.getX() + player.getFacingX() * 42f, player.getY() + player.getFacingY() * 42f, 1.05f,
+                player.getFacingX(), player.getFacingY(), 8, 5.4f, 2.2f, 0.28f, 0.90f, false);
+
+        float halfArc = (arcDeg * 0.5f) * MathUtils.degreesToRadians;
+        boolean hitAny = false;
+        for (Enemy e : enemies) {
+            if (!e.isAlive()) continue;
+            float dx = e.getX() - player.getX();
+            float dy = e.getY() - player.getY();
+            float d = (float) Math.sqrt(dx * dx + dy * dy);
+            if (d <= effectiveRange + e.getRadius()) {
+                float diff = Math.abs(normalizeAngle(MathUtils.atan2(dy, dx) - aimAngle));
+                if (arcDeg >= 350f || diff <= halfArc || d < e.getRadius() + 34f) {
+                    DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, skill);
+                    applyDamageToEnemy(e, dmg, kb, skill);
+                    if (stunDur > 0f) {
+                        e.setStunTimer(Math.max(e.getStunTimer(), e.isBoss() ? stunDur * 0.35f : stunDur));
+                    }
+                    hitAny = true;
+                }
+            }
+        }
+        if (hitAny) addScreenShake(arcDeg >= 350f ? 0.38f : 0.30f);
+    }
+
+    private void executeCyclonePulse() {
+        com.jpoe.domain.SkillDefinition def = com.jpoe.service.SkillAndAuraRegistry.getDefault().getSkill(SkillType.CYCLONE);
+        float aoeMult = player.getSkillAoEMultiplier(SkillType.CYCLONE);
+        float rad = (def != null && def.getBaseRadius() > 0f ? def.getBaseRadius() : 128f) * aoeMult;
+        float kb = (def != null && def.getKnockback() > 0f) ? def.getKnockback() : 35f;
+        float spinYaw = MathUtils.random(0f, 360f);
+
+        spawnVfxSlash(player.getX(), player.getY(), spinYaw, 8f, 180f, rad * S, 0.16f, 0f, false);
+        spawnVfxRing(player.getX(), player.getY(), rad * S * 0.92f, 0.18f, true);
+        triggerImpactFlash(player.getX(), player.getY(), 0.32f, 0.94f, 0.58f, 75f, 0.10f);
+
+        for (Enemy e : enemies) {
+            if (!e.isAlive()) continue;
+            if (dist(player.getX(), player.getY(), e.getX(), e.getY()) <= rad + e.getRadius()) {
+                DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.CYCLONE);
+                applyDamageToEnemy(e, dmg, kb, SkillType.CYCLONE);
+            }
+        }
+    }
+
+    private void executeIceNova() {
+        com.jpoe.domain.SkillDefinition def = com.jpoe.service.SkillAndAuraRegistry.getDefault().getSkill(SkillType.ICE_NOVA);
+        float aoeMult = player.getSkillAoEMultiplier(SkillType.ICE_NOVA);
+        float rad = (def != null && def.getBaseRadius() > 0f ? def.getBaseRadius() : 195f) * aoeMult;
+        float chill = (def != null && def.getChillDuration() > 0f) ? def.getChillDuration() : 3.8f;
+        float kb = (def != null && def.getKnockback() > 0f) ? def.getKnockback() : 95f;
+
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getSpitterShoot(), 0.65f);
+        spawnVfxRingBlue(player.getX(), player.getY(), rad * S, 0.36f);
+        spawnVfxRingBlue(player.getX(), player.getY(), rad * S * 0.60f, 0.24f);
+        spawnParticleBurst(models.getFrostShardModel(), player.getX(), player.getY(), 1.0f, 0f, 0f, 22, 7.2f, 4.6f, 0.52f, 1.25f, true);
+        triggerImpactFlash(player.getX(), player.getY(), 0.28f, 0.84f, 1.0f, 145f, 0.20f);
+        addScreenShake(0.34f);
+
+        for (Enemy e : enemies) {
+            if (!e.isAlive()) continue;
+            if (dist(player.getX(), player.getY(), e.getX(), e.getY()) <= rad + e.getRadius()) {
+                DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.ICE_NOVA);
+                applyDamageToEnemy(e, dmg, kb, SkillType.ICE_NOVA);
+                e.setChillTimer(Math.max(e.getChillTimer(), chill));
+            }
+        }
+    }
+
+    private void executeShockNova() {
+        com.jpoe.domain.SkillDefinition def = com.jpoe.service.SkillAndAuraRegistry.getDefault().getSkill(SkillType.SHOCK_NOVA);
+        float aoeMult = player.getSkillAoEMultiplier(SkillType.SHOCK_NOVA);
+        float rad = (def != null && def.getBaseRadius() > 0f ? def.getBaseRadius() : 215f) * aoeMult;
+        float kb = (def != null && def.getKnockback() > 0f) ? def.getKnockback() : 70f;
+        float stun = (def != null) ? def.getStunDuration() : 0.25f;
+
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getCritHit(), 0.70f);
+        spawnVfxRingBlue(player.getX(), player.getY(), rad * S, 0.34f);
+        spawnVfxRing(player.getX(), player.getY(), rad * S * 0.88f, 0.28f, true);
+        spawnParticleBurst(models.getLightningShardModel(), player.getX(), player.getY(), 1.15f, 0f, 0f, 20, 7.6f, 3.8f, 0.38f, 1.15f, false);
+        triggerImpactFlash(player.getX(), player.getY(), 0.45f, 0.78f, 1.0f, 150f, 0.20f);
+        addScreenShake(0.36f);
+
+        for (Enemy e : enemies) {
+            if (!e.isAlive()) continue;
+            float d = dist(player.getX(), player.getY(), e.getX(), e.getY());
+            if (d <= rad + e.getRadius()) {
+                DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.SHOCK_NOVA);
+                // Signature Shock Nova outer-ring bonus (+30% damage on outer half of ring!)
+                if (d >= rad * 0.45f) {
+                    dmg = new DamageResult(Math.round(dmg.amount() * 1.30f), dmg.physicalAmount(),
+                            Math.round(dmg.elementalAmount() * 1.30f), dmg.critical());
+                }
+                spawnLightningBeam(player.getX(), player.getY(), e.getX(), e.getY(), 0.18f);
+                applyDamageToEnemy(e, dmg, kb, SkillType.SHOCK_NOVA);
+                if (stun > 0f) {
+                    e.setStunTimer(Math.max(e.getStunTimer(), e.isBoss() ? stun * 0.3f : stun));
+                }
+            }
+        }
+    }
+
+    private void launchChaosBolt(float aimX, float aimY) {
+        com.jpoe.domain.SkillDefinition def = com.jpoe.service.SkillAndAuraRegistry.getDefault().getSkill(SkillType.CHAOS_BOLT);
+        float ang = MathUtils.atan2(aimY - player.getY(), aimX - player.getX());
+        float nx = MathUtils.cos(ang), ny = MathUtils.sin(ang);
+        float aoeMult = player.getSkillAoEMultiplier(SkillType.CHAOS_BOLT);
+        float spd = (def != null && def.getProjectileSpeed() > 0f) ? def.getProjectileSpeed() : 450f;
+        float life = (def != null && def.getBaseDuration() > 0.2f) ? def.getBaseDuration() : 1.60f;
+        float rad = (def != null && def.getBaseRadius() > 0f) ? def.getBaseRadius() : 22f;
+        int projCount = Math.max(1, player.getProjectileCount(SkillType.CHAOS_BOLT));
+        float spread = 0.14f;
+        for (int i = 0; i < projCount; i++) {
+            float a = ang + (i - (projCount - 1) * 0.5f) * spread;
+            float pnx = MathUtils.cos(a), pny = MathUtils.sin(a);
+            spawnPlayerProjectile(SkillType.CHAOS_BOLT, models.getOrbModel(),
+                    player.getX() + pnx * 28f, player.getY() + pny * 28f,
+                    pnx * spd, pny * spd, rad * aoeMult, life, aoeMult, true, 0);
+        }
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getSpitterShoot(), 0.52f);
+        triggerImpactFlash(player.getX() + nx * 28f, player.getY() + ny * 28f, 0.68f, 0.22f, 0.96f, 95f, 0.14f);
     }
 
     private void executeGroundSlamImpact() {
@@ -1501,6 +1918,13 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                                 0f, 0f, 9, 4.8f, 3.6f, 0.44f, 1.0f, true);
                         spawnVfxRingBlue(e.getX(), e.getY(), 1.25f, 0.22f);
                         triggerImpactFlash(e.getX(), e.getY(), 0.28f, 0.78f, 1.0f, 75f, 0.12f);
+                    } else if (pp.skill == SkillType.CHAOS_BOLT) {
+                        DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.CHAOS_BOLT);
+                        applyDamageToEnemy(e, dmg, 50f, SkillType.CHAOS_BOLT);
+                        spawnParticleBurst(models.getVenomDropModel(), e.getX(), e.getY(), 1.15f,
+                                0f, 0f, 8, 4.8f, 3.2f, 0.40f, 0.95f, false);
+                        spawnVfxRing(e.getX(), e.getY(), 1.25f, 0.22f, false);
+                        triggerImpactFlash(e.getX(), e.getY(), 0.72f, 0.24f, 0.98f, 85f, 0.13f);
                     } else {
                         // SPARKS
                         DamageResult dmg = game.getCombatService().calculatePlayerDamage(player, SkillType.SPARKS);

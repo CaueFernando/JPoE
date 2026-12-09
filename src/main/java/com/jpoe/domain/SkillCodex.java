@@ -87,43 +87,43 @@ public class SkillCodex {
         activeSlots.get(2).setSkill(SkillType.DASH);
     }
 
-    /** Configures class-tailored starter Level 1 Codex skills & supports (Pedreiro / Secreto / Macumbeira). */
+    /**
+     * Configures class-tailored starter Level 1 Codex skills & supports (Pedreiro -> STR, Secreto -> DEX, Macumbeira -> INT).
+     * Starter skills are read dynamically from the JSON configs ({@code preferredClass} + {@code starterForPreferredClass}).
+     * No class is locked out of other classes' skills — any class can acquire any of the 21 skills in the Trainer / NPC!
+     */
     public void resetForClass(CharacterClass charClass) {
         clearAll();
         CharacterClass cc = charClass != null ? charClass : CharacterClass.PEDREIRO;
+        List<SkillType> starters = SkillAndAuraRegistry.getDefault().getStarterSkillsForClass(cc);
+        if (starters.isEmpty()) {
+            starters = switch (cc) {
+                case SECRETO -> List.of(SkillType.DOUBLE_STRIKE, SkillType.REAVE, SkillType.DASH);
+                case MACUMBEIRA -> List.of(SkillType.FIREBOLT, SkillType.FROSTBOLT, SkillType.SPARKS);
+                case PEDREIRO -> List.of(SkillType.HEAVY_STRIKE, SkillType.CLEAVE, SkillType.CHARGE);
+            };
+        }
+        int slotIdx = 0;
+        for (SkillType st : starters) {
+            unlockedSkills.add(st);
+            if (slotIdx < MAX_ACTIVE_SLOTS) {
+                activeSlots.get(slotIdx++).setSkill(st);
+            }
+        }
         switch (cc) {
             case SECRETO -> {
-                unlockedSkills.add(SkillType.HEAVY_STRIKE);
-                unlockedSkills.add(SkillType.CLEAVE);
-                unlockedSkills.add(SkillType.DASH);
-                unlockedSkills.add(SkillType.FROSTBOLT);
                 unlockedSupports.add(SupportGemType.FASTER_ATTACKS);
                 unlockedSupports.add(SupportGemType.ADDED_FIRE_DAMAGE);
-                activeSlots.get(0).setSkill(SkillType.CLEAVE);
-                activeSlots.get(1).setSkill(SkillType.DASH);
-                activeSlots.get(2).setSkill(SkillType.FROSTBOLT);
-                activeSlots.get(3).setSkill(SkillType.HEAVY_STRIKE);
+                unlockedSupports.add(SupportGemType.INCREASED_AREA);
             }
             case MACUMBEIRA -> {
-                unlockedSkills.add(SkillType.FIREBOLT);
-                unlockedSkills.add(SkillType.FROSTBOLT);
-                unlockedSkills.add(SkillType.DASH);
                 unlockedSupports.add(SupportGemType.FASTER_CASTING);
                 unlockedSupports.add(SupportGemType.ADDED_FIRE_DAMAGE);
                 unlockedSupports.add(SupportGemType.INCREASED_AREA);
-                activeSlots.get(0).setSkill(SkillType.FIREBOLT);
-                activeSlots.get(1).setSkill(SkillType.FROSTBOLT);
-                activeSlots.get(2).setSkill(SkillType.DASH);
             }
             case PEDREIRO -> {
-                unlockedSkills.add(SkillType.HEAVY_STRIKE);
-                unlockedSkills.add(SkillType.CLEAVE);
-                unlockedSkills.add(SkillType.DASH);
                 unlockedSupports.add(SupportGemType.ADDED_FIRE_DAMAGE);
                 unlockedSupports.add(SupportGemType.INCREASED_AREA);
-                activeSlots.get(0).setSkill(SkillType.HEAVY_STRIKE);
-                activeSlots.get(1).setSkill(SkillType.CLEAVE);
-                activeSlots.get(2).setSkill(SkillType.DASH);
             }
         }
     }

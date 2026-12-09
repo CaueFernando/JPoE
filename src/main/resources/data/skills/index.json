@@ -1,0 +1,25 @@
+{
+  "skills": [
+    "heavy_strike.json",
+    "cleave.json",
+    "charge.json",
+    "ground_slam.json",
+    "leap_slam.json",
+    "sweep.json",
+    "boneshatter.json",
+    "dash.json",
+    "double_strike.json",
+    "reave.json",
+    "poison_strike.json",
+    "wild_strike.json",
+    "flicker_strike.json",
+    "cyclone.json",
+    "firebolt.json",
+    "frostbolt.json",
+    "sparks.json",
+    "ice_nova.json",
+    "shock_nova.json",
+    "chain_lightning.json",
+    "chaos_bolt.json"
+  ]
+}

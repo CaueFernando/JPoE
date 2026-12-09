@@ -31,8 +31,8 @@ import java.util.stream.Collectors;
  */
 public class SkillCodexOverlay {
 
-    private static final float PANEL_W = 860f;
-    private static final float PANEL_H = 590f;
+    private static final float PANEL_W = 920f;
+    private static final float PANEL_H = 640f;
 
     private final GlyphLayout layout = new GlyphLayout();
     private final Rectangle panelRect = new Rectangle();
@@ -98,18 +98,18 @@ public class SkillCodexOverlay {
             supportSlotRects.add(new Rectangle(rightX + i * (sW + sGap), sY, sW, 74f));
         }
 
-        // Learned Skills quick-selector row (to assign into the selected Active Slot)
+        // Learned Skills quick-selector row (up to 21 skills cleanly wrapped!)
         pickSkillRects.clear();
         pickSkillOptions.clear();
         if (player != null) {
             pickSkillOptions.addAll(player.getSkillCodex().getUnlockedSkills());
-            float chipW = 90f, chipH = 26f, chipGap = 6f;
+            float chipW = 94f, chipH = 22f, chipGap = 5f;
             float baseX = rightX;
-            float baseY = py + PANEL_H - 332f;
+            float baseY = py + PANEL_H - 324f;
             for (int i = 0; i < pickSkillOptions.size(); i++) {
                 int col = i % 6;
                 int row = i / 6;
-                pickSkillRects.add(new Rectangle(baseX + col * (chipW + chipGap), baseY - row * (chipH + 5f), chipW, chipH));
+                pickSkillRects.add(new Rectangle(baseX + col * (chipW + chipGap), baseY - row * (chipH + 4f), chipW, chipH));
             }
         }
 
@@ -122,7 +122,7 @@ public class SkillCodexOverlay {
             if (selSkill != null) {
                 pickSupportOptions.addAll(SkillAndAuraRegistry.getDefault().filterCompatibleSupports(selSkill, learned));
             }
-            float supW = 176f, supH = 40f, supGapX = 8f, supGapY = 6f;
+            float supW = 194f, supH = 38f, supGapX = 8f, supGapY = 6f;
             float baseX = rightX;
             float baseY = py + 162f;
             for (int i = 0; i < pickSupportOptions.size() && i < 12; i++) {
@@ -132,28 +132,39 @@ public class SkillCodexOverlay {
             }
         }
 
-        // Trainer / Acquire tab grids
+        // Trainer / Acquire tab: 3 attribute columns (FORÇA / DESTREZA / INTELIGÊNCIA — 7 skills each!) + Supports below
         trainerSkills.clear();
         trainerSkillRects.clear();
         trainerSupports.clear();
         trainerSupportRects.clear();
-        for (SkillType st : SkillType.values()) {
-            if (st.isRequiresGem()) trainerSkills.add(st);
-        }
-        float tCardW = 192f, tCardH = 44f, tGap = 8f;
-        float tBaseY = py + PANEL_H - 180f;
-        for (int i = 0; i < trainerSkills.size(); i++) {
-            int col = i % 4;
-            int row = i / 4;
-            trainerSkillRects.add(new Rectangle(px + 20f + col * (tCardW + tGap), tBaseY - row * (tCardH + 6f), tCardW, tCardH));
+        SkillAndAuraRegistry reg = SkillAndAuraRegistry.getDefault();
+        com.jpoe.domain.CharacterClass[] colClasses = {
+                com.jpoe.domain.CharacterClass.PEDREIRO,
+                com.jpoe.domain.CharacterClass.SECRETO,
+                com.jpoe.domain.CharacterClass.MACUMBEIRA
+        };
+        float colW = (PANEL_W - 60f) / 3f;
+        float colGap = 10f;
+        float cardH = 36f;
+        float cardGap = 4f;
+        float skillsTopY = py + PANEL_H - 142f;
+        for (int c = 0; c < colClasses.length; c++) {
+            float colX = px + 20f + c * (colW + colGap);
+            List<com.jpoe.domain.SkillDefinition> defs = reg.getSkillsForClass(colClasses[c]);
+            for (int r = 0; r < defs.size(); r++) {
+                trainerSkills.add(defs.get(r).getSkillType());
+                trainerSkillRects.add(new Rectangle(colX, skillsTopY - (r + 1) * cardH - r * cardGap, colW, cardH));
+            }
         }
 
         trainerSupports.addAll(List.of(SupportGemType.values()));
-        float supBaseY = py + 220f;
+        float sCardW = (PANEL_W - 40f - 24f) / 4f;
+        float sCardH = 34f;
+        float supBaseY = py + 150f;
         for (int i = 0; i < trainerSupports.size(); i++) {
             int col = i % 4;
             int row = i / 4;
-            trainerSupportRects.add(new Rectangle(px + 20f + col * (tCardW + tGap), supBaseY - row * (tCardH + 6f), tCardW, tCardH));
+            trainerSupportRects.add(new Rectangle(px + 20f + col * (sCardW + 8f), supBaseY - row * (sCardH + 5f), sCardW, sCardH));
         }
     }
 
@@ -463,34 +474,56 @@ public class SkillCodexOverlay {
         SkillAndAuraRegistry reg = SkillAndAuraRegistry.getDefault();
 
         ui.setColor(0.96f, 0.82f, 0.46f, 1f);
-        ui.draw(batch, "ACTIVE SKILLS (DETERMINISTIC LEVEL UNLOCKS — YOUR LEVEL: " + player.getLevel() + ")",
-                panelRect.x + 20f, panelRect.y + PANEL_H - 114f);
+        ui.draw(batch, "HABILIDADES ATIVAS — QUALQUER CLASSE PODE APRENDER (SEU NIVEL: " + player.getLevel() + ")",
+                panelRect.x + 20f, panelRect.y + PANEL_H - 104f);
 
+        float colW = (PANEL_W - 60f) / 3f;
+        float colGap = 10f;
+        float hdrY = panelRect.y + PANEL_H - 126f;
+        small.setColor(0.96f, 0.44f, 0.38f, 1f);
+        small.draw(batch, "FORCA (Pedreiro)" + (player.getCharacterClass() == com.jpoe.domain.CharacterClass.PEDREIRO ? "  [SUA CLASSE]" : ""), panelRect.x + 20f, hdrY);
+        small.setColor(0.42f, 0.94f, 0.58f, 1f);
+        small.draw(batch, "DESTREZA (Secreto)" + (player.getCharacterClass() == com.jpoe.domain.CharacterClass.SECRETO ? "  [SUA CLASSE]" : ""), panelRect.x + 20f + (colW + colGap), hdrY);
+        small.setColor(0.46f, 0.76f, 1.0f, 1f);
+        small.draw(batch, "INTELIGENCIA (Macumbeira)" + (player.getCharacterClass() == com.jpoe.domain.CharacterClass.MACUMBEIRA ? "  [SUA CLASSE]" : ""), panelRect.x + 20f + 2f * (colW + colGap), hdrY);
+
+        SkillType hoveredTrainerSkill = null;
         for (int i = 0; i < trainerSkillRects.size() && i < trainerSkills.size(); i++) {
             Rectangle r = trainerSkillRects.get(i);
             SkillType st = trainerSkills.get(i);
+            com.jpoe.domain.SkillDefinition def = reg.getSkill(st);
             int reqLv = reg.getSkillUnlockLevel(st);
             boolean learned = codex.isSkillLearned(st);
             boolean canLearn = !learned && player.getLevel() >= reqLv;
             boolean hov = r.contains(mx, my);
+            if (hov) hoveredTrainerSkill = st;
 
             Color bg = learned ? new Color(0.08f, 0.16f, 0.14f, 0.94f)
                     : (canLearn ? (hov ? new Color(0.24f, 0.18f, 0.08f, 0.98f) : new Color(0.14f, 0.11f, 0.07f, 0.96f))
                     : new Color(0.055f, 0.055f, 0.062f, 0.85f));
             Color border = learned ? new Color(0.36f, 0.90f, 0.72f, 0.95f)
                     : (canLearn ? new Color(1f, 0.84f, 0.36f, 1f) : new Color(0.32f, 0.28f, 0.26f, 0.75f));
-            drawBox(batch, assets, r.x, r.y, r.width, r.height, bg, border, canLearn ? 1.8f : 1.2f);
+            drawBox(batch, assets, r.x, r.y, r.width, r.height, bg, border, canLearn ? 1.6f : 1.1f);
+
+            Texture ic = assets.getSkillIcon(st);
+            if (ic != null) {
+                batch.setColor(learned || canLearn ? Color.WHITE : new Color(0.55f, 0.55f, 0.55f, 0.85f));
+                batch.draw(ic, r.x + 4f, r.y + 3f, 30f, 30f);
+                batch.setColor(Color.WHITE);
+            }
 
             small.setColor(learned ? new Color(0.46f, 0.98f, 0.78f, 1f) : (canLearn ? Color.WHITE : new Color(0.55f, 0.52f, 0.50f, 1f)));
-            small.draw(batch, st.getDisplayName(), r.x + 10f, r.y + r.height - 6f);
+            small.draw(batch, st.getDisplayName(), r.x + 40f, r.y + r.height - 5f);
             small.setColor(learned ? new Color(0.42f, 0.86f, 0.70f, 1f) : (canLearn ? new Color(1f, 0.86f, 0.42f, 1f) : new Color(0.84f, 0.42f, 0.38f, 1f)));
-            small.draw(batch, learned ? "LEARNED" : (canLearn ? "CLICK TO ACQUIRE (Lv " + reqLv + ")" : "Requires Level " + reqLv),
-                    r.x + 10f, r.y + 15f);
+            String sub = (def != null && def.getSubtitle() != null && !def.getSubtitle().isBlank()) ? def.getSubtitle() : "";
+            String status = learned ? ("APRENDIDA • " + sub) : (canLearn ? "CLIQUE P/ APRENDER (Nv " + reqLv + ")" : "Requer Nivel " + reqLv);
+            if (status.length() > 30) status = status.substring(0, 30);
+            small.draw(batch, status, r.x + 40f, r.y + 13f);
         }
 
         ui.setColor(0.56f, 0.86f, 0.98f, 1f);
-        ui.draw(batch, "BEHAVIORAL & TACTICAL SUPPORTS (CLICK TO ACQUIRE PERMANENTLY)",
-                panelRect.x + 20f, panelRect.y + 286f);
+        ui.draw(batch, "SUPORTES TATICOS (CLIQUE PARA APRENDER PERMANENTEMENTE)",
+                panelRect.x + 20f, panelRect.y + 204f);
 
         for (int i = 0; i < trainerSupportRects.size() && i < trainerSupports.size(); i++) {
             Rectangle r = trainerSupportRects.get(i);
@@ -505,15 +538,23 @@ public class SkillCodexOverlay {
                     : new Color(0.055f, 0.055f, 0.062f, 0.85f));
             Color border = learned ? new Color(0.36f, 0.90f, 0.72f, 0.95f)
                     : (canLearn ? sup.getColor().getRingColor() : new Color(0.32f, 0.28f, 0.26f, 0.75f));
-            drawBox(batch, assets, r.x, r.y, r.width, r.height, bg, border, canLearn ? 1.8f : 1.2f);
+            drawBox(batch, assets, r.x, r.y, r.width, r.height, bg, border, canLearn ? 1.6f : 1.1f);
 
             small.setColor(learned ? new Color(0.46f, 0.98f, 0.78f, 1f) : (canLearn ? Color.WHITE : new Color(0.55f, 0.52f, 0.50f, 1f)));
             String nm = "[" + sup.getBadgeLetter() + "] " + sup.getDisplayName().replace(" Support", "");
             if (nm.length() > 24) nm = nm.substring(0, 24);
-            small.draw(batch, nm, r.x + 8f, r.y + r.height - 6f);
+            small.draw(batch, nm, r.x + 8f, r.y + r.height - 4f);
             small.setColor(learned ? new Color(0.42f, 0.86f, 0.70f, 1f) : (canLearn ? new Color(1f, 0.86f, 0.42f, 1f) : new Color(0.84f, 0.42f, 0.38f, 1f)));
-            small.draw(batch, learned ? "LEARNED" : (canLearn ? "ACQUIRE (Lv " + reqLv + ")" : "Requires Level " + reqLv),
-                    r.x + 8f, r.y + 15f);
+            small.draw(batch, learned ? "APRENDIDO" : (canLearn ? "APRENDER (Nv " + reqLv + ")" : "Nivel " + reqLv),
+                    r.x + 8f, r.y + 13f);
+        }
+
+        // Hover description footer showing exact JSON description of hovered skill!
+        if (hoveredTrainerSkill != null) {
+            small.setColor(0.96f, 0.90f, 0.68f, 1f);
+            String desc = hoveredTrainerSkill.getDisplayName() + ": " + hoveredTrainerSkill.getDescription();
+            if (desc.length() > 118) desc = desc.substring(0, 118) + "...";
+            small.draw(batch, desc, panelRect.x + 20f, panelRect.y + 18f);
         }
     }
 

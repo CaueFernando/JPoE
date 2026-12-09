@@ -139,22 +139,22 @@ public class Player {
         this.lifeFlaskCharges = balance.getFlasks().getLifeMaxCharges();
         this.manaFlaskCharges = balance.getFlasks().getManaMaxCharges();
 
-        // Class-tailored starter hotbar
+        // Class-tailored starter hotbar (STR -> Pedreiro, DEX -> Secreto, INT -> Macumbeira)
         switch (this.characterClass) {
             case MACUMBEIRA -> {
                 hotbarBindings.put(HotbarSlot.LMB, SkillType.FIREBOLT);
                 hotbarBindings.put(HotbarSlot.RMB, SkillType.FROSTBOLT);
-                hotbarBindings.put(HotbarSlot.Q, SkillType.DASH);
+                hotbarBindings.put(HotbarSlot.Q, SkillType.SPARKS);
             }
             case SECRETO -> {
-                hotbarBindings.put(HotbarSlot.LMB, SkillType.CLEAVE);
-                hotbarBindings.put(HotbarSlot.RMB, SkillType.FROSTBOLT);
+                hotbarBindings.put(HotbarSlot.LMB, SkillType.DOUBLE_STRIKE);
+                hotbarBindings.put(HotbarSlot.RMB, SkillType.REAVE);
                 hotbarBindings.put(HotbarSlot.Q, SkillType.DASH);
             }
             case PEDREIRO -> {
                 hotbarBindings.put(HotbarSlot.LMB, isSkillUnlocked(SkillType.HEAVY_STRIKE) ? SkillType.HEAVY_STRIKE : SkillType.BASIC_ATTACK);
                 hotbarBindings.put(HotbarSlot.RMB, SkillType.CLEAVE);
-                hotbarBindings.put(HotbarSlot.Q, SkillType.DASH);
+                hotbarBindings.put(HotbarSlot.Q, SkillType.CHARGE);
             }
         }
     }
@@ -767,7 +767,9 @@ public class Player {
 
     public float getSkillCritChance(SkillType skill) {
         if (passives.resoluteTechnique() || hasKeystone(StatType.RESOLUTE_TECHNIQUE)) return 0f;
-        return Math.min(0.95f, getTotalCritChance() + getSupportSummary(skill).critChanceBonus());
+        com.jpoe.domain.SkillDefinition def = SkillAndAuraRegistry.getDefault().getSkill(skill);
+        float skillCritBonus = def != null ? def.getCritBonusChance() : 0f;
+        return Math.min(0.95f, getTotalCritChance() + skillCritBonus + getSupportSummary(skill).critChanceBonus());
     }
 
     public float getTotalCritMultiplier() {
@@ -815,18 +817,8 @@ public class Player {
 
     public float getSkillManaCost(SkillType skill) {
         if (skill == null || !skill.isCombatSkill() || skill == SkillType.BASIC_ATTACK) return 0f;
-        float baseCost = switch (skill) {
-            case HEAVY_STRIKE -> balance.getSkills().getHeavyStrike().getManaCost();
-            case CLEAVE -> balance.getSkills().getCleave().getManaCost();
-            case LEAP_SLAM -> balance.getSkills().getLeapSlam().getManaCost();
-            case GROUND_SLAM -> 9f;
-            case DASH -> 6f;
-            case FIREBOLT -> 10f;
-            case FROSTBOLT -> 9f;
-            case SPARKS -> 11f;
-            case CHAIN_LIGHTNING -> 13f;
-            default -> 0f;
-        };
+        com.jpoe.domain.SkillDefinition def = SkillAndAuraRegistry.getDefault().getSkill(skill);
+        float baseCost = (def != null) ? def.getManaCost() : 0f;
         SkillSupportSummary sup = getSupportSummary(skill);
         if (baseCost <= 0f && !sup.supports().isEmpty()) {
             baseCost = 3f;
@@ -856,19 +848,15 @@ public class Player {
     public float getSkillMaxCooldown(SkillType skill) {
         if (skill == null || skill == SkillType.MOVE_ONLY) return 0.1f;
         float ias = Math.max(0.5f, getSkillAttackSpeedMultiplier(skill));
-        return switch (skill) {
-            case BASIC_ATTACK -> balance.getPlayer().getBaseAttackCooldown() / ias;
-            case HEAVY_STRIKE -> balance.getSkills().getHeavyStrike().getCooldown() / ias;
-            case CLEAVE -> balance.getSkills().getCleave().getCooldown() / ias;
-            case LEAP_SLAM -> balance.getSkills().getLeapSlam().getCooldown() / Math.max(1f, 0.75f + ias * 0.25f);
-            case GROUND_SLAM -> 0.92f / ias;
-            case DASH -> 1.75f / Math.max(1f, 0.75f + ias * 0.25f);
-            case FIREBOLT -> 0.76f / ias;
-            case FROSTBOLT -> 0.82f / ias;
-            case SPARKS -> 0.88f / ias;
-            case CHAIN_LIGHTNING -> 1.05f / ias;
-            case MOVE_ONLY -> 0.1f;
-        };
+        if (skill == SkillType.BASIC_ATTACK) {
+            return balance.getPlayer().getBaseAttackCooldown() / ias;
+        }
+        com.jpoe.domain.SkillDefinition def = SkillAndAuraRegistry.getDefault().getSkill(skill);
+        float baseCd = (def != null && def.getBaseCooldown() > 0f) ? def.getBaseCooldown() : 0.75f;
+        if (skill.isMobility() && skill != SkillType.CYCLONE) {
+            return baseCd / Math.max(1f, 0.75f + ias * 0.25f);
+        }
+        return baseCd / ias;
     }
 
     public void startCooldown(SkillType skill) {

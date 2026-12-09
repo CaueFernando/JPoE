@@ -200,21 +200,27 @@ public class GameAssets implements Disposable {
         sounds = new ProceduralSoundBank();
     }
 
+    private final java.util.Map<com.jpoe.domain.SkillType, Texture> dynamicSkillIcons = new java.util.EnumMap<>(com.jpoe.domain.SkillType.class);
+
     public Texture getSkillIcon(com.jpoe.domain.SkillType skill) {
         if (skill == null) return null;
-        return switch (skill) {
-            case HEAVY_STRIKE -> heavyStrikeIconTex;
-            case CLEAVE -> cleaveIconTex;
-            case LEAP_SLAM -> leapSlamIconTex;
-            case GROUND_SLAM -> groundSlamIconTex;
-            case DASH -> dashIconTex;
-            case FIREBOLT -> fireboltIconTex;
-            case FROSTBOLT -> frostboltIconTex;
-            case SPARKS -> sparksIconTex;
-            case CHAIN_LIGHTNING -> chainLightningIconTex;
-            case BASIC_ATTACK -> basicAttackIconTex;
-            case MOVE_ONLY -> moveOnlyIconTex;
+        if (skill == com.jpoe.domain.SkillType.BASIC_ATTACK) return basicAttackIconTex;
+        if (skill == com.jpoe.domain.SkillType.MOVE_ONLY) return moveOnlyIconTex;
+        Texture cached = dynamicSkillIcons.get(skill);
+        if (cached != null) return cached;
+
+        com.jpoe.domain.SkillDefinition def = com.jpoe.service.SkillAndAuraRegistry.getDefault().getSkill(skill);
+        String path = (def != null && def.getIconPath() != null && !def.getIconPath().isBlank())
+                ? def.getIconPath()
+                : "assets/textures/icons/skills/skill_" + skill.name().toLowerCase() + ".png";
+        Color fallbackColor = switch (skill.getGemColor()) {
+            case RED -> new Color(0.86f, 0.24f, 0.16f, 1f);
+            case GREEN -> new Color(0.22f, 0.78f, 0.42f, 1f);
+            case BLUE -> new Color(0.26f, 0.56f, 0.96f, 1f);
         };
+        Texture loaded = loadExternalOrFallback(path, () -> createSkillIcon(fallbackColor, 1));
+        dynamicSkillIcons.put(skill, loaded);
+        return loaded;
     }
 
     public Texture getItemIcon(String iconKey) {
