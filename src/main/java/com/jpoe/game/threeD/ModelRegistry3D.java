@@ -73,6 +73,7 @@ public class ModelRegistry3D implements Disposable {
     private final Map<String, ModelEntry> entries = new HashMap<>();
     private final List<Model> proceduralModels = new ArrayList<>();
     private final List<SceneAsset> loadedAssets = new ArrayList<>();
+    private final List<Texture> externalTextures = new ArrayList<>();
     private final List<String> externalLoadedNames = new ArrayList<>();
 
     private Model terrainModel;
@@ -243,6 +244,14 @@ public class ModelRegistry3D implements Disposable {
                         : new GLTFLoader().load(fh);
                 loadedAssets.add(asset);
 
+                // Defensive guard: lock horizontal root motion on Mixamo Hips bones so animations never teleport on loop!
+                if (asset.scene.model.animations.size > 0) {
+                    stripHorizontalRootMotion(asset.scene.model, key);
+                }
+                // If an external .glb lost its texture (e.g. Mixamo FBX export), bind a companion PNG/JPG if present,
+                // or apply a rich dark-fantasy PBR fallback material instead of flat plain white.
+                applyExternalTextureOrPbrFallback(asset.scene.model, key);
+
                 BoundingBox bb = new BoundingBox();
                 asset.scene.model.calculateBoundingBox(bb);
                 // Mixamo/Blender skinned meshes can store vertices rotated (Y/Z swapped) before skinning;
@@ -299,6 +308,156 @@ public class ModelRegistry3D implements Disposable {
                 "models/" + key + ".gltf",
                 "assets/models/" + key + ".glb",
                 "assets/models/" + key + ".gltf"
+        };
+        for (String path : candidates) {
+            FileHandle local = Gdx.files.local(path);
+            if (local.exists()) return local;
+            FileHandle internal = Gdx.files.internal(path);
+            if (internal.exists()) return internal;
+        }
+        return null;
+    }
+
+    /**
+     * Prevents Mixamo animations exported without "In Place" from sliding the character away from its
+     * logical world position and snapping/teleporting back on loop! Preserves vertical bounce/jump/death.
+     */
+    private void stripHorizontalRootMotion(Model model, String key) {
+        int lockedClips = 0;
+        for (com.badlogic.gdx.graphics.g3d.model.Animation anim : model.animations) {
+            for (com.badlogic.gdx.graphics.g3d.model.NodeAnimation na : anim.nodeAnimations) {
+                if (na.node == null || na.node.id == null || na.translation == null || na.translation.size < 2) {
+                    continue;
+                }
+                if (!na.node.id.toLowerCase().contains("hips")) {
+                    continue;
+                }
+                Vector3 first = na.translation.first().value;
+                float minX = first.x, maxX = first.x;
+                float minY = first.y, maxY = first.y;
+                float minZ = first.z, maxZ = first.z;
+                for (int i = 0; i < na.translation.size; i++) {
+                    Vector3 v = na.translation.get(i).value;
+                    if (v.x < minX) minX = v.x;
+                    if (v.x > maxX) maxX = v.x;
+                    if (v.y < minY) minY = v.y;
+                    if (v.y > maxY) maxY = v.y;
+                    if (v.z < minZ) minZ = v.z;
+                    if (v.z > maxZ) maxZ = v.z;
+                }
+                // Mixamo Armatures rotate -90 deg X so local Z is vertical (~95cm) and X/Y are horizontal.
+                // Y-up rigs keep vertical in Y (~0.95m or ~95cm) and X/Z horizontal.
+                boolean zIsVertical = Math.abs(first.z) > Math.abs(first.y) * 2.5f && Math.abs(first.z) > 10f;
+                float horizSpanA = maxX - minX;
+                float horizSpanB = zIsVertical ? (maxY - minY) : (maxZ - minZ);
+                float threshold = zIsVertical ? 15f : 0.15f;
+                if (horizSpanA > threshold || horizSpanB > threshold) {
+                    for (int i = 0; i < na.translation.size; i++) {
+                        Vector3 v = na.translation.get(i).value;
+                        v.x = first.x;
+                        if (zIsVertical) {
+                            v.y = first.y;
+                        } else {
+                            v.z = first.z;
+                        }
+                    }
+                    lockedClips++;
+                }
+            }
+        }
+        if (lockedClips > 0) {
+            log.info("Locked horizontal root motion in-place for {} animation clip(s) on '{}'.", lockedClips, key);
+        }
+    }
+
+    /**
+     * Checks if an external .glb is missing baseColor textures (common when Mixamo strips textures from FBX).
+     * Automatically loads companion texture files (e.g. models/characters/<key>.png) if dropped in,
+     * otherwise applies a stylized dark-fantasy PBR fallback finish so untextured rigs never render stark white.
+     */
+    private void applyExternalTextureOrPbrFallback(Model model, String key) {
+        if (model.materials == null || model.materials.size == 0) return;
+        boolean hasAnyTexture = false;
+        for (Material mat : model.materials) {
+            if (mat.has(PBRTextureAttribute.BaseColorTexture)
+                    || mat.has(com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute.Diffuse)) {
+                hasAnyTexture = true;
+                break;
+            }
+        }
+        if (hasAnyTexture) {
+            return;
+        }
+
+        FileHandle extTex = findExternalTexture(key);
+        if (extTex != null) {
+            try {
+                Texture tex = new Texture(extTex, true);
+                tex.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+                externalTextures.add(tex);
+                for (Material mat : model.materials) {
+                    mat.set(PBRTextureAttribute.createBaseColorTexture(tex));
+                    mat.set(PBRColorAttribute.createBaseColorFactor(Color.WHITE));
+                }
+                log.info("Bound external companion texture '{}' onto untextured glTF model '{}'.", extTex.path(), key);
+                return;
+            } catch (Exception e) {
+                log.warn("Failed loading companion texture {} for '{}': {}", extTex.path(), key, e.getMessage());
+            }
+        }
+
+        // Rich dark-fantasy PBR fallback finish until an albedo texture is embedded or dropped in
+        Color fallbackColor;
+        float metallic;
+        float roughness;
+        switch (key) {
+            case "secreto" -> {
+                fallbackColor = new Color(0.24f, 0.27f, 0.31f, 1f); // Shadow-leather & blackened iron
+                metallic = 0.22f;
+                roughness = 0.68f;
+            }
+            case "macumbeira" -> {
+                fallbackColor = new Color(0.36f, 0.22f, 0.44f, 1f); // Mystic amethyst & dark occult cloth
+                metallic = 0.14f;
+                roughness = 0.74f;
+            }
+            case "weapon_sword", "weapon_axe", "weapon_dagger" -> {
+                fallbackColor = new Color(0.56f, 0.59f, 0.64f, 1f); // Forged dark steel
+                metallic = 0.78f;
+                roughness = 0.34f;
+            }
+            case "weapon_club", "weapon_shield" -> {
+                fallbackColor = new Color(0.42f, 0.31f, 0.22f, 1f); // Ironbound weathered oak
+                metallic = 0.28f;
+                roughness = 0.74f;
+            }
+            case "weapon_wand" -> {
+                fallbackColor = new Color(0.46f, 0.32f, 0.54f, 1f); // Arcane carved wood & bronze
+                metallic = 0.35f;
+                roughness = 0.56f;
+            }
+            default -> {
+                return;
+            }
+        }
+        for (Material mat : model.materials) {
+            mat.set(PBRColorAttribute.createBaseColorFactor(fallbackColor));
+            mat.set(PBRFloatAttribute.createMetallic(metallic));
+            mat.set(PBRFloatAttribute.createRoughness(roughness));
+        }
+        log.info("External glTF '{}' has no embedded texture; applied dark-fantasy PBR fallback (drop models/characters/{}.png or re-bake with texture to restore full albedo).", key, key);
+    }
+
+    private FileHandle findExternalTexture(String key) {
+        String[] candidates = {
+                "models/characters/" + key + ".png",
+                "models/characters/" + key + "_albedo.png",
+                "models/characters/" + key + "_texture.png",
+                "models/characters/" + key + ".jpg",
+                "models/weapons/" + key + ".png",
+                "models/weapons/" + key + ".jpg",
+                "models/" + key + ".png",
+                "models/" + key + ".jpg"
         };
         for (String path : candidates) {
             FileHandle local = Gdx.files.local(path);
@@ -1387,5 +1546,9 @@ public class ModelRegistry3D implements Disposable {
             a.dispose();
         }
         loadedAssets.clear();
+        for (Texture t : externalTextures) {
+            t.dispose();
+        }
+        externalTextures.clear();
     }
 }

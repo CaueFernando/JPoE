@@ -209,6 +209,16 @@ public class EntityActor3D {
                 deathAnimId = anim.id;
             }
         }
+        // For Secreto, Attack2 is the fast grounded horizontal slash while Attack is a big leaping lunge;
+        // prefer Attack2 for regular attacks and reserve Attack for Leap Slam if present!
+        if ("secreto".equals(entry.key())) {
+            for (String v : attackVariants) {
+                if (v.equalsIgnoreCase("Attack2")) {
+                    attackAnimId = v;
+                    break;
+                }
+            }
+        }
         if (walkAnimId == null) walkAnimId = runAnimId;
         if (runAnimId == null) runAnimId = walkAnimId;
         if (!idleVariants.isEmpty()) {
@@ -358,53 +368,62 @@ public class EntityActor3D {
     /**
      * Plays trimmed active windows of Mixamo clips (skipping slow dead windup/recovery frames)
      * scaled by player Attack Speed so animation duration and impact peak match combat feel!
+     * Automatically clamps offset/duration against each character's real clip length so shorter clips
+     * (like Secreto's 1.00s GroundSlam or 1.33s Attack2) never overshoot or snap!
      */
     public void triggerSkillAnimation(SkillType skill, float attackSpeedMult) {
         if (!entry.externalGltf() || scene.animationController == null) return;
         float ias = Math.max(0.75f, attackSpeedMult);
+        boolean isPedreiro = "pedreiro".equals(entry.key()) || "marauder".equals(entry.key());
 
         if (skill == SkillType.CLEAVE && cleaveAnimId != null) {
-            // Mixamo 360 Low: active spin window 0.25s..1.60s (dur=1.35s), peak at 0.96s (0.71s into window)
-            float speed = 2.45f * ias;
-            float windowDur = 1.32f;
-            activeClip = cleaveAnimId;
-            actionHoldTimer = windowDur / speed;
-            scene.animationController.animate(cleaveAnimId, 0.25f, windowDur, 1, speed, null, 0.07f);
+            if (isPedreiro) {
+                playClipWindow(cleaveAnimId, 0.25f, 1.32f, 2.45f * ias, 0.07f);
+            } else {
+                playClipWindow(cleaveAnimId, 0.12f, 1.50f, 2.35f * ias, 0.07f);
+            }
         } else if (skill == SkillType.GROUND_SLAM && slamAnimId != null) {
-            // Dedicated grounded overhead GroundSlam: raise weapon high (0.64s) -> SMASH into sand (0.91s) -> recover (1.58s)!
-            float speed = 1.65f * ias;
-            float windowDur = 0.94f;
-            activeClip = slamAnimId;
-            actionHoldTimer = windowDur / speed;
-            scene.animationController.animate(slamAnimId, 0.64f, windowDur, 1, speed, null, 0.06f);
+            if (isPedreiro) {
+                // Dedicated grounded overhead GroundSlam: raise weapon high (0.64s) -> SMASH into sand (0.91s) -> recover (1.58s)!
+                playClipWindow(slamAnimId, 0.64f, 0.94f, 1.65f * ias, 0.06f);
+            } else {
+                playClipWindow(slamAnimId, 0.08f, 1.40f, 2.00f * ias, 0.06f);
+            }
         } else if ((skill == SkillType.HEAVY_STRIKE || skill == SkillType.BASIC_ATTACK || skill == SkillType.GROUND_SLAM) && attackAnimId != null) {
-            // Mixamo Horizontal Melee: active swing window 0.44s..1.68s (dur=1.24s), peak at 1.00s (0.56s into window)
-            float speed = 2.55f * ias;
-            float windowDur = 1.22f;
-            activeClip = attackAnimId;
-            actionHoldTimer = windowDur / speed;
-            scene.animationController.animate(attackAnimId, 0.44f, windowDur, 1, speed, null, 0.07f);
+            if (isPedreiro) {
+                playClipWindow(attackAnimId, 0.44f, 1.22f, 2.55f * ias, 0.07f);
+            } else {
+                playClipWindow(attackAnimId, 0.10f, 1.25f, 2.40f * ias, 0.07f);
+            }
         } else if (skill.isSpell() && attackAnimId != null) {
             // Crisp quick cast flourish for Firebolt / Frostbolt / Sparks / Chain Lightning!
-            float speed = 3.40f * ias;
-            float windowDur = 0.85f;
-            activeClip = attackAnimId;
-            actionHoldTimer = windowDur / speed;
-            scene.animationController.animate(attackAnimId, 0.55f, windowDur, 1, speed, null, 0.05f);
-        } else if (skill == SkillType.LEAP_SLAM && slamAnimId != null) {
+            if (isPedreiro) {
+                playClipWindow(attackAnimId, 0.55f, 0.85f, 3.40f * ias, 0.05f);
+            } else {
+                playClipWindow(attackAnimId, 0.15f, 1.40f, 3.10f * ias, 0.05f);
+            }
+        } else if (skill == SkillType.LEAP_SLAM && slamAnimId != null && isPedreiro) {
             // Airborne overhead smash! Starts high in mid-air (0.36s) and slams straight into the earth on landing (~0.91s)!
-            float speed = 1.55f;
-            float windowDur = 1.20f;
-            activeClip = slamAnimId;
-            actionHoldTimer = windowDur / speed;
-            scene.animationController.animate(slamAnimId, 0.36f, windowDur, 1, speed, null, 0.06f);
+            playClipWindow(slamAnimId, 0.36f, 1.20f, 1.55f, 0.06f);
         } else if ((skill == SkillType.LEAP_SLAM || skill == SkillType.DASH) && leapAnimId != null) {
             float speed = (skill == SkillType.DASH) ? 4.20f : 3.10f;
             float windowDur = (skill == SkillType.DASH) ? 0.65f : 1.15f;
-            activeClip = leapAnimId;
-            actionHoldTimer = windowDur / speed;
-            scene.animationController.animate(leapAnimId, 0.30f, windowDur, 1, speed, null, 0.05f);
+            playClipWindow(leapAnimId, 0.25f, windowDur, speed, 0.05f);
         }
+    }
+
+    private void playClipWindow(String clipId, float desiredOffset, float desiredWindow, float speed, float transition) {
+        Animation anim = scene.modelInstance.getAnimation(clipId);
+        float offset = desiredOffset;
+        float window = desiredWindow;
+        if (anim != null && anim.duration > 0.05f) {
+            float total = anim.duration;
+            offset = Math.min(desiredOffset, total * 0.35f);
+            window = Math.min(desiredWindow, Math.max(0.20f, total - offset - 0.02f));
+        }
+        activeClip = clipId;
+        actionHoldTimer = window / Math.max(0.1f, speed);
+        scene.animationController.animate(clipId, offset, window, 1, speed, null, transition);
     }
 
     /** Exact time in seconds from triggerSkillAnimation() until the weapon reaches peak swing/slam velocity. */
@@ -442,10 +461,13 @@ public class EntityActor3D {
             desired = leapAnimId;
             speed = 2.4f;
         } else if (moving) {
-            // Boss Phase 1 uses menacing Walk, Phase 2 switches to enraged Run!
-            if (bossPhase >= 2 && runAnimId != null) {
+            // Boss Phase 1 uses menacing Walk; players (bossPhase == 0) and Boss Phase 2 use Run!
+            if (bossPhase == 1 && walkAnimId != null) {
+                desired = walkAnimId;
+                speed = 1.15f;
+            } else if (runAnimId != null) {
                 desired = runAnimId;
-                speed = 1.25f;
+                speed = bossPhase >= 2 ? 1.25f : 1.15f;
             } else if (walkAnimId != null) {
                 desired = walkAnimId;
                 speed = 1.15f;

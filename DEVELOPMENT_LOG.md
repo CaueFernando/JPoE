@@ -173,3 +173,16 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Integrated procedural Normal/Magic/Rare drops of all 32 new bases into `LootService` (normal mobs, Shipwreck Cache, Hillock, scaled elites) and updated starter weapons for Pedreiro, Secreto, and Macumbeira to showcase the new art.
   - Added `thirtyTwoNewWandsShieldsClubsAndDaggersLoadWithIconsAndProceduralRarities` in `EquipmentAndCraftingTest`.
 - **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **30/30 passing**.
+
+
+### 2026-12-09 — Fix Secreto/Macumbeira 3D Root Motion Teleport, Clip Windows & Untextured Material Fallback
+- **Root-Motion In-Place Lock (`secreto.glb` & `macumbeira.glb` + `ModelRegistry3D.java`):**
+  - Stripped horizontal `mixamorig:Hips` translation drift (`3.0m–4.2m` forward per loop in `Run`, `Walk`, `Attack`, `Attack2`, `Cleave`, `Death`) from `models/characters/secreto.glb` and `models/characters/macumbeira.glb`, locking horizontal drift to `0.0000 cm` while preserving vertical `Z` bounce, jump arcs, and death fall.
+  - Added defensive runtime `stripHorizontalRootMotion(...)` in `ModelRegistry3D.java` so future Mixamo exports without "In Place" checked never cause loop teleports.
+- **Animation Playback Fixes (`EntityActor3D.java`):**
+  - Fixed player locomotion so players (`bossPhase == 0`) always prefer `Run` instead of `Walk` (fixing Macumbeira slow-walking).
+  - Added safe `playClipWindow(...)` clamping against each clip's actual `Animation.duration` (fixing Secreto's `1.00s` `GroundSlam` and `1.33s` `Attack2`), and defaulted Secreto's primary attack to the grounded `Attack2` slash.
+- **External Texture Auto-Binding & Dark-Fantasy PBR Fallback (`ModelRegistry3D.java`):**
+  - Identified that Mixamo's `.fbx` exports stripped embedded textures from `secreto.glb` and `macumbeira.glb` (while keeping `TEXCOORD_0` UVs intact).
+  - Added `applyExternalTextureOrPbrFallback(...)` to automatically bind companion `models/characters/<key>.png`/`.jpg` textures if dropped in, and apply rich dark-fantasy PBR fallback finishes for untextured characters and 3D weapons instead of flat white.
+- **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **30/30 passing**.
