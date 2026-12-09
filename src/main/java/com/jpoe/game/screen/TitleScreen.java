@@ -452,7 +452,8 @@ public class TitleScreen extends ScreenAdapter {
         }
 
         // Center: Saved Exiles list
-        for (int i = 0; i < savedRowRects.size(); i++) {
+        int savedClickCount = Math.min(savedRowRects.size(), savedCharacters.size());
+        for (int i = 0; i < savedClickCount; i++) {
             if (savedRowRects.get(i).contains(mx, my)) {
                 selectedSavedIndex = i;
                 creatingNew = false;
@@ -472,6 +473,7 @@ public class TitleScreen extends ScreenAdapter {
             game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
             showNotice("Exilado '" + target.name() + "' removido.");
             refreshSavedCharacters();
+            computeLayout(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
             return false;
         }
 
@@ -696,7 +698,8 @@ public class TitleScreen extends ScreenAdapter {
             drawCentered(small, "Nenhum personagem salvo ainda. Digite seu nome à direita!",
                     sw * 0.5f, panelBottom + 104f, new Color(0.74f, 0.72f, 0.66f, 1f));
         } else {
-            for (int i = 0; i < savedRowRects.size(); i++) {
+            int visibleCount = Math.min(savedRowRects.size(), savedCharacters.size());
+            for (int i = 0; i < visibleCount; i++) {
                 var cs = savedCharacters.get(i);
                 Rectangle r = savedRowRects.get(i);
                 boolean sel = !creatingNew && i == selectedSavedIndex;
