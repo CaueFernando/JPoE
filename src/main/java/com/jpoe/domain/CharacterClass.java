@@ -17,7 +17,7 @@ public enum CharacterClass {
             "Pedreiro",
             "Força (STR)",
             PassiveTreeService.START_NODE_ID,
-            "marauder",
+            "pedreiro",
             32, 14, 14,
             4f, 2f, 2f,
             "Bruto de Força e vitalidade. Especialista em marretadas, armadura pesada, vida e golpes corpo-a-corpo devastadores."

@@ -155,3 +155,12 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Updated `TitleScreen` (all 3 classes selectable and playable), `CharacterSheetOverlay`, `JpoeGame`, `TwilightStrand3DScreen`, and added `pedreiroSecretoAndMacumbeiraHaveDistinctClassOriginsAttributesAndTreePaths` in `PassiveTreeGraphTest`.
 - **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **29/29 passing**.
 - **Manual Validation Needed:** Visual verification in-game of Pedreiro, Secreto, and Macumbeira 3D models, `[P]` Passive Tree auto-centering on each class's start origin, and optional Mixamo Auto-Rig pass on `secreto.fbx`/`macumbeira.fbx` to unlock full skeletal animations automatically.
+
+## 3D Pipeline Cleanup & Blender 5.3 Baking — Rigged Secreto & Macumbeira GLBs + 6 Base 3D Weapons + Clean `models/` Layout
+- **Implemented:**
+  - Baked `models/characters/secreto.glb` (2.0 MB, 36 Mixamo bones, 9 animations: `Idle`, `Run`, `Attack`, `Attack2`, `Cleave`, `GroundSlam`, `Jump`, `Hit`, `Death`) and `models/characters/macumbeira.glb` (2.4 MB, 45 Mixamo bones, 10 magic animations: `Idle`, `Idle2`, `Run`, `Walk`, `Attack`, `Cleave`, `GroundSlam`, `Jump`, `Hit`, `Death`) using Blender 5.3 headless NLA export.
+  - Converted all 6 `base_weapons/*.fbx` (`axe`, `club`, `dagger`, `sword`, `wand`, `shield`) into normalized grip-pivoted `.glb` assets under `models/weapons/weapon_*.glb`.
+  - Refactored `models/` into clean runtime-only directories (`models/characters/`, `models/enemies/`, `models/weapons/`), renaming `marauder.glb` -> `pedreiro.glb` and removing ~200 MB of redundant raw `.fbx`, duplicate `.glb`, and already-processed 2D sheet images.
+  - Updated `ModelRegistry3D.findExternalModel` (subfolders + weapon grip pivot preservation), `CharacterClass.PEDREIRO` (`modelKey = "pedreiro"`), and `models/README.txt`.
+- **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **29/29 passing**.
+- **Manual Validation Needed:** Visual inspection in-game of Secreto's Sword & Shield animations, Macumbeira's 1H/2H Magic animations, and hand grip orientation of the 6 newly converted 3D weapon `.glb` models.

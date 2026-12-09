@@ -1,25 +1,30 @@
-=== JPoE — Pasta de Modelos 3D (.glb / .gltf) ===
+# J-Path Of Ednaldo (JPoE) — 3D Runtime Models Directory
 
-Solte arquivos .glb ou .gltf nesta pasta (c:\Apps\JPoE\models\) para substituir
-automaticamente qualquer modelo 3D procedural SEM precisar recompilar!
+All runtime 3D models are loaded automatically in GLB (glTF 2.0 binary) format
+by `ModelRegistry3D` with automatic scale/ground normalization and Mixamo bone attachment.
 
-Nomes reconhecidos automaticamente:
-  marauder.glb    -> Jogador (auto-detecta animacoes: idle, run/walk, attack/slash, jump/leap)
-  zombie.glb      -> Hungry Corpse
-  spitter.glb     -> Sand Spitter
-  hillock.glb     -> Boss Hillock
-  shipwreck.glb   -> Navio naufragado (prop estatico)
-  iron_gate.glb   -> Portao de Lioneye's Watch (prop estatico)
-  chest.glb       -> Bau Shipwreck Cache
-  brazier.glb     -> Braseiro com fogo
-  rock.glb        -> Rochas costeiras
+## Directory Structure
 
-Escala e altura dos pes (Y=0) sao normalizadas automaticamente pelo ModelRegistry3D!
+- `models/characters/` — Playable class 3D models (rigged Mixamo skeletons + animations)
+  - `pedreiro.glb`   (Pedreiro — Strength)
+  - `secreto.glb`    (Secreto — Dexterity, Sword & Shield animation set)
+  - `macumbeira.glb` (Macumbeira — Intelligence, Magic attack & area animation set)
 
-Pipeline sugerido com IA (Hugging Face):
-1. Props estaticos (shipwreck, iron_gate, rock):
-   - Gere direto no Hunyuan3D-2 ou TRELLIS -> exporte .glb -> solte aqui!
-2. Personagens/Mobs animados (marauder, zombie, hillock):
-   - Gere o personagem em A-Pose ou T-Pose no Hunyuan3D-2 / TRELLIS.
-   - Passe no Mixamo (mixamo.com) ou UniRig para criar o esqueleto + animacoes (Idle, Run, Slash).
-   - No Blender, junte as animacoes e exporte como glTF Binary (.glb) -> solte aqui!
+- `models/enemies/` — Monster & Boss 3D models
+  - `zombie.glb`
+  - `zombie2.glb`
+  - `spitter.glb`
+  - `hillock.glb`
+
+- `models/weapons/` — Equippable 3D weapons & shields (normalized grip pivot at origin)
+  - `weapon_axe.glb`
+  - `weapon_club.glb`
+  - `weapon_dagger.glb`
+  - `weapon_shield.glb`
+  - `weapon_sword.glb`
+  - `weapon_wand.glb`
+
+## Notes
+- Raw `.fbx` sources and 2D icon reference sheets do NOT belong in `models/`;
+  processed 2D icons live under `src/main/resources/assets/textures/icons/`.
+- Any missing `.glb` automatically falls back to stylized procedural PBR geometry.

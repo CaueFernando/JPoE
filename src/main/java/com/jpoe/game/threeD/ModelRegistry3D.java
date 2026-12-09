@@ -100,11 +100,14 @@ public class ModelRegistry3D implements Disposable {
     private Model acidPuddleModel;
 
     public void loadAll(Texture sandTileTex, TwilightStrandMap map) {
-        loadOrBuild("marauder", 2.15f, this::buildMarauderModel);
+        loadOrBuild("pedreiro", 2.15f, this::buildMarauderModel);
+        if (entries.containsKey("pedreiro")) {
+            entries.put("marauder", entries.get("pedreiro"));
+        }
         loadOrBuild("secreto", 2.02f, this::buildMarauderModel);
         loadOrBuild("macumbeira", 1.98f, this::buildMarauderModel);
-        tryRecycleMixamoAnimations("secreto", "marauder");
-        tryRecycleMixamoAnimations("macumbeira", "marauder");
+        tryRecycleMixamoAnimations("secreto", "pedreiro");
+        tryRecycleMixamoAnimations("macumbeira", "pedreiro");
         loadOrBuild("zombie", 1.88f, this::buildZombieModel);
         loadOrBuild("zombie2", 1.94f, this::buildZombieModel);
         loadOrBuild("spitter", 1.58f, this::buildSpitterModel);
@@ -257,15 +260,17 @@ public class ModelRegistry3D implements Disposable {
                 Vector3 center = new Vector3();
                 bb.getCenter(center);
 
-                // Skinned Mixamo/Blender glTF characters already ground feet at Y=0 in animated space.
-                float offsetY = hasAnimations ? 0f : (-bb.min.y * scale);
+                // Skinned Mixamo/Blender glTF characters already ground feet at Y=0;
+                // external weapon_*.glb models already have their grip pivot normalized at (0,0,0)!
+                boolean isWeapon = key.startsWith("weapon_");
+                float offsetY = (hasAnimations || isWeapon) ? 0f : (-bb.min.y * scale);
 
                 entries.put(key, new ModelEntry(
                         key, asset, null,
                         scale,
                         offsetY,
-                        hasAnimations ? 0f : (-center.x * scale),
-                        hasAnimations ? 0f : (-center.z * scale),
+                        (hasAnimations || isWeapon) ? 0f : (-center.x * scale),
+                        (hasAnimations || isWeapon) ? 0f : (-center.z * scale),
                         true
                 ));
                 externalLoadedNames.add(fh.name());
@@ -284,7 +289,13 @@ public class ModelRegistry3D implements Disposable {
 
     private FileHandle findExternalModel(String key) {
         String[] candidates = {
+                "models/characters/" + key + ".glb",
+                "models/enemies/" + key + ".glb",
+                "models/weapons/" + key + ".glb",
                 "models/" + key + ".glb",
+                "models/characters/" + key + ".gltf",
+                "models/enemies/" + key + ".gltf",
+                "models/weapons/" + key + ".gltf",
                 "models/" + key + ".gltf",
                 "assets/models/" + key + ".glb",
                 "assets/models/" + key + ".gltf"
