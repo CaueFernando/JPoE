@@ -248,6 +248,8 @@ public class LootService {
                 .iconKey(icon)
                 .gridWidth(1)
                 .gridHeight(1)
+                .stackCount(1)
+                .maxStackSize(Item.CURRENCY_MAX_STACK)
                 .affixes(new ArrayList<>(List.of(effectDesc, "Right-Click to apply onto Gear")))
                 .build();
     }

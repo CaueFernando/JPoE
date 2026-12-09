@@ -112,3 +112,10 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Fixed `CraftingService.applyJewellersOrb` and `rollInitialSockets` so Helmets/Gloves/Boots genuinely roll up to **4 sockets** and Body Armours roll up to **6 sockets**, and upgraded `InventoryOverlay.computeSocketRects` to render authentic Path of Exile 5-socket and 6-socket zig-zag layouts.
   - Integrated Helmet, Gloves, Boots, and Jeweller's Orb drops across normal mobs, Shipwreck Cache, and Hillock in `LootService`.
 - **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **22/22 passing** (new `helmetGlovesBootsMaxFourSocketsAndBodyArmourMaxSixSockets` test in `EquipmentAndCraftingTest`).
+
+## QoL & Art Polish — Currency Orb Stacking (Up to 999) + Wide Full-Slot Normal Belt Art
+- **Implemented:**
+  - Added full stackable currency support (`Item.CURRENCY_MAX_STACK = 999`, `stackCount`, `maxStackSize`, `canStackWith`, `splitStack`) across `Item`, `LootService`, `InventoryGrid` (`autoAdd` auto-stacking with 999 overflow + `placeOrSwap` manual stack merge), and `CharacterSaveService` (persisting stack counts across save/load).
+  - Upgraded `InventoryOverlay` with PoE-style top-left stack count badges (`1..999`), single-unit decrement on crafting (hold `SHIFT` to repeat-craft while orbs remain!), `Ctrl + Left-Click` half-stack splitting, and `Stack X / 999` tooltip readout.
+  - Re-sliced all 10 normal belt icons (`belt_*.png`) to `200x96` wide edge-to-edge proportions so belts fill the `2x1` slot cleanly instead of looking small/ring-like.
+- **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **23/23 passing** (new `currencyOrbsStackUpTo999SplitMergeAndOverflowCleanly` test in `EquipmentAndCraftingTest`).

@@ -302,6 +302,10 @@ public class CharacterSaveService {
         m.put("iconKey", item.getIconKey());
         m.put("gridWidth", item.getGridWidth());
         m.put("gridHeight", item.getGridHeight());
+        if (item.getStackCount() > 1 || item.isStackable()) {
+            m.put("stackCount", Math.max(1, item.getStackCount()));
+            m.put("maxStackSize", item.getEffectiveMaxStackSize());
+        }
         m.put("minDamage", item.getMinDamage());
         m.put("maxDamage", item.getMaxDamage());
         m.put("baseArmour", item.getBaseArmour());
@@ -357,6 +361,10 @@ public class CharacterSaveService {
                 .iconKey(String.valueOf(m.getOrDefault("iconKey", "axe")))
                 .gridWidth(asInt(m.get("gridWidth"), 1))
                 .gridHeight(asInt(m.get("gridHeight"), 1))
+                .stackCount(Math.max(1, asInt(m.get("stackCount"), 1)))
+                .maxStackSize(asInt(m.get("maxStackSize"),
+                        m.containsKey("type") && "CURRENCY".equals(String.valueOf(m.get("type")))
+                                ? Item.CURRENCY_MAX_STACK : 1))
                 .minDamage(asFloat(m.get("minDamage"), 0f))
                 .maxDamage(asFloat(m.get("maxDamage"), 0f))
                 .baseArmour(asFloat(m.get("baseArmour"), 0f))

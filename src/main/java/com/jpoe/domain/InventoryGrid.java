@@ -74,8 +74,25 @@ public class InventoryGrid {
 
     /**
      * Auto-places an item in the first available top-left (column-major like PoE) slot.
+     * For stackable Currency Orbs (max 999 per slot), merges automatically into existing compatible stacks first!
      */
     public boolean autoAdd(Item item) {
+        if (item == null) return false;
+        if (item.isStackable()) {
+            int maxStack = item.getEffectiveMaxStackSize();
+            for (PlacedItem pi : items) {
+                Item existing = pi.item();
+                if (existing.canStackWith(item) && existing.getStackCount() < maxStack) {
+                    int space = maxStack - existing.getStackCount();
+                    int transfer = Math.min(space, item.getStackCount());
+                    existing.setStackCount(existing.getStackCount() + transfer);
+                    item.setStackCount(item.getStackCount() - transfer);
+                    if (item.getStackCount() <= 0) {
+                        return true;
+                    }
+                }
+            }
+        }
         int w = Math.max(1, item.getGridWidth());
         int h = Math.max(1, item.getGridHeight());
         for (int c = 0; c <= cols - w; c++) {
@@ -152,9 +169,21 @@ public class InventoryGrid {
         }
         if (overlaps.size() == 1) {
             PlacedItem displaced = overlaps.get(0);
+            Item target = displaced.item();
+            // Merge compatible Currency Orb stacks up to 999 instead of swapping!
+            if (target.canStackWith(incoming)) {
+                int maxStack = target.getEffectiveMaxStackSize();
+                int space = maxStack - target.getStackCount();
+                if (space > 0) {
+                    int transfer = Math.min(space, incoming.getStackCount());
+                    target.setStackCount(target.getStackCount() + transfer);
+                    incoming.setStackCount(incoming.getStackCount() - transfer);
+                    return incoming.getStackCount() <= 0 ? null : incoming;
+                }
+            }
             removePlaced(displaced);
             placeAt(incoming, col, row);
-            return displaced.item();
+            return target;
         }
         return incoming;
     }

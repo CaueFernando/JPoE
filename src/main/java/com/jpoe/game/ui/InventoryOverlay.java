@@ -282,9 +282,17 @@ public class InventoryOverlay {
                 int row = (int) ((gridRect.y + gridRect.height - sy) / cellSize);
                 InventoryGrid.PlacedItem hit = grid.getAt(col, row);
                 if (hit != null) {
-                    grid.removePlaced(hit);
-                    heldItem = hit.item();
-                    assets.getSounds().play(assets.getSounds().getLootPickup(), 0.45f);
+                    boolean ctrlHeld = Gdx.input.isKeyPressed(Input.Keys.CONTROL_LEFT)
+                            || Gdx.input.isKeyPressed(Input.Keys.CONTROL_RIGHT);
+                    if (ctrlHeld && hit.item().isStackable() && hit.item().getStackCount() > 1) {
+                        int take = Math.max(1, hit.item().getStackCount() / 2);
+                        heldItem = hit.item().splitStack(take);
+                        assets.getSounds().play(assets.getSounds().getLootPickup(), 0.45f);
+                    } else {
+                        grid.removePlaced(hit);
+                        heldItem = hit.item();
+                        assets.getSounds().play(assets.getSounds().getLootPickup(), 0.45f);
+                    }
                 }
             } else {
                 int[] targetCell = computeDropCell(sx, sy, heldItem);
@@ -454,7 +462,12 @@ public class InventoryOverlay {
         Optional<Item> craftedOpt = lootService.applyCurrencyOrb(activeCraftingOrb, target);
         if (craftedOpt.isPresent()) {
             Item crafted = craftedOpt.get();
-            player.getInventoryGrid().remove(activeCraftingOrb);
+            if (activeCraftingOrb.isStackable() && activeCraftingOrb.getStackCount() > 1) {
+                activeCraftingOrb.setStackCount(activeCraftingOrb.getStackCount() - 1);
+            } else {
+                activeCraftingOrb.setStackCount(0);
+                player.getInventoryGrid().remove(activeCraftingOrb);
+            }
             if (crafted != target) {
                 if (equippedTarget) {
                     player.replaceEquippedItem(target, crafted);
@@ -467,7 +480,10 @@ public class InventoryOverlay {
             }
             assets.getSounds().play(assets.getSounds().getLootRare(), 0.72f);
             setStatus("CRAFTED: " + crafted.getName() + (crafted.hasSockets() ? " [" + crafted.getSocketString() + "]" : "") + "!", 3.2f);
-            activeCraftingOrb = null;
+            boolean shiftHeld = Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT);
+            if (!shiftHeld || activeCraftingOrb.getStackCount() <= 0) {
+                activeCraftingOrb = null;
+            }
         } else {
             if (activeCraftingOrb.getName().contains("Chromatic") && target.hasAnySocketedGem()) {
                 setStatus("Unsocket gems first (RMB) before using Chromatic Orb!", 3.0f);
@@ -624,6 +640,11 @@ public class InventoryOverlay {
                 small.draw(batch, item.getSupportGemType().getBadgeLetter(), ix + iw - 14f, iy + 15f);
             }
 
+            // PoE-style Stack Count Pill (1..999) in top-left corner of Currency Orbs!
+            if (item.isStackable() && item.getStackCount() > 0) {
+                drawStackBadge(batch, assets, small, item.getStackCount(), ix + 3f, iy + ih - 3f);
+            }
+
             // Miniature Sockets & Links overlay on weapons/armour inside grid!
             if (item.hasSockets()) {
                 drawSocketsOverlay(batch, assets, new Rectangle(ix + 2f, iy + 2f, iw - 4f, ih - 4f), item, Math.max(14f, cellSize * 0.30f), -1, -1, false);
@@ -672,10 +693,15 @@ public class InventoryOverlay {
                     rarityCellFill(heldItem.getRarity(), true), heldItem.getRarity().getTextColor(), 1.8f);
             drawItemIconFit(batch, assets.getItemIcon(heldItem.getIconKey()),
                     mouseX - iw * 0.5f + 4f, mouseY - ih * 0.5f + 4f, iw - 8f, ih - 8f);
+            if (heldItem.isStackable() && heldItem.getStackCount() > 0) {
+                drawStackBadge(batch, assets, small, heldItem.getStackCount(),
+                        mouseX - iw * 0.5f + 3f, mouseY + ih * 0.5f - 3f);
+            }
         } else if (activeCraftingOrb != null) {
             batch.setColor(1f, 0.96f, 0.80f, 0.95f);
             batch.draw(assets.getItemIcon(activeCraftingOrb.getIconKey()), mouseX - 20f, mouseY - 20f, 40f, 40f);
             batch.setColor(Color.WHITE);
+            drawStackBadge(batch, assets, small, activeCraftingOrb.getStackCount(), mouseX - 18f, mouseY + 18f);
         }
 
         // 7. Ornate Path of Exile Hover Tooltip (with Side-by-Side Equipped Comparison!)
@@ -1031,7 +1057,11 @@ public class InventoryOverlay {
         ui.draw(batch, item.getName(), x + (w - layout.width) * 0.5f, hdrTop - 10f);
 
         small.setColor(0.80f, 0.78f, 0.74f, 1f);
-        String ilvlTag = item.isEquippable() ? ("  —  ilvl " + item.getItemLevel()) : ("  [" + item.getGridWidth() + "x" + item.getGridHeight() + "]");
+        String ilvlTag = item.isEquippable()
+                ? ("  —  ilvl " + item.getItemLevel())
+                : (item.isStackable()
+                    ? ("  —  Stack " + item.getStackCount() + " / " + item.getEffectiveMaxStackSize())
+                    : ("  [" + item.getGridWidth() + "x" + item.getGridHeight() + "]"));
         String sub = item.getBaseType() + ilvlTag;
         layout.setText(small, sub);
         small.draw(batch, sub, x + (w - layout.width) * 0.5f, hdrTop - 30f);
@@ -1109,7 +1139,7 @@ public class InventoryOverlay {
         if (topBanner != null) {
             footer = "Equipped Gear Comparison";
         } else if (item.isCraftingOrb()) {
-            footer = "Right-Click to Craft  |  Left-Click to Move";
+            footer = "RMB: Craft (Hold SHIFT to repeat)  |  Ctrl+LMB: Split";
         } else if (item.isGem()) {
             footer = "RMB in Grid: Quick-Socket  |  RMB in Gear: Unsocket";
         } else if (item.hasAmplificationImplicit()) {
@@ -1162,6 +1192,20 @@ public class InventoryOverlay {
         batch.draw(assets.getWhitePixel(), x, y + h - bw, w, bw);
         batch.draw(assets.getWhitePixel(), x, y, bw, h);
         batch.draw(assets.getWhitePixel(), x + w - bw, y, bw, h);
+    }
+
+    private void drawStackBadge(SpriteBatch batch, GameAssets assets, BitmapFont small, int count, float leftX, float topY) {
+        String txt = String.valueOf(count);
+        layout.setText(small, txt);
+        float bw = Math.max(14f, layout.width + 6f);
+        float bh = 15f;
+        batch.setColor(0.03f, 0.03f, 0.04f, 0.88f);
+        batch.draw(assets.getWhitePixel(), leftX, topY - bh, bw, bh);
+        batch.setColor(0.68f, 0.56f, 0.30f, 0.85f);
+        drawHollowRect(batch, assets, leftX, topY - bh, bw, bh, 1f);
+        small.setColor(count >= Item.CURRENCY_MAX_STACK ? new Color(0.42f, 0.98f, 0.74f, 1f) : new Color(0.98f, 0.95f, 0.84f, 1f));
+        small.draw(batch, txt, leftX + (bw - layout.width) * 0.5f, topY - 2f);
+        batch.setColor(Color.WHITE);
     }
 
     private void drawBox(SpriteBatch batch, GameAssets assets, float x, float y, float w, float h, Color bg, Color border, float bw) {

@@ -355,4 +355,44 @@ class EquipmentAndCraftingTest {
         }
         assertTrue(chestHit6, "Body Armour should be able to roll 6 sockets via Jeweller's Orb");
     }
+
+    @Test
+    void currencyOrbsStackUpTo999SplitMergeAndOverflowCleanly() {
+        com.jpoe.domain.InventoryGrid grid = new com.jpoe.domain.InventoryGrid();
+
+        // Picking up 2 Chaos Orbs merges into ONE single inventory slot with stackCount == 2!
+        Item chaos1 = lootService.createCurrency("Chaos Orb", "Reforges a Rare item");
+        Item chaos2 = lootService.createCurrency("Chaos Orb", "Reforges a Rare item");
+        assertTrue(grid.autoAdd(chaos1));
+        assertTrue(grid.autoAdd(chaos2));
+        assertEquals(1, grid.getItems().size(), "Two Chaos Orbs should stack into 1 inventory slot");
+        assertEquals(2, grid.getItems().get(0).item().getStackCount());
+        assertEquals(999, grid.getItems().get(0).item().getEffectiveMaxStackSize());
+
+        // Different orb type occupies its own slot
+        Item stone = lootService.createCorruptionStone();
+        assertTrue(grid.autoAdd(stone));
+        assertEquals(2, grid.getItems().size());
+
+        // Adding 998 more Chaos Orbs fills first stack to 999 and overflows 1 into a second stack!
+        Item bigBundle = lootService.createCurrency("Chaos Orb", "Reforges a Rare item");
+        bigBundle.setStackCount(998);
+        assertTrue(grid.autoAdd(bigBundle));
+        assertEquals(3, grid.getItems().size());
+        assertEquals(999, grid.getItems().get(0).item().getStackCount());
+        assertEquals(1, grid.getItems().get(2).item().getStackCount());
+
+        // Splitting a stack cleanly creates a separate UUID item & reduces original stack
+        Item split = grid.getItems().get(0).item().splitStack(400);
+        assertNotNull(split);
+        assertEquals(400, split.getStackCount());
+        assertEquals(599, grid.getItems().get(0).item().getStackCount());
+        assertNotEquals(grid.getItems().get(0).item().getId(), split.getId());
+
+        // Manual drag-drop merge onto existing stack merges back cleanly!
+        var firstPlaced = grid.getItems().get(0);
+        Item leftover = grid.placeOrSwap(split, firstPlaced.col(), firstPlaced.row());
+        assertNull(leftover, "Merging 400 into 599 should leave zero leftover");
+        assertEquals(999, firstPlaced.item().getStackCount());
+    }
 }

@@ -12,6 +12,8 @@ import java.util.Set;
 @Data
 @Builder
 public class Item {
+    public static final int CURRENCY_MAX_STACK = 999;
+
     private String id;
     private String name;
     private String baseType;
@@ -19,6 +21,12 @@ public class Item {
     private ItemType type;
     private ItemCategory category;
     private ItemRarity rarity;
+
+    /** Stack size for Currency Orbs / stackable consumables (up to 999 per inventory slot!). */
+    @Builder.Default
+    private int stackCount = 1;
+    @Builder.Default
+    private int maxStackSize = 1;
 
     /** Item Level determines MAX explicit prefix/suffix slots (NOT affix tiers or roll ranges!). */
     @Builder.Default
@@ -92,6 +100,47 @@ public class Item {
 
     @Builder.Default
     private List<String> affixes = new ArrayList<>();
+
+    public boolean isStackable() {
+        return type == ItemType.CURRENCY || maxStackSize > 1;
+    }
+
+    public int getEffectiveMaxStackSize() {
+        if (type == ItemType.CURRENCY) {
+            return Math.max(CURRENCY_MAX_STACK, maxStackSize);
+        }
+        return Math.max(1, maxStackSize);
+    }
+
+    public boolean canStackWith(Item other) {
+        if (other == null || other == this) return false;
+        if (!isStackable() || !other.isStackable()) return false;
+        if (type != other.type) return false;
+        return java.util.Objects.equals(name, other.name)
+                && java.util.Objects.equals(iconKey, other.iconKey);
+    }
+
+    /** Splits {@code takeCount} units off this stack into a new Item instance with a fresh UUID. */
+    public Item splitStack(int takeCount) {
+        int clamped = Math.max(1, Math.min(stackCount - 1, takeCount));
+        if (stackCount <= 1) return null;
+        this.stackCount -= clamped;
+        return Item.builder()
+                .id(java.util.UUID.randomUUID().toString().substring(0, 8))
+                .name(name)
+                .baseType(baseType)
+                .baseId(baseId)
+                .type(type)
+                .category(category)
+                .rarity(rarity)
+                .iconKey(iconKey)
+                .gridWidth(gridWidth)
+                .gridHeight(gridHeight)
+                .stackCount(clamped)
+                .maxStackSize(getEffectiveMaxStackSize())
+                .affixes(affixes != null ? new ArrayList<>(affixes) : new ArrayList<>())
+                .build();
+    }
 
     public ItemCategory resolveCategory() {
         if (category != null) return category;
