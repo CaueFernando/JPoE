@@ -65,3 +65,12 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
 - **Implemented:**
   - Expanded `InventoryGrid` from `10x5` (50 slots) to authentic Path of Exile **`12x5` (60 slots)**.
   - Upgraded `InventoryOverlay` with responsive window scaling (`cellSize` 44–56px, Paper-Doll unit `u` 37–47px, panel width ~636px at 1440x860 up to ~712px at 1920x1080) and proportionally scaled sockets and Active Links bar.
+
+## Delivery 6 — Full 3D Dual Wield & Off-Hand Visuals + Dual-Wield Combat Mechanics
+- **Implemented:**
+  - Upgraded `EntityActor3D` to detect BOTH `rightHandBone` (`mixamorig:RightHand`) and `leftHandBone` (`mixamorig:LeftHand`), adding `attachWeaponToLeftHand` (mirrored left-palm grip) and `attachShieldToLeftHand`.
+  - Added 6 dedicated PBR 3D weapon & off-hand models in `ModelRegistry3D` (`weapon_greatsword`, `weapon_dagger`, `weapon_wand`, `weapon_staff`, `weapon_bow`, `weapon_shield`) alongside `weapon_club`, `weapon_axe`, `weapon_cleaver`, and `weapon_sword`.
+  - Updated `TwilightStrand3DScreen.syncEquippedWeapon3D` to render BOTH Main-Hand and Off-Hand weapons/shields simultaneously across all 16 gear categories and fixed a constructor initialization NPE on `areaService` / `progressionService` (as well as in `TwilightStrandScreen` / `AreaService` / `JpoeGame`).
+  - Implemented authentic Path of Exile Dual-Wield combat rules in `Player` & `CombatService`: live alternating Main/Off-Hand damage rolls for single-weapon attacks (`Heavy Strike`, `Basic Attack`, `Leap Slam`, `Ground Slam`), simultaneous 60% Main + 60% Off-Hand (= 120% combined weapon base damage) strikes for `Cleave`, plus `+10% MORE Attack Speed` and `+15% Block Chance`.
+- **Tests:** `mvn -o test` -> **19/19 passing** (new `dualWieldCombatMechanicsAndHandAlternation` test in `EquipmentAndCraftingTest`).
+- **Manual Validation Needed:** Visual verification in 3D mode equipping two 1H Swords/Axes/Daggers (both hands holding weapons) and 1H + Shield.

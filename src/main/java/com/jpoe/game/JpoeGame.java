@@ -7,9 +7,12 @@ import com.jpoe.game.assets.GameAssets;
 import com.jpoe.game.screen.TitleScreen;
 import com.jpoe.game.screen.TwilightStrand3DScreen;
 import com.jpoe.game.screen.TwilightStrandScreen;
+import com.jpoe.service.AreaService;
+import com.jpoe.service.CharacterSaveService;
 import com.jpoe.service.CombatService;
 import com.jpoe.service.LootService;
 import com.jpoe.service.PassiveTreeService;
+import com.jpoe.service.ProgressionService;
 import com.jpoe.service.RunHistoryService;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +28,8 @@ public class JpoeGame extends Game {
     private final LootService lootService;
     private final PassiveTreeService passiveTreeService;
     private final RunHistoryService runHistoryService;
+    private final AreaService areaService;
+    private final ProgressionService progressionService;
 
     private GameAssets assets;
 
@@ -64,5 +69,13 @@ public class JpoeGame extends Game {
         if (assets != null) {
             assets.dispose();
         }
+    }
+
+    public AreaService getAreaService() {
+        return areaService;
+    }
+
+    public ProgressionService getProgressionService() {
+        return progressionService;
     }
 }

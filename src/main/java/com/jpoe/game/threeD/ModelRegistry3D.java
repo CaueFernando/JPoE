@@ -112,11 +112,17 @@ public class ModelRegistry3D implements Disposable {
         loadOrBuild("rock", 2.10f, this::buildRockModel);
         loadOrBuild("dying_exile", 0.65f, this::buildDyingExileModel);
 
-        // 3D Equippable Weapons (attach directly to Marauder's mixamorig:RightHand bone!)
+        // 3D Equippable Weapons & Shields (attach directly to Marauder's RightHand & LeftHand bones!)
         loadOrBuild("weapon_club", 1.05f, this::buildClubWeaponModel);
         loadOrBuild("weapon_axe", 1.15f, this::buildAxeWeaponModel);
         loadOrBuild("weapon_cleaver", 1.22f, this::buildCleaverWeaponModel);
-        loadOrBuild("weapon_sword", 1.52f, this::buildSwordWeaponModel);
+        loadOrBuild("weapon_sword", 1.38f, this::buildSwordWeaponModel);
+        loadOrBuild("weapon_greatsword", 1.78f, this::buildGreatswordWeaponModel);
+        loadOrBuild("weapon_dagger", 0.78f, this::buildDaggerWeaponModel);
+        loadOrBuild("weapon_wand", 0.85f, this::buildWandWeaponModel);
+        loadOrBuild("weapon_staff", 1.85f, this::buildStaffWeaponModel);
+        loadOrBuild("weapon_bow", 1.55f, this::buildBowWeaponModel);
+        loadOrBuild("weapon_shield", 1.12f, this::buildShieldModel);
 
         terrainModel = track(buildTerrainModel(sandTileTex, map));
         oceanModel = track(buildOceanModel());
@@ -866,6 +872,119 @@ public class ModelRegistry3D implements Disposable {
 
         MeshPartBuilder ember = mb.part("sw_ember", GL20.GL_TRIANGLES, ATTRS_PN, emberCore);
         BoxShapeBuilder.build(ember, 0f, 0.84f, 0f, 0.056f, 1.08f, 0.05f);
+        return mb.end();
+    }
+
+    private Model buildGreatswordWeaponModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material steel = pbr(0.38f, 0.40f, 0.46f, 0.92f, 0.25f);
+        Material runicCore = pbrEmissive(0.96f, 0.42f, 0.14f, 0.95f, 0.36f, 0.08f, 0.20f);
+        Material bronze = pbr(0.66f, 0.50f, 0.24f, 0.86f, 0.34f);
+
+        MeshPartBuilder grip = mb.part("gsw_grip", GL20.GL_TRIANGLES, ATTRS_PN, bronze);
+        grip.setVertexTransform(new Matrix4().translate(0f, 0.10f, 0f));
+        CylinderShapeBuilder.build(grip, 0.07f, 0.52f, 0.07f, 8);
+        BoxShapeBuilder.build(grip, 0f, 0.34f, 0f, 0.12f, 0.10f, 0.62f);
+
+        MeshPartBuilder blade = mb.part("gsw_blade", GL20.GL_TRIANGLES, ATTRS_PN, steel);
+        BoxShapeBuilder.build(blade, 0f, 1.12f, 0f, 0.06f, 1.48f, 0.22f);
+        blade.setVertexTransform(new Matrix4().translate(0f, 1.96f, 0f));
+        ConeShapeBuilder.build(blade, 0.10f, 0.30f, 0.22f, 4);
+
+        MeshPartBuilder core = mb.part("gsw_core", GL20.GL_TRIANGLES, ATTRS_PN, runicCore);
+        BoxShapeBuilder.build(core, 0f, 1.12f, 0f, 0.072f, 1.36f, 0.06f);
+        return mb.end();
+    }
+
+    private Model buildDaggerWeaponModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material steel = pbr(0.54f, 0.58f, 0.64f, 0.92f, 0.22f);
+        Material grip = pbr(0.24f, 0.15f, 0.10f, 0.10f, 0.80f);
+        Material guard = pbr(0.72f, 0.58f, 0.28f, 0.85f, 0.32f);
+
+        MeshPartBuilder h = mb.part("dg_grip", GL20.GL_TRIANGLES, ATTRS_PN, grip);
+        h.setVertexTransform(new Matrix4().translate(0f, 0.04f, 0f));
+        CylinderShapeBuilder.build(h, 0.045f, 0.24f, 0.045f, 8);
+        MeshPartBuilder g = mb.part("dg_guard", GL20.GL_TRIANGLES, ATTRS_PN, guard);
+        BoxShapeBuilder.build(g, 0f, 0.16f, 0f, 0.06f, 0.05f, 0.24f);
+        MeshPartBuilder b = mb.part("dg_blade", GL20.GL_TRIANGLES, ATTRS_PN, steel);
+        BoxShapeBuilder.build(b, 0f, 0.44f, 0f, 0.03f, 0.52f, 0.09f);
+        b.setVertexTransform(new Matrix4().translate(0f, 0.78f, 0f));
+        ConeShapeBuilder.build(b, 0.05f, 0.18f, 0.09f, 4);
+        return mb.end();
+    }
+
+    private Model buildWandWeaponModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material wood = pbr(0.32f, 0.20f, 0.12f, 0.05f, 0.78f);
+        Material crystal = pbrEmissive(0.38f, 0.82f, 1.0f, 0.28f, 0.74f, 1.0f, 0.14f);
+
+        MeshPartBuilder shaft = mb.part("wd_shaft", GL20.GL_TRIANGLES, ATTRS_PN, wood);
+        shaft.setVertexTransform(new Matrix4().translate(0f, 0.34f, 0f));
+        CylinderShapeBuilder.build(shaft, 0.038f, 0.72f, 0.024f, 8);
+
+        MeshPartBuilder tip = mb.part("wd_tip", GL20.GL_TRIANGLES, ATTRS_PN, crystal);
+        tip.setVertexTransform(new Matrix4().translate(0f, 0.74f, 0f));
+        SphereShapeBuilder.build(tip, 0.12f, 0.16f, 0.12f, 8, 6);
+        return mb.end();
+    }
+
+    private Model buildStaffWeaponModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material wood = pbr(0.28f, 0.18f, 0.11f, 0.08f, 0.80f);
+        Material gold = pbr(0.76f, 0.60f, 0.26f, 0.88f, 0.30f);
+        Material orb = pbrEmissive(0.68f, 0.36f, 1.0f, 0.64f, 0.28f, 1.0f, 0.15f);
+
+        MeshPartBuilder shaft = mb.part("st_shaft", GL20.GL_TRIANGLES, ATTRS_PN, wood);
+        shaft.setVertexTransform(new Matrix4().translate(0f, 0.60f, 0f));
+        CylinderShapeBuilder.build(shaft, 0.055f, 1.72f, 0.05f, 8);
+        MeshPartBuilder crown = mb.part("st_crown", GL20.GL_TRIANGLES, ATTRS_PN, gold);
+        BoxShapeBuilder.build(crown, 0f, 1.48f, 0f, 0.10f, 0.10f, 0.28f);
+        MeshPartBuilder jewel = mb.part("st_orb", GL20.GL_TRIANGLES, ATTRS_PN, orb);
+        jewel.setVertexTransform(new Matrix4().translate(0f, 1.62f, 0f));
+        SphereShapeBuilder.build(jewel, 0.19f, 0.19f, 0.19f, 10, 8);
+        return mb.end();
+    }
+
+    private Model buildBowWeaponModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material wood = pbr(0.42f, 0.26f, 0.13f, 0.05f, 0.76f);
+        Material string = pbr(0.84f, 0.82f, 0.76f, 0.05f, 0.90f);
+
+        MeshPartBuilder limb = mb.part("bw_limb", GL20.GL_TRIANGLES, ATTRS_PN, wood);
+        BoxShapeBuilder.build(limb, 0f, 0.26f, 0.06f, 0.05f, 0.56f, 0.07f);
+        limb.setVertexTransform(new Matrix4().translate(0f, 0.66f, -0.05f).rotate(Vector3.X, -24f));
+        BoxShapeBuilder.build(limb, 0f, 0f, 0f, 0.045f, 0.48f, 0.06f);
+        limb.setVertexTransform(new Matrix4().translate(0f, -0.14f, -0.05f).rotate(Vector3.X, 24f));
+        BoxShapeBuilder.build(limb, 0f, 0f, 0f, 0.045f, 0.48f, 0.06f);
+
+        MeshPartBuilder cord = mb.part("bw_cord", GL20.GL_TRIANGLES, ATTRS_PN, string);
+        BoxShapeBuilder.build(cord, 0f, 0.26f, -0.16f, 0.015f, 1.24f, 0.015f);
+        return mb.end();
+    }
+
+    private Model buildShieldModel() {
+        ModelBuilder mb = new ModelBuilder();
+        mb.begin();
+        Material iron = pbr(0.32f, 0.34f, 0.38f, 0.84f, 0.40f);
+        Material bronzeTrim = pbr(0.74f, 0.56f, 0.26f, 0.88f, 0.30f);
+        Material crimsonCrest = pbr(0.66f, 0.14f, 0.10f, 0.25f, 0.55f);
+
+        // Tower shield face facing outward along +X, vertical along Y
+        MeshPartBuilder body = mb.part("sh_body", GL20.GL_TRIANGLES, ATTRS_PN, iron);
+        BoxShapeBuilder.build(body, 0.06f, 0.05f, 0f, 0.08f, 0.96f, 0.64f);
+        MeshPartBuilder trim = mb.part("sh_trim", GL20.GL_TRIANGLES, ATTRS_PN, bronzeTrim);
+        BoxShapeBuilder.build(trim, 0.08f, 0.53f, 0f, 0.10f, 0.06f, 0.68f);
+        BoxShapeBuilder.build(trim, 0.08f, -0.43f, 0f, 0.10f, 0.06f, 0.68f);
+        BoxShapeBuilder.build(trim, 0.08f, 0.05f, 0.33f, 0.10f, 0.98f, 0.06f);
+        BoxShapeBuilder.build(trim, 0.08f, 0.05f, -0.33f, 0.10f, 0.98f, 0.06f);
+        MeshPartBuilder boss = mb.part("sh_crest", GL20.GL_TRIANGLES, ATTRS_PN, crimsonCrest);
+        BoxShapeBuilder.build(boss, 0.11f, 0.10f, 0f, 0.06f, 0.34f, 0.24f);
         return mb.end();
     }
 

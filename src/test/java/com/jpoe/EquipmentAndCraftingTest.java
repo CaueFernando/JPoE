@@ -10,11 +10,13 @@ import com.jpoe.domain.ItemCategory;
 import com.jpoe.domain.ItemModifierEvaluator;
 import com.jpoe.domain.ItemRarity;
 import com.jpoe.domain.RolledModifier;
+import com.jpoe.domain.SkillType;
 import com.jpoe.engine.modifier.ModifierCondition;
 import com.jpoe.engine.modifier.ModifierEngine;
 import com.jpoe.engine.modifier.ModifierOp;
 import com.jpoe.engine.modifier.StatType;
 import com.jpoe.game.entity.Player;
+import com.jpoe.service.CombatService;
 import com.jpoe.service.CraftingService;
 import com.jpoe.service.ItemDataRegistry;
 import com.jpoe.service.LootService;
@@ -49,6 +51,9 @@ class EquipmentAndCraftingTest {
 
     @Autowired
     private ModifierEngine modifierEngine;
+
+    @Autowired
+    private CombatService combatService;
 
     @Test
     void allEquipmentCategoriesAndLoadoutCombinationsValidateProperly() {
@@ -261,5 +266,50 @@ class EquipmentAndCraftingTest {
             assertFalse(mods.isEmpty(), "Unique produced no engine modifiers: " + uDef.getId());
             assertTrue(modifierEngine.evaluate(StatType.MAX_LIFE, 100f, mods, null) >= 0f);
         }
+    }
+
+    @Test
+    void dualWieldCombatMechanicsAndHandAlternation() {
+        Player player = new Player(balance, null, 0f, 0f);
+        player.setLevel(10);
+
+        Item swordMain = craftingService.createFromBase("rusted_sword", ItemRarity.NORMAL, 10);
+        swordMain.setMinDamage(10);
+        swordMain.setMaxDamage(10);
+
+        Item swordOff = craftingService.createFromBase("rusted_sword", ItemRarity.NORMAL, 10);
+        swordOff.setMinDamage(50);
+        swordOff.setMaxDamage(50);
+
+        assertTrue(player.equipItem(EquipmentSlot.MAIN_HAND, swordMain).success());
+        float singleHandSpeed = player.getTotalAttackSpeedMultiplier();
+        assertFalse(player.isDualWielding());
+
+        // Equip second 1H Sword in Off-Hand -> Dual Wield activates!
+        assertTrue(player.equipItem(EquipmentSlot.OFF_HAND, swordOff).success());
+        assertTrue(player.isDualWielding());
+        assertEquals(singleHandSpeed * 1.10f, player.getTotalAttackSpeedMultiplier(), 0.01f); // +10% MORE Attack Speed
+        assertEquals(15f, player.getBlockChance(), 0.01f); // +15% Dual Wield Block
+
+        // Sheet preview (advanceHand=false) averages Main (10) & Off (50) = 30
+        float[] sheetRange = player.getWeaponDamageRangeForSkill(SkillType.HEAVY_STRIKE, false);
+        assertEquals(30f, sheetRange[0], 0.01f);
+        assertEquals(30f, sheetRange[1], 0.01f);
+
+        // Live Heavy Strike swings alternate Main (10) -> Off (50) -> Main (10)!
+        float[] swing1 = player.getWeaponDamageRangeForSkill(SkillType.HEAVY_STRIKE, true);
+        float[] swing2 = player.getWeaponDamageRangeForSkill(SkillType.HEAVY_STRIKE, true);
+        float[] swing3 = player.getWeaponDamageRangeForSkill(SkillType.HEAVY_STRIKE, true);
+        assertEquals(10f, swing1[0], 0.01f);
+        assertEquals(50f, swing2[0], 0.01f);
+        assertEquals(10f, swing3[0], 0.01f);
+
+        // Cleave strikes simultaneously with BOTH hands (60% Main + 60% Off = 36 > 30 average!)
+        float[] cleaveDual = player.getWeaponDamageRangeForSkill(SkillType.CLEAVE, true);
+        assertEquals(36f, cleaveDual[0], 0.01f);
+        assertEquals(36f, cleaveDual[1], 0.01f);
+
+        var cleaveStats = combatService.computeSkillStats(player, SkillType.CLEAVE);
+        assertTrue(cleaveStats.estimatedDps() > 0f);
     }
 }

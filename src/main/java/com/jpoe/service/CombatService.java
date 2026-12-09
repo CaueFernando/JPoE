@@ -1,7 +1,9 @@
 package com.jpoe.service;
 
 import com.jpoe.config.GameBalanceProperties;
+import com.jpoe.domain.AreaDefinition;
 import com.jpoe.domain.DamageResult;
+import com.jpoe.domain.MonsterRarity;
 import com.jpoe.domain.SkillSheetStats;
 import com.jpoe.domain.SkillSupportSummary;
 import com.jpoe.domain.SkillTag;
@@ -11,6 +13,7 @@ import com.jpoe.engine.modifier.Modifier;
 import com.jpoe.engine.modifier.ModifierContext;
 import com.jpoe.engine.modifier.ModifierEngine;
 import com.jpoe.engine.modifier.StatType;
+import com.jpoe.game.entity.Enemy;
 import com.jpoe.game.entity.Player;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -27,6 +30,7 @@ public class CombatService {
     private final GameBalanceProperties balance;
     private final ModifierEngine modifierEngine;
     private final SkillAndAuraRegistry skillAndAuraRegistry;
+    private final AreaService areaService;
 
     public float getSkillDamageMultiplier(SkillType skill) {
         if (skill == null) return 1.0f;
@@ -46,6 +50,10 @@ public class CombatService {
      * {@link ModifierEngine} damage conversion & multi-tag scaling pipeline.
      */
     public SkillSheetStats computeSkillStats(Player player, SkillType skill) {
+        return computeSkillStatsInternal(player, skill, false);
+    }
+
+    private SkillSheetStats computeSkillStatsInternal(Player player, SkillType skill, boolean advanceDualWieldHand) {
         SkillSupportSummary sup = player.getSupportSummary(skill);
         float levelScale = 1f + (player.getLevel() - 1) * 0.16f;
         Set<SkillTag> tags = (skill != null) ? skill.getTags() : Set.of();
@@ -77,8 +85,9 @@ public class CombatService {
         } else {
             float skillMult = getSkillDamageMultiplier(skill);
             float scale = skillMult * levelScale;
-            float bPhysMin = player.getWeaponMinDamage() * scale;
-            float bPhysMax = player.getWeaponMaxDamage() * scale;
+            float[] weaponRange = player.getWeaponDamageRangeForSkill(skill, advanceDualWieldHand);
+            float bPhysMin = weaponRange[0] * scale;
+            float bPhysMax = weaponRange[1] * scale;
             breakdown = modifierEngine.evaluateDamagePipeline(
                     bPhysMin, bPhysMax, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f,
                     scale, allMods, ctx);
@@ -116,7 +125,7 @@ public class CombatService {
 
     public DamageResult calculatePlayerDamage(Player player, SkillType skill) {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
-        SkillSheetStats sheet = computeSkillStats(player, skill);
+        SkillSheetStats sheet = computeSkillStatsInternal(player, skill, true);
 
         float phys = rollRange(rng, sheet.physMin(), sheet.physMax());
         float elem = rollRange(rng, sheet.fireMin(), sheet.fireMax())

@@ -23,10 +23,12 @@ import com.badlogic.gdx.math.Plane;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.Ray;
 import com.jpoe.config.GameBalanceProperties;
+import com.jpoe.domain.AreaDefinition;
 import com.jpoe.domain.DamageResult;
 import com.jpoe.domain.HotbarSlot;
 import com.jpoe.domain.Item;
 import com.jpoe.domain.ItemRarity;
+import com.jpoe.domain.MonsterRarity;
 import com.jpoe.domain.RunRecord;
 import com.jpoe.domain.SkillType;
 import com.jpoe.domain.SupportGemType;
@@ -45,6 +47,8 @@ import com.jpoe.game.ui.PassiveTreeOverlay;
 import com.jpoe.game.ui.PoeHudRenderer;
 import com.jpoe.game.world.MapProp;
 import com.jpoe.game.world.TwilightStrandMap;
+import com.jpoe.service.AreaService;
+import com.jpoe.service.ProgressionService;
 import net.mgsx.gltf.scene3d.attributes.FogAttribute;
 import net.mgsx.gltf.scene3d.attributes.PBRCubemapAttribute;
 import net.mgsx.gltf.scene3d.attributes.PBRFloatAttribute;
@@ -121,6 +125,8 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
     private final JpoeGame game;
     private final GameBalanceProperties balance;
+    private final AreaService areaService;
+    private final ProgressionService progressionService;
 
     // 3D Rendering (gdx-gltf PBR)
     private SceneManager sceneManager;
@@ -156,6 +162,10 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private Scene equippedWeaponScene;
     private ModelRegistry3D.ModelEntry equippedWeaponEntry;
     private String equippedWeaponKey = "";
+    private Scene equippedOffHandScene;
+    private ModelRegistry3D.ModelEntry equippedOffHandEntry;
+    private String equippedOffHandKey = "";
+    private boolean equippedOffHandIsShield = false;
     private final Map<Enemy, EntityActor3D> enemyActors = new HashMap<>();
     private final Map<Enemy, Float> corpseDecayTimers = new HashMap<>();
     private final Map<Projectile, Scene> projectileScenes = new HashMap<>();
@@ -227,6 +237,8 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     public TwilightStrand3DScreen(JpoeGame game) {
         this.game = game;
         this.balance = game.getBalance();
+        this.areaService = game.getAreaService();
+        this.progressionService = game.getProgressionService();
         init3DScene();
         resetRun();
     }
@@ -359,6 +371,12 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             sceneManager.removeScene(equippedWeaponScene);
             equippedWeaponScene = null;
             equippedWeaponKey = "";
+        }
+        if (equippedOffHandScene != null) {
+            sceneManager.removeScene(equippedOffHandScene);
+            equippedOffHandScene = null;
+            equippedOffHandKey = "";
+            equippedOffHandIsShield = false;
         }
         for (EntityActor3D a : enemyActors.values()) sceneManager.removeScene(a.getScene());
         for (Scene s : projectileScenes.values()) sceneManager.removeScene(s);
@@ -1960,34 +1978,93 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         }
     }
 
-    private void syncEquippedWeapon3D() {
-        if (playerActor == null || !playerActor.hasRightHandBone()) return;
-
-        Item weapon = player.getEquippedWeapon();
-        String desiredKey = (weapon == null) ? "" : switch (weapon.getIconKey()) {
-            case "club", "club_unique" -> "weapon_club";
-            case "cleaver", "cleaver_unique" -> "weapon_cleaver";
-            case "sword", "sword_unique" -> "weapon_sword";
-            default -> "weapon_axe";
-        };
-
-        if (!desiredKey.equals(equippedWeaponKey)) {
-            if (equippedWeaponScene != null) {
-                sceneManager.removeScene(equippedWeaponScene);
-                equippedWeaponScene = null;
-            }
-            equippedWeaponKey = desiredKey;
-            if (!desiredKey.isEmpty()) {
-                equippedWeaponEntry = models.get(desiredKey);
-                if (equippedWeaponEntry != null) {
-                    equippedWeaponScene = equippedWeaponEntry.createScene();
-                    sceneManager.addScene(equippedWeaponScene);
+    private String resolveWeapon3DModelKey(Item item) {
+        if (item == null) return "";
+        com.jpoe.domain.ItemCategory cat = item.resolveCategory();
+        if (cat != null) {
+            return switch (cat) {
+                case SHIELD -> "weapon_shield";
+                case ONE_HAND_SWORD -> "weapon_sword";
+                case TWO_HAND_SWORD -> "weapon_greatsword";
+                case ONE_HAND_AXE, TWO_HAND_AXE -> {
+                    String ik = item.getIconKey() != null ? item.getIconKey().toLowerCase() : "";
+                    yield ik.contains("cleaver") ? "weapon_cleaver" : "weapon_axe";
                 }
+                case ONE_HAND_MACE, TWO_HAND_MACE -> "weapon_club";
+                case DAGGER -> "weapon_dagger";
+                case WAND -> "weapon_wand";
+                case STAFF -> "weapon_staff";
+                case BOW -> "weapon_bow";
+                default -> "";
+            };
+        }
+        String key = item.getIconKey() != null ? item.getIconKey().toLowerCase() : "";
+        if (key.contains("shield")) return "weapon_shield";
+        if (key.contains("club") || key.contains("mace")) return "weapon_club";
+        if (key.contains("cleaver")) return "weapon_cleaver";
+        if (key.contains("sword") || key.contains("blade")) return "weapon_sword";
+        if (key.contains("dagger")) return "weapon_dagger";
+        if (key.contains("wand")) return "weapon_wand";
+        if (key.contains("staff")) return "weapon_staff";
+        if (key.contains("bow")) return "weapon_bow";
+        return "weapon_axe";
+    }
+
+    private void syncEquippedWeapon3D() {
+        if (playerActor == null) return;
+
+        // 1. Main-Hand Weapon -> Marauder Right Hand bone
+        if (playerActor.hasRightHandBone()) {
+            Item weapon = player.getEquippedWeapon();
+            String desiredKey = resolveWeapon3DModelKey(weapon);
+
+            if (!desiredKey.equals(equippedWeaponKey)) {
+                if (equippedWeaponScene != null) {
+                    sceneManager.removeScene(equippedWeaponScene);
+                    equippedWeaponScene = null;
+                }
+                equippedWeaponKey = desiredKey;
+                if (!desiredKey.isEmpty()) {
+                    equippedWeaponEntry = models.get(desiredKey);
+                    if (equippedWeaponEntry != null) {
+                        equippedWeaponScene = equippedWeaponEntry.createScene();
+                        sceneManager.addScene(equippedWeaponScene);
+                    }
+                }
+            }
+            if (equippedWeaponScene != null) {
+                playerActor.attachWeaponToRightHand(equippedWeaponScene, equippedWeaponEntry);
             }
         }
 
-        if (equippedWeaponScene != null) {
-            playerActor.attachWeaponToRightHand(equippedWeaponScene, equippedWeaponEntry);
+        // 2. Off-Hand Weapon (Dual Wield!) or Shield -> Marauder Left Hand bone
+        if (playerActor.hasLeftHandBone()) {
+            Item offHand = player.getEquippedOffHand();
+            String desiredOffKey = resolveWeapon3DModelKey(offHand);
+            boolean isShield = offHand != null && offHand.resolveCategory() == com.jpoe.domain.ItemCategory.SHIELD;
+
+            if (!desiredOffKey.equals(equippedOffHandKey) || isShield != equippedOffHandIsShield) {
+                if (equippedOffHandScene != null) {
+                    sceneManager.removeScene(equippedOffHandScene);
+                    equippedOffHandScene = null;
+                }
+                equippedOffHandKey = desiredOffKey;
+                equippedOffHandIsShield = isShield;
+                if (!desiredOffKey.isEmpty()) {
+                    equippedOffHandEntry = models.get(desiredOffKey);
+                    if (equippedOffHandEntry != null) {
+                        equippedOffHandScene = equippedOffHandEntry.createScene();
+                        sceneManager.addScene(equippedOffHandScene);
+                    }
+                }
+            }
+            if (equippedOffHandScene != null) {
+                if (equippedOffHandIsShield) {
+                    playerActor.attachShieldToLeftHand(equippedOffHandScene, equippedOffHandEntry);
+                } else {
+                    playerActor.attachWeaponToLeftHand(equippedOffHandScene, equippedOffHandEntry);
+                }
+            }
         }
     }
 

@@ -96,6 +96,7 @@ public class Player {
     private float attackAnimTimer;
     private float attackAnimDuration = 0.24f;
     private SkillType lastSkillUsed = SkillType.HEAVY_STRIKE;
+    private boolean nextSwingOffHand = false;
     private float hitFlashTimer;
     private float knockVx;
     private float knockVy;
@@ -519,6 +520,47 @@ public class Player {
 
     public float getChaosResistance() {
         return modifierEngine.evaluateResistance(StatType.CHAOS_RESISTANCE, StatType.MAX_CHAOS_RESISTANCE, 0f, collectAllModifiers(), ModifierContext.DEFAULT);
+    }
+
+    public boolean isDualWielding() {
+        return equipment.isDualWielding();
+    }
+
+    public boolean isHoldingShield() {
+        return equipment.isHoldingShield();
+    }
+
+    /**
+     * Resolves base weapon physical damage range [min, max] for a given attack skill.
+     * Authentic PoE Dual Wield rules:
+     * - {@link SkillType#CLEAVE} strikes simultaneously with BOTH weapons (60% Main + 60% Off-Hand = 120% combined!).
+     * - Alternating melee attacks (Heavy Strike, Basic Attack, Leap Slam, Ground Slam) alternate Main Hand and Off-Hand
+     *   on each live swing ({@code advanceHand == true}), while Character Sheet DPS ({@code advanceHand == false})
+     *   displays the exact average across both weapons!
+     */
+    public float[] getWeaponDamageRangeForSkill(SkillType skill, boolean advanceHand) {
+        Item main = getEquippedWeapon();
+        Item off = getEquippedOffHand();
+        if (equipment.isDualWielding() && main != null && off != null) {
+            if (skill == SkillType.CLEAVE) {
+                return new float[]{
+                        (main.getMinDamage() + off.getMinDamage()) * 0.60f,
+                        (main.getMaxDamage() + off.getMaxDamage()) * 0.60f
+                };
+            }
+            if (advanceHand) {
+                Item activeWeapon = nextSwingOffHand ? off : main;
+                nextSwingOffHand = !nextSwingOffHand;
+                return new float[]{activeWeapon.getMinDamage(), activeWeapon.getMaxDamage()};
+            }
+            return new float[]{
+                    (main.getMinDamage() + off.getMinDamage()) * 0.5f,
+                    (main.getMaxDamage() + off.getMaxDamage()) * 0.5f
+            };
+        }
+        float min = main != null ? main.getMinDamage() : 6f;
+        float max = main != null ? main.getMaxDamage() : 10f;
+        return new float[]{min, max};
     }
 
     public float getWeaponMinDamage() {

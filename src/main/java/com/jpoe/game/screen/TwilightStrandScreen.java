@@ -14,10 +14,12 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.jpoe.config.GameBalanceProperties;
+import com.jpoe.domain.AreaDefinition;
 import com.jpoe.domain.DamageResult;
 import com.jpoe.domain.HotbarSlot;
 import com.jpoe.domain.Item;
 import com.jpoe.domain.ItemRarity;
+import com.jpoe.domain.MonsterRarity;
 import com.jpoe.domain.RunRecord;
 import com.jpoe.domain.SkillType;
 import com.jpoe.domain.SupportGemType;
@@ -32,14 +34,17 @@ import com.jpoe.game.ui.CharacterSheetOverlay;
 import com.jpoe.game.ui.InventoryOverlay;
 import com.jpoe.game.ui.PassiveTreeOverlay;
 import com.jpoe.game.ui.PoeHudRenderer;
-import com.jpoe.game.world.MapProp;
 import com.jpoe.game.world.ParticleSystem;
+import com.jpoe.game.world.MapProp;
 import com.jpoe.game.world.TwilightStrandMap;
+import com.jpoe.service.AreaService;
+import com.jpoe.service.ProgressionService;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Main playable vertical slice: Act I — The Twilight Strand.
@@ -67,6 +72,9 @@ public class TwilightStrandScreen extends ScreenAdapter {
     private final InventoryOverlay inventoryOverlay = new InventoryOverlay();
     private final CharacterSheetOverlay characterSheetOverlay = new CharacterSheetOverlay();
     private final PassiveTreeOverlay passiveTreeOverlay = new PassiveTreeOverlay();
+
+    private final AreaService areaService;
+    private final ProgressionService progressionService;
 
     private Player player;
     private final List<Enemy> enemies = new ArrayList<>();
@@ -106,6 +114,8 @@ public class TwilightStrandScreen extends ScreenAdapter {
     public TwilightStrandScreen(JpoeGame game) {
         this.game = game;
         this.balance = game.getBalance();
+        this.areaService = game.getAreaService();
+        this.progressionService = game.getProgressionService();
         resetRun();
     }
 
@@ -184,7 +194,13 @@ public class TwilightStrandScreen extends ScreenAdapter {
     }
 
     private void spawnEnemy(EnemyType type, float x, float y) {
-        enemies.add(new Enemy(type, x, y, balance));
+        Enemy enemy = new Enemy(type, x, y, balance);
+        // Get current area based on player position or game state
+        AreaDefinition currentArea = areaService.getCurrentArea();
+        if (currentArea != null) {
+            progressionService.scaleEnemy(enemy, MonsterRarity.NORMAL, currentArea, 1, ThreadLocalRandom.current());
+        }
+        enemies.add(enemy);
     }
 
     @Override

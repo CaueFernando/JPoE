@@ -51,6 +51,7 @@ public class EntityActor3D {
     private String deathAnimId;
     private boolean playedDeath;
     private Node rightHandBone;
+    private Node leftHandBone;
 
     private final Matrix4 tmpHandWorld = new Matrix4();
     private final Vector3 tmpHandPos = new Vector3();
@@ -70,20 +71,24 @@ public class EntityActor3D {
 
         if (entry.externalGltf()) {
             detectGltfClips();
-            this.rightHandBone = findRightHandBone(scene.modelInstance.nodes);
+            this.rightHandBone = findHandBone(scene.modelInstance.nodes, "righthand");
+            this.leftHandBone = findHandBone(scene.modelInstance.nodes, "lefthand");
+        } else {
+            this.rightHandBone = this.rightArm;
+            this.leftHandBone = this.leftArm;
         }
     }
 
-    private Node findRightHandBone(Iterable<Node> nodes) {
+    private Node findHandBone(Iterable<Node> nodes, String keyword) {
         for (Node n : nodes) {
             if (n.id != null) {
                 String lower = n.id.toLowerCase();
-                if (lower.contains("righthand") && !lower.contains("thumb") && !lower.contains("index")
+                if (lower.contains(keyword) && !lower.contains("thumb") && !lower.contains("index")
                         && !lower.contains("middle") && !lower.contains("ring") && !lower.contains("pinky")) {
                     return n;
                 }
             }
-            Node child = findRightHandBone(n.getChildren());
+            Node child = findHandBone(n.getChildren(), keyword);
             if (child != null) return child;
         }
         return null;
@@ -91,6 +96,10 @@ public class EntityActor3D {
 
     public boolean hasRightHandBone() {
         return rightHandBone != null;
+    }
+
+    public boolean hasLeftHandBone() {
+        return leftHandBone != null;
     }
 
     /**
@@ -110,6 +119,44 @@ public class EntityActor3D {
                 .translate(0.02f, 0.09f, 0.02f) // center grip inside closed palm along finger axis (+Y)
                 .rotate(Vector3.Z, -90f)        // point weapon shaft (+Y) forward out of thumb (+X)
                 .rotate(Vector3.Y, -90f)        // align axe/cleaver cutting edge (+Z) along strike plane
+                .scale(sc, sc, sc);
+    }
+
+    /**
+     * Attaches a 3D off-hand weapon Scene directly to this character's left-hand bone (Dual Wield!),
+     * mirrored cleanly so the blade projects forward out of the left thumb.
+     */
+    public void attachWeaponToLeftHand(Scene weaponScene, ModelRegistry3D.ModelEntry weaponEntry) {
+        if (leftHandBone == null || weaponScene == null) return;
+        tmpHandWorld.set(scene.modelInstance.transform).mul(leftHandBone.globalTransform);
+        tmpHandWorld.getTranslation(tmpHandPos);
+        tmpHandWorld.getRotation(tmpHandRot, true);
+
+        float sc = weaponEntry != null ? weaponEntry.normScale() : 1f;
+        weaponScene.modelInstance.transform.idt()
+                .translate(tmpHandPos)
+                .rotate(tmpHandRot)
+                .translate(-0.02f, 0.09f, 0.02f) // center grip inside closed left palm
+                .rotate(Vector3.Z, 90f)          // point weapon shaft (+Y) forward out of left thumb (-X)
+                .rotate(Vector3.Y, 90f)          // align cutting edge along left strike plane
+                .scale(sc, sc, sc);
+    }
+
+    /**
+     * Straps a 3D Shield Scene cleanly to the outer side of the character's left hand/forearm!
+     */
+    public void attachShieldToLeftHand(Scene shieldScene, ModelRegistry3D.ModelEntry shieldEntry) {
+        if (leftHandBone == null || shieldScene == null) return;
+        tmpHandWorld.set(scene.modelInstance.transform).mul(leftHandBone.globalTransform);
+        tmpHandWorld.getTranslation(tmpHandPos);
+        tmpHandWorld.getRotation(tmpHandRot, true);
+
+        float sc = shieldEntry != null ? shieldEntry.normScale() : 1f;
+        shieldScene.modelInstance.transform.idt()
+                .translate(tmpHandPos)
+                .rotate(tmpHandRot)
+                .translate(0.0f, -0.05f, 0.14f)
+                .rotate(Vector3.Y, -90f)
                 .scale(sc, sc, sc);
     }
 
