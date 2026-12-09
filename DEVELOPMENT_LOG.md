@@ -137,3 +137,12 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - **Automated Verification:** Added `SkillCodexAndResonanceTest` (5 integration tests covering gear Focus scaling + graceful over-budget deactivation, behavioral tag supports, contextual Weapon/Armour/Shield Essence Stones, Blood Pact / Arcane Guardian / Phantom Hunter / dual-group Link Resonances, and full save/load + LAN session compatibility).
 - **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **28/28 passing** across 8 test suites, executable JAR repackaged cleanly.
 - **Manual Validation Needed:** Visual verification in-game of `[K]` `SkillCodexOverlay` layout & Focus over-budget indicator, Essence Stone tooltips & Link Resonance activation banners in `[I]`, and live combat feel of Blood Pact / Arcane Guardian / behavioral supports.
+
+## UI & LAN Entry Screens — "J-Path Of Ednaldo" Logo, Character Creation Screen & Interactive LAN Multiplayer Lobby
+- **Implemented:**
+  - Generated custom dark-fantasy artwork under `src/main/resources/assets/textures/ui/`: transparent metallic-gold crest `title_logo_jpoe.png` (**J-PATH OF EDNALDO**), gothic dungeon hall backdrop `bg_lan_lobby.jpg`, and stormy coastal beach backdrop `bg_char_creation.jpg`, wired into `GameAssets`.
+  - Upgraded `LanHostServer` with UDP LAN Beacon broadcaster (`startUdpBeacon`), room `INFO`, and live room `CHAT`/`CHATLOG` commands, and added `LanDiscoveryClient` for automatic UDP room discovery + real TCP `probeDirectIp` ping measurement.
+  - Redesigned `TitleScreen` into the 3-column Character Creation & Selection screen (Classes Disponíveis with Marauder active + upcoming classes, central Marauder stage & local Exiles roster, Local & LAN mode checkboxes Standard/Hardcore/SSF/Trades/Privacy, and Solo 3D / Lobby LAN entry).
+  - Created `LanLobbyScreen` (3-column LAN Multiplayer Lobby: live LAN Chat, UDP discovered rooms table, Room Details & Loot Mode toggle, Host Room / Join Room / Direct IP modal, and top-right Active Player card) wired cleanly into `JpoeGame` and `TwilightStrand3DScreen`.
+- **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **28/28 passing** (including extended `LanSessionAndMultiplayerTest` validating TCP `INFO`, `CHAT`, `CHATLOG`, and `LanDiscoveryClient.probeDirectIp`).
+- **Manual Validation Needed:** Visual inspection of both new entry screens, the J-Path Of Ednaldo crest, Host/Direct-IP LAN modal, and live LAN chat in-game.

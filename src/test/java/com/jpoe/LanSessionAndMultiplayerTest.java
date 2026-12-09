@@ -137,12 +137,27 @@ class LanSessionAndMultiplayerTest {
         assertEquals(2, parsed.get().players());
         assertEquals(4, parsed.get().maxPlayers());
 
-        // Real localhost TCP LAN Host Server handshake & compact snapshot exchange (zero graphics payload!)
-        try (LanHostServer host = new LanHostServer(server, 0)) {
+        // Real localhost TCP LAN Host Server handshake, chat, room info & Direct-IP discovery probe!
+        try (LanHostServer host = new LanHostServer(server, 0);
+             com.jpoe.network.LanDiscoveryClient client = new com.jpoe.network.LanDiscoveryClient(0)) {
             int port = host.getPort();
             String pong = LanHostServer.sendSingleCommand("127.0.0.1", port, "PING", 2000);
             assertNotNull(pong);
             assertTrue(pong.startsWith("PONG|JPOE_LAN_V1|"));
+
+            String info = LanHostServer.sendSingleCommand("127.0.0.1", port, "INFO", 2000);
+            assertNotNull(info);
+            assertTrue(info.startsWith("INFO|Trade & TCP Test|twilight_strand|2|4|"));
+
+            assertEquals("OK", LanHostServer.sendSingleCommand("127.0.0.1", port, "CHAT|ExileA|Bora farmar Hillock!", 2000));
+            String chatLog = LanHostServer.sendSingleCommand("127.0.0.1", port, "CHATLOG", 2000);
+            assertNotNull(chatLog);
+            assertTrue(chatLog.contains("ExileA: Bora farmar Hillock!"));
+
+            var probed = client.probeDirectIp("127.0.0.1", port, 2000);
+            assertTrue(probed.isPresent());
+            assertEquals("Trade & TCP Test", probed.get().beacon().sessionName());
+            assertEquals(1, client.getActiveRooms().size());
 
             String snap = LanHostServer.sendSingleCommand("127.0.0.1", port, "SNAPSHOT", 2000);
             assertNotNull(snap);

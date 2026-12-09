@@ -506,9 +506,12 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
         snapCameraToPlayer();
         AreaDefinition curArea = areaService.getCurrentArea();
+        String lanSuffix = (game.getConnectedLanBanner() != null && !game.getConnectedLanBanner().isBlank())
+                ? ("  [" + game.getConnectedLanBanner() + "]")
+                : "";
         String areaBanner = curArea != null
-                ? (curArea.getName().toUpperCase() + "  (MONSTER LV " + curArea.getMonsterLevel() + ")  —  BOSS: " + curArea.getBossName().toUpperCase())
-                : "3D TWILIGHT STRAND  —  SLAY THE CORPSE FOR YOUR FIRST SKILL GEM";
+                ? (curArea.getName().toUpperCase() + "  (LV " + curArea.getMonsterLevel() + ")  —  BOSS: " + curArea.getBossName().toUpperCase() + lanSuffix)
+                : ("3D TWILIGHT STRAND" + lanSuffix);
         showBanner(areaBanner, 4.6f);
     }
 

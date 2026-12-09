@@ -57,6 +57,9 @@ public class GameAssets implements Disposable {
     private Texture hudBottomOrnateTex;
     private Texture hudTopRightOrnateTex;
     private Texture hudInvCrestTex;
+    private Texture titleLogoTex;
+    private Texture lanLobbyBgTex;
+    private Texture charCreationBgTex;
 
     // Item & Skill icons
     private Texture redGemTex;
@@ -144,6 +147,9 @@ public class GameAssets implements Disposable {
         hudBottomOrnateTex = loadExternalOrFallback("assets/textures/ui/hud_bottom_ornate.png", this::createSolidPixel);
         hudTopRightOrnateTex = loadExternalOrFallback("assets/textures/ui/hud_topright_ornate.png", this::createSolidPixel);
         hudInvCrestTex = loadExternalOrFallback("assets/textures/ui/hud_inv_crest.png", this::createSolidPixel);
+        titleLogoTex = loadExternalOrFallback("assets/textures/ui/title_logo_jpoe.png", this::createSolidPixel);
+        lanLobbyBgTex = loadExternalOrFallback("assets/textures/ui/bg_lan_lobby.jpg", this::createProceduralSandTile);
+        charCreationBgTex = loadExternalOrFallback("assets/textures/ui/bg_char_creation.jpg", this::createProceduralSandTile);
 
         redGemTex = loadExternalOrFallback("assets/textures/icons/icon_gem_red.png", this::createGemTexture);
         greenGemTex = loadExternalOrFallback("assets/textures/icons/icon_gem_green.png", this::createGemTexture);

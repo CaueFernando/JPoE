@@ -7,6 +7,7 @@ import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -21,7 +22,28 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Dark-fantasy Character Creation & Selection entry screen for J-Path Of Ednaldo (JPoE),
+ * supporting seamless entry into Offline Single-Player (3D/2.5D) or the LAN Multiplayer Lobby.
+ */
 public class TitleScreen extends ScreenAdapter {
+
+    private record ClassCard(String name, String subtitle, String description, boolean playable) {}
+
+    private static final List<ClassCard> CLASSES = List.of(
+            new ClassCard("Marauder", "Bárbaro  (Força)",
+                    "Força bruta Karui e vitalidade extrema. Especialista em combate corpo-a-corpo, armas pesadas, armadura e auras.", true),
+            new ClassCard("Ranger", "Caçadora  (Destreza)",
+                    "Em breve: Mestre de arcos, evasão rápida e golpes críticos à distância.", false),
+            new ClassCard("Witch", "Bruxa  (Inteligência)",
+                    "Em breve: Conjuradora elemental, Escudo de Energia e domínio de Focus.", false),
+            new ClassCard("Duelist", "Duelista  (FOR / DES)",
+                    "Em breve: Combate com duas armas (Dual Wield), bloqueio ágil e sangramento.", false),
+            new ClassCard("Templar", "Templário  (FOR / INT)",
+                    "Em breve: Golpes elementais, auras amplificadas e defesa híbrida.", false),
+            new ClassCard("Shadow", "Sombra  (DES / INT)",
+                    "Em breve: Adagas, dano de Caos, esquiva e críticos letais.", false)
+    );
 
     private final JpoeGame game;
     private final SpriteBatch batch;
@@ -29,17 +51,34 @@ public class TitleScreen extends ScreenAdapter {
     private final GlyphLayout layout = new GlyphLayout();
     private float stateTime;
 
-    private Rectangle play3dButton;
-    private Rectangle createNewButton;
-    private Rectangle deleteCharButton;
-    private Rectangle play2dButton;
-    private Rectangle nameInputRect;
-    private final List<Rectangle> charRowRects = new ArrayList<>();
+    // Interactive layout rectangles
+    private final List<Rectangle> classRowRects = new ArrayList<>();
+    private final List<Rectangle> savedRowRects = new ArrayList<>();
+    private Rectangle nameInputRect = new Rectangle();
+    private Rectangle cbStandardRect = new Rectangle();
+    private Rectangle cbHardcoreRect = new Rectangle();
+    private Rectangle cbSsfRect = new Rectangle();
+    private Rectangle privacyToggleRect = new Rectangle();
+    private Rectangle cbTradeRect = new Rectangle();
+    private Rectangle newCharBtnRect = new Rectangle();
+    private Rectangle deleteCharBtnRect = new Rectangle();
+    private Rectangle startSoloBtnRect = new Rectangle();
+    private Rectangle lanLobbyBtnRect = new Rectangle();
+    private Rectangle mode2dBtnRect = new Rectangle();
+    private Rectangle exitBtnRect = new Rectangle();
 
+    // Character & Mode state
     private List<CharacterSaveService.CharacterSummary> savedCharacters = new ArrayList<>();
-    private int selectedCharIndex = -1;
-    private boolean creatingNew = false;
-    private final StringBuilder newCharName = new StringBuilder("Karui");
+    private int selectedClassIndex = 0;
+    private int selectedSavedIndex = -1;
+    private boolean creatingNew = true;
+    private final StringBuilder charNameInput = new StringBuilder("Karui_LAN");
+    private boolean hardcoreMode = false;
+    private boolean ssfMode = false;
+    private boolean lanVisible = true;
+    private boolean lanTradingEnabled = true;
+    private String noticeText = "";
+    private float noticeTimer = 0f;
     private Optional<RunRecord> bestRun = Optional.empty();
 
     public TitleScreen(JpoeGame game) {
@@ -52,14 +91,19 @@ public class TitleScreen extends ScreenAdapter {
     private void refreshSavedCharacters() {
         savedCharacters = new ArrayList<>(game.getCharacterSaveService().listSavedCharacters());
         if (savedCharacters.isEmpty()) {
-            selectedCharIndex = -1;
+            selectedSavedIndex = -1;
             creatingNew = true;
         } else {
-            if (selectedCharIndex < 0 || selectedCharIndex >= savedCharacters.size()) {
-                selectedCharIndex = 0;
+            if (selectedSavedIndex < 0 || selectedSavedIndex >= savedCharacters.size()) {
+                selectedSavedIndex = 0;
             }
             creatingNew = false;
         }
+    }
+
+    private void showNotice(String msg) {
+        this.noticeText = msg;
+        this.noticeTimer = 3.2f;
     }
 
     @Override
@@ -74,14 +118,14 @@ public class TitleScreen extends ScreenAdapter {
             public boolean keyTyped(char character) {
                 if (!creatingNew) return false;
                 if (character == '\b') {
-                    if (!newCharName.isEmpty()) {
-                        newCharName.deleteCharAt(newCharName.length() - 1);
+                    if (!charNameInput.isEmpty()) {
+                        charNameInput.deleteCharAt(charNameInput.length() - 1);
                     }
                     return true;
                 }
-                if ((Character.isLetterOrDigit(character) || character == ' ' || character == '_' || character == '-')
-                        && newCharName.length() < 18) {
-                    newCharName.append(character);
+                if ((Character.isLetterOrDigit(character) || character == '_' || character == '-' || character == ' ')
+                        && charNameInput.length() < 18) {
+                    charNameInput.append(character);
                     return true;
                 }
                 return false;
@@ -102,79 +146,18 @@ public class TitleScreen extends ScreenAdapter {
     @Override
     public void render(float delta) {
         stateTime += delta;
+        if (noticeTimer > 0f) noticeTimer = Math.max(0f, noticeTimer - delta);
+
         float sw = Gdx.graphics.getWidth();
         float sh = Gdx.graphics.getHeight();
-
-        float panelW = 660f;
-        float panelH = 224f;
-        float panelX = sw * 0.5f - panelW * 0.5f;
-        float panelY = sh * 0.34f;
-
-        // Character row hitboxes (left column of roster panel)
-        charRowRects.clear();
-        float listX = panelX + 16f;
-        float listW = 304f;
-        float rowH = 34f;
-        float rowStartTop = panelY + panelH - 42f;
-        int visibleRows = Math.min(4, savedCharacters.size());
-        for (int i = 0; i < visibleRows; i++) {
-            charRowRects.add(new Rectangle(listX, rowStartTop - (i + 1) * rowH - i * 6f, listW, rowH));
-        }
-
-        // Right column: Character Creation / Selected Exile actions
-        float rightX = panelX + 338f;
-        float rightW = panelW - 354f;
-        nameInputRect = new Rectangle(rightX, panelY + panelH - 102f, rightW, 34f);
-        createNewButton = new Rectangle(rightX, panelY + 18f, rightW - 92f, 34f);
-        deleteCharButton = new Rectangle(rightX + rightW - 84f, panelY + 18f, 84f, 34f);
-
-        play3dButton = new Rectangle(sw * 0.5f - 210f, sh * 0.22f, 420f, 54f);
-        play2dButton = new Rectangle(sw * 0.5f - 155f, sh * 0.135f, 310f, 40f);
+        computeLayout(sw, sh);
 
         float mx = Gdx.input.getX();
         float my = sh - Gdx.input.getY();
-        boolean hovered3d = play3dButton.contains(mx, my);
-        boolean hovered2d = play2dButton.contains(mx, my);
-        boolean hoveredNew = createNewButton.contains(mx, my);
-        boolean hoveredDel = deleteCharButton.contains(mx, my) && selectedCharIndex >= 0 && selectedCharIndex < savedCharacters.size();
 
-        if (Gdx.input.justTouched()) {
-            for (int i = 0; i < charRowRects.size(); i++) {
-                if (charRowRects.get(i).contains(mx, my)) {
-                    selectedCharIndex = i;
-                    creatingNew = false;
-                    game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
-                }
-            }
-            if (nameInputRect.contains(mx, my) || hoveredNew) {
-                creatingNew = true;
-                selectedCharIndex = -1;
-                game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
-            } else if (hoveredDel) {
-                var target = savedCharacters.get(selectedCharIndex);
-                game.getCharacterSaveService().deleteCharacter(target.characterId());
-                game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
-                refreshSavedCharacters();
-            } else if (hovered3d) {
-                launchSelectedOrNew3D();
-                return;
-            } else if (hovered2d) {
-                game.getAssets().getSounds().play(game.getAssets().getSounds().getGateOpen(), 0.5f);
-                game.startTwilightStrand();
-                return;
-            }
-        }
+        handleInput(mx, my);
 
-        if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
-            launchSelectedOrNew3D();
-            return;
-        }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-            Gdx.app.exit();
-            return;
-        }
-
-        Gdx.gl.glClearColor(0.03f, 0.035f, 0.045f, 1f);
+        Gdx.gl.glClearColor(0.025f, 0.028f, 0.036f, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
 
         uiCam.update();
@@ -182,154 +165,522 @@ public class TitleScreen extends ScreenAdapter {
         batch.begin();
 
         GameAssets assets = game.getAssets();
-        BitmapFont small = assets.getSmallFont();
-        BitmapFont ui = assets.getUiFont();
-
-        // Atmospheric stormy sand backdrop
-        batch.setColor(0.24f, 0.23f, 0.25f, 1f);
-        float tile = 256f;
-        for (float y = 0; y < sh + tile; y += tile) {
-            for (float x = 0; x < sw + tile; x += tile) {
-                batch.draw(assets.getSandTileTex(), x, y, tile, tile);
-            }
-        }
-
-        // Dark moody vignette & torchlight center glow
-        batch.setColor(0.02f, 0.025f, 0.035f, 0.74f);
-        batch.draw(assets.getWhitePixel(), 0, 0, sw, sh);
-
-        batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
-        float pulse = 0.85f + 0.15f * MathUtils.sin(stateTime * 2.4f);
-        batch.setColor(0.75f, 0.34f, 0.12f, 0.28f * pulse);
-        batch.draw(assets.getSoftGlowTex(), sw * 0.5f - 420f, sh * 0.52f - 320f, 840f, 640f);
-        batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
-
-        // Marauder & Hillock silhouettes flanking the title
-        batch.setColor(0.85f, 0.82f, 0.78f, 0.90f);
-        batch.draw(assets.getMarauderTex(), sw * 0.11f - 70f, sh * 0.24f, 140f, 215f,
-                0, 0, assets.getMarauderTex().getWidth(), assets.getMarauderTex().getHeight(), true, false);
-        batch.setColor(0.78f, 0.68f, 0.64f, 0.84f);
-        batch.draw(assets.getHillockTex(), sw * 0.88f - 105f, sh * 0.23f, 210f, 230f,
-                0, 0, assets.getHillockTex().getWidth(), assets.getHillockTex().getHeight(), true, false);
-
-        // Diagonal rain streaks
-        batch.setColor(0.72f, 0.80f, 0.90f, 0.20f);
-        for (int i = 0; i < 95; i++) {
-            float rx = ((i * 97f - stateTime * 190f) % (sw + 200f) + (sw + 200f)) % (sw + 200f) - 100f;
-            float ry = ((i * 131f - stateTime * 680f) % (sh + 100f) + (sh + 100f)) % (sh + 100f);
-            batch.draw(assets.getWhitePixel(), rx, ry, 0, 0, 1.5f, 26f, 1f, 1f, -14f, 0, 0, 2, 2, false, false);
-        }
-
-        // Title & Subtitle
-        drawCentered(assets.getTitleFont(), "JPoE", sw * 0.5f, sh * 0.84f, new Color(0.92f, 0.76f, 0.44f, 1f));
-        drawCentered(assets.getHeadingFont(), "THE TWILIGHT STRAND  —  OFFLINE & LAN ARPG", sw * 0.5f, sh * 0.74f, new Color(0.86f, 0.82f, 0.74f, 1f));
-        drawCentered(small, "649-Node Passive Tree  |  Dual Wield 3D  |  Flat-Mana Auras  |  Corruption Stone  |  Local Character Persistence",
-                sw * 0.5f, sh * 0.68f, new Color(0.70f, 0.68f, 0.62f, 1f));
-
-        // Character Selection & Creation Dark-Fantasy Panel
-        drawBox(assets, panelX, panelY, panelW, panelH,
-                new Color(0.055f, 0.052f, 0.058f, 0.92f), new Color(0.60f, 0.48f, 0.28f, 0.94f));
-
-        // Left Column: Saved Exiles Roster
-        ui.setColor(0.92f, 0.78f, 0.46f, 1f);
-        ui.draw(batch, "SAVED EXILES (" + savedCharacters.size() + ")", listX, panelY + panelH - 14f);
-
-        if (savedCharacters.isEmpty()) {
-            small.setColor(0.62f, 0.58f, 0.54f, 1f);
-            small.draw(batch, "No saved Exiles yet.", listX + 6f, panelY + panelH - 64f);
-            small.draw(batch, "Create a Marauder on the right!", listX + 6f, panelY + panelH - 86f);
-        } else {
-            for (int i = 0; i < charRowRects.size(); i++) {
-                var cs = savedCharacters.get(i);
-                Rectangle r = charRowRects.get(i);
-                boolean sel = (!creatingNew && i == selectedCharIndex);
-                boolean hov = r.contains(mx, my);
-                Color bg = sel ? new Color(0.24f, 0.16f, 0.08f, 0.96f)
-                        : (hov ? new Color(0.13f, 0.12f, 0.14f, 0.94f) : new Color(0.08f, 0.075f, 0.085f, 0.92f));
-                Color border = sel ? new Color(1f, 0.84f, 0.42f, 1f) : new Color(0.42f, 0.36f, 0.25f, 0.85f);
-                drawBox(assets, r.x, r.y, r.width, r.height, bg, border);
-                small.setColor(sel ? new Color(1f, 0.94f, 0.72f, 1f) : Color.WHITE);
-                small.draw(batch, cs.name() + "  (Lv " + cs.level() + " " + cs.characterClass().getDisplayName() + ")", r.x + 10f, r.y + 22f);
-            }
-        }
-
-        // Vertical bronze divider
-        batch.setColor(0.46f, 0.38f, 0.24f, 0.75f);
-        batch.draw(assets.getWhitePixel(), panelX + 328f, panelY + 14f, 1.5f, panelH - 28f);
-        batch.setColor(Color.WHITE);
-
-        // Right Column: Create New Marauder + Controls
-        ui.setColor(0.92f, 0.78f, 0.46f, 1f);
-        ui.draw(batch, creatingNew ? "CREATE NEW MARAUDER" : "CHARACTER DETAILS", rightX, panelY + panelH - 14f);
-
-        small.setColor(0.78f, 0.75f, 0.68f, 1f);
-        small.draw(batch, "Class: MARAUDER (Karui Strength)", rightX, panelY + panelH - 46f);
-
-        // Name Input Box
-        Color inBg = creatingNew ? new Color(0.14f, 0.12f, 0.10f, 0.98f) : new Color(0.08f, 0.075f, 0.085f, 0.92f);
-        Color inBorder = creatingNew ? new Color(0.96f, 0.80f, 0.40f, 1f) : new Color(0.42f, 0.36f, 0.25f, 0.85f);
-        drawBox(assets, nameInputRect.x, nameInputRect.y, nameInputRect.width, nameInputRect.height, inBg, inBorder);
-        String cursor = (creatingNew && ((int) (stateTime * 2f) % 2 == 0)) ? "_" : "";
-        String shownName = creatingNew
-                ? (newCharName.toString() + cursor)
-                : (selectedCharIndex >= 0 && selectedCharIndex < savedCharacters.size()
-                    ? savedCharacters.get(selectedCharIndex).name() + "  [" + savedCharacters.get(selectedCharIndex).currentAreaId() + "]"
-                    : newCharName.toString());
-        small.setColor(Color.WHITE);
-        small.draw(batch, "Name: " + shownName, nameInputRect.x + 10f, nameInputRect.y + 22f);
-
-        // Keybind summary inside right panel
-        small.setColor(0.72f, 0.78f, 0.86f, 0.95f);
-        small.draw(batch, "[I] 12x5 Gear/Sockets  |  [C] Stats & Auras", rightX, panelY + 98f);
-        small.draw(batch, "[P] 649-Node Tree  |  [M] Areas  |  [F5] Save", rightX, panelY + 76f);
-
-        // "+ NEW MARAUDER" & "DELETE" buttons
-        drawBox(assets, createNewButton.x, createNewButton.y, createNewButton.width, createNewButton.height,
-                hoveredNew || creatingNew ? new Color(0.24f, 0.17f, 0.08f, 0.96f) : new Color(0.11f, 0.10f, 0.11f, 0.94f),
-                hoveredNew || creatingNew ? new Color(0.96f, 0.82f, 0.42f, 1f) : new Color(0.48f, 0.40f, 0.26f, 0.9f));
-        drawCentered(small, "+ NEW MARAUDER", createNewButton.x + createNewButton.width * 0.5f, createNewButton.y + 22f, Color.WHITE);
-
-        boolean canDel = selectedCharIndex >= 0 && selectedCharIndex < savedCharacters.size();
-        drawBox(assets, deleteCharButton.x, deleteCharButton.y, deleteCharButton.width, deleteCharButton.height,
-                hoveredDel ? new Color(0.36f, 0.10f, 0.10f, 0.96f) : new Color(0.14f, 0.07f, 0.07f, canDel ? 0.94f : 0.45f),
-                hoveredDel ? new Color(1f, 0.45f, 0.42f, 1f) : new Color(0.55f, 0.25f, 0.22f, canDel ? 0.9f : 0.45f));
-        drawCentered(small, "DELETE", deleteCharButton.x + deleteCharButton.width * 0.5f, deleteCharButton.y + 22f,
-                canDel ? new Color(1f, 0.76f, 0.72f, 1f) : new Color(0.5f, 0.42f, 0.42f, 0.7f));
-
-        // Primary Button: Continue Selected Exile OR Create & Enter Wraeclast (3D PBR)
-        String mainLabel = (!creatingNew && selectedCharIndex >= 0 && selectedCharIndex < savedCharacters.size())
-                ? ("CONTINUE  " + savedCharacters.get(selectedCharIndex).name().toUpperCase() + "  (3D PBR)")
-                : "CREATE & ENTER WRAECLAST (3D PBR)";
-        Color btn3dBg = hovered3d ? new Color(0.34f, 0.14f, 0.08f, 0.96f) : new Color(0.18f, 0.09f, 0.06f, 0.94f);
-        Color btn3dBorder = hovered3d ? new Color(1f, 0.88f, 0.48f, 1f) : new Color(0.80f, 0.64f, 0.36f, 1f);
-        drawBox(assets, play3dButton.x, play3dButton.y, play3dButton.width, play3dButton.height, btn3dBg, btn3dBorder);
-        drawCentered(assets.getHeadingFont(), mainLabel, sw * 0.5f, play3dButton.y + 36f,
-                hovered3d ? Color.WHITE : new Color(0.98f, 0.88f, 0.64f, 1f));
-
-        // Secondary Button: 2.5D Sprite Mode
-        Color btn2dBg = hovered2d ? new Color(0.18f, 0.17f, 0.15f, 0.96f) : new Color(0.09f, 0.085f, 0.085f, 0.92f);
-        Color btn2dBorder = hovered2d ? new Color(0.92f, 0.84f, 0.64f, 1f) : new Color(0.50f, 0.44f, 0.34f, 0.9f);
-        drawBox(assets, play2dButton.x, play2dButton.y, play2dButton.width, play2dButton.height, btn2dBg, btn2dBorder);
-        drawCentered(ui, "PLAY 2.5D SPRITE MODE", sw * 0.5f, play2dButton.y + 27f,
-                hovered2d ? Color.WHITE : new Color(0.82f, 0.78f, 0.70f, 1f));
-
-        // Personal best record
-        bestRun.ifPresent(rec -> drawCentered(small,
-                String.format("Personal Best Clear: %.1fs  |  Kills: %d  |  Level: %d",
-                        rec.durationSeconds(), rec.kills(), rec.playerLevel()),
-                sw * 0.5f, play2dButton.y - 18f, new Color(0.78f, 0.74f, 0.54f, 0.95f)));
+        renderBackdrop(assets, sw, sh);
+        renderTopLogo(assets, sw, sh);
+        renderLeftClassesPanel(assets, sw, sh, mx, my);
+        renderCenterStageAndRoster(assets, sw, sh, mx, my);
+        renderRightConfigPanel(assets, sw, sh, mx, my);
+        renderBottomButtons(assets, sw, sh, mx, my);
 
         batch.end();
     }
 
-    private void launchSelectedOrNew3D() {
-        game.getAssets().getSounds().play(game.getAssets().getSounds().getGateOpen(), 0.5f);
-        if (!creatingNew && selectedCharIndex >= 0 && selectedCharIndex < savedCharacters.size()) {
-            game.loadAndStartCharacter3D(savedCharacters.get(selectedCharIndex).characterId());
-        } else {
-            String name = newCharName.toString().trim();
-            game.startNewCharacter3D(name.isEmpty() ? "Marauder" : name);
+    private void computeLayout(float sw, float sh) {
+        float sideMargin = Math.max(22f, sw * 0.025f);
+        float sideW = Math.min(340f, sw * 0.245f);
+        float panelBottom = 104f;
+        float panelTop = sh - 152f;
+        float panelH = Math.max(420f, panelTop - panelBottom);
+
+        // Left: Classes list hitboxes
+        classRowRects.clear();
+        float lx = sideMargin + 14f;
+        float rowW = sideW - 28f;
+        float rowH = 48f;
+        float startY = panelBottom + panelH - 54f;
+        for (int i = 0; i < CLASSES.size(); i++) {
+            classRowRects.add(new Rectangle(lx, startY - (i + 1) * rowH - i * 8f, rowW, rowH));
         }
+
+        // Center bottom: Saved Exiles roster (compact 3-slot strip below hero showcase)
+        savedRowRects.clear();
+        float centerX = sideMargin + sideW + 22f;
+        float centerW = sw - 2f * (sideMargin + sideW + 22f);
+        float rosterW = Math.min(480f, Math.max(300f, centerW - 12f));
+        float rosterX = sw * 0.5f - rosterW * 0.5f;
+        float rosterBaseY = panelBottom + 48f;
+        int visibleSaved = Math.min(3, savedCharacters.size());
+        for (int i = 0; i < visibleSaved; i++) {
+            savedRowRects.add(new Rectangle(rosterX + 10f, rosterBaseY + 86f - i * 34f, rosterW - 20f, 30f));
+        }
+        newCharBtnRect.set(rosterX + 10f, panelBottom + 8f, rosterW * 0.62f - 14f, 32f);
+        deleteCharBtnRect.set(rosterX + rosterW * 0.62f + 4f, panelBottom + 8f, rosterW * 0.38f - 14f, 32f);
+
+        // Right: Character Local/LAN Configuration hitboxes
+        float rx = sw - sideMargin - sideW + 16f;
+        float rw = sideW - 32f;
+        float ryTop = panelBottom + panelH - 54f;
+        nameInputRect.set(rx, ryTop - 52f, rw, 36f);
+        cbStandardRect.set(rx, ryTop - 102f, rw, 28f);
+        cbHardcoreRect.set(rx, ryTop - 134f, rw, 28f);
+        cbSsfRect.set(rx, ryTop - 166f, rw, 28f);
+        privacyToggleRect.set(rx, ryTop - 228f, rw, 34f);
+        cbTradeRect.set(rx, ryTop - 270f, rw, 28f);
+
+        // Bottom primary action bar
+        float btnY = 28f;
+        float mainW = 290f;
+        float lanW = 270f;
+        float smallW = 122f;
+        float gap = 14f;
+        float totalW = mainW + lanW + smallW * 2f + gap * 3f;
+        float bx = sw * 0.5f - totalW * 0.5f;
+        startSoloBtnRect.set(bx, btnY, mainW, 54f);
+        lanLobbyBtnRect.set(bx + mainW + gap, btnY, lanW, 54f);
+        mode2dBtnRect.set(bx + mainW + lanW + gap * 2f, btnY + 7f, smallW, 40f);
+        exitBtnRect.set(bx + mainW + lanW + smallW + gap * 3f, btnY + 7f, smallW, 40f);
+    }
+
+    private void handleInput(float mx, float my) {
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
+            Gdx.app.exit();
+            return;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
+            launchSolo3D();
+            return;
+        }
+        if (!Gdx.input.justTouched()) return;
+
+        // Left: Class selection
+        for (int i = 0; i < classRowRects.size(); i++) {
+            if (classRowRects.get(i).contains(mx, my)) {
+                selectedClassIndex = i;
+                game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
+                if (!CLASSES.get(i).playable()) {
+                    showNotice(CLASSES.get(i).name() + " chega em breve! Marauder está pronto para jogar.");
+                }
+                return;
+            }
+        }
+
+        // Center: Saved Exiles list
+        for (int i = 0; i < savedRowRects.size(); i++) {
+            if (savedRowRects.get(i).contains(mx, my)) {
+                selectedSavedIndex = i;
+                creatingNew = false;
+                game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
+                return;
+            }
+        }
+        if (newCharBtnRect.contains(mx, my) || nameInputRect.contains(mx, my)) {
+            creatingNew = true;
+            selectedSavedIndex = -1;
+            game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
+            return;
+        }
+        if (deleteCharBtnRect.contains(mx, my) && !creatingNew && selectedSavedIndex >= 0 && selectedSavedIndex < savedCharacters.size()) {
+            var target = savedCharacters.get(selectedSavedIndex);
+            game.getCharacterSaveService().deleteCharacter(target.characterId());
+            game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
+            showNotice("Exilado '" + target.name() + "' removido.");
+            refreshSavedCharacters();
+            return;
+        }
+
+        // Right: Mode checkboxes
+        if (cbStandardRect.contains(mx, my)) {
+            hardcoreMode = false;
+            ssfMode = false;
+            lanTradingEnabled = true;
+            game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.4f);
+            return;
+        }
+        if (cbHardcoreRect.contains(mx, my)) {
+            hardcoreMode = !hardcoreMode;
+            game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.4f);
+            return;
+        }
+        if (cbSsfRect.contains(mx, my)) {
+            ssfMode = !ssfMode;
+            if (ssfMode) lanTradingEnabled = false;
+            game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.4f);
+            return;
+        }
+        if (privacyToggleRect.contains(mx, my)) {
+            lanVisible = !lanVisible;
+            game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.4f);
+            return;
+        }
+        if (cbTradeRect.contains(mx, my) && !ssfMode) {
+            lanTradingEnabled = !lanTradingEnabled;
+            game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.4f);
+            return;
+        }
+
+        // Bottom actions
+        if (startSoloBtnRect.contains(mx, my)) {
+            launchSolo3D();
+        } else if (lanLobbyBtnRect.contains(mx, my)) {
+            launchLanLobby();
+        } else if (mode2dBtnRect.contains(mx, my)) {
+            game.getAssets().getSounds().play(game.getAssets().getSounds().getGateOpen(), 0.5f);
+            game.startTwilightStrand();
+        } else if (exitBtnRect.contains(mx, my)) {
+            Gdx.app.exit();
+        }
+    }
+
+    private void launchSolo3D() {
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getGateOpen(), 0.55f);
+        game.configureCharacterMode(hardcoreMode, ssfMode, lanTradingEnabled);
+        if (!creatingNew && selectedSavedIndex >= 0 && selectedSavedIndex < savedCharacters.size()) {
+            game.loadAndStartCharacter3D(savedCharacters.get(selectedSavedIndex).characterId());
+        } else {
+            String name = charNameInput.toString().trim();
+            game.startNewCharacter3D(name.isEmpty() ? "Karui" : name);
+        }
+    }
+
+    private void launchLanLobby() {
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getGateOpen(), 0.55f);
+        String savedId = (!creatingNew && selectedSavedIndex >= 0 && selectedSavedIndex < savedCharacters.size())
+                ? savedCharacters.get(selectedSavedIndex).characterId()
+                : null;
+        String name = charNameInput.toString().trim();
+        game.openLanLobby(savedId, name.isEmpty() ? "Karui_LAN" : name, hardcoreMode, ssfMode, lanTradingEnabled);
+    }
+
+    private void renderBackdrop(GameAssets assets, float sw, float sh) {
+        Texture bg = assets.getCharCreationBgTex();
+        batch.setColor(0.94f, 0.92f, 0.90f, 1f);
+        drawCover(bg, sw, sh);
+
+        // Subtle dark atmospheric scrim so panels & logo pop crisply
+        batch.setColor(0.02f, 0.025f, 0.035f, 0.34f);
+        batch.draw(assets.getWhitePixel(), 0, 0, sw, sh);
+
+        // Warm flickering campfire aura
+        batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
+        float flicker = 0.85f + 0.15f * MathUtils.sin(stateTime * 6.2f) * MathUtils.cos(stateTime * 2.9f);
+        batch.setColor(1.0f, 0.46f, 0.14f, 0.26f * flicker);
+        batch.draw(assets.getSoftGlowTex(), sw * 0.52f - 240f, sh * 0.14f - 140f, 480f, 340f);
+        batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
+
+        // Animated coastal storm rain
+        batch.setColor(0.75f, 0.84f, 0.94f, 0.16f);
+        for (int i = 0; i < 80; i++) {
+            float rx = ((i * 107f - stateTime * 210f) % (sw + 200f) + (sw + 200f)) % (sw + 200f) - 100f;
+            float ry = ((i * 149f - stateTime * 720f) % (sh + 100f) + (sh + 100f)) % (sh + 100f);
+            batch.draw(assets.getWhitePixel(), rx, ry, 0, 0, 1.3f, 24f, 1f, 1f, -14f, 0, 0, 2, 2, false, false);
+        }
+        batch.setColor(Color.WHITE);
+    }
+
+    private void renderTopLogo(GameAssets assets, float sw, float sh) {
+        Texture logo = assets.getTitleLogoTex();
+        float logoH = Math.min(138f, sh * 0.165f);
+        float aspect = (float) logo.getWidth() / Math.max(1, logo.getHeight());
+        float logoW = logoH * aspect;
+        batch.setColor(Color.WHITE);
+        batch.draw(logo, sw * 0.5f - logoW * 0.5f, sh - logoH - 6f, logoW, logoH);
+
+        // Gothic engraved subtitle ribbon
+        float ribW = 470f;
+        float ribH = 26f;
+        float ribX = sw * 0.5f - ribW * 0.5f;
+        float ribY = sh - logoH - 28f;
+        drawBox(assets, ribX, ribY, ribW, ribH,
+                new Color(0.055f, 0.048f, 0.042f, 0.92f), new Color(0.68f, 0.54f, 0.28f, 0.95f));
+        drawCentered(assets.getSmallFont(),
+                "CRIAÇÃO & SELEÇÃO DE PERSONAGEM  —  SOLO & LAN MULTIPLAYER",
+                sw * 0.5f, ribY + 18f, new Color(0.95f, 0.84f, 0.56f, 1f));
+    }
+
+    private void renderLeftClassesPanel(GameAssets assets, float sw, float sh, float mx, float my) {
+        float sideMargin = Math.max(22f, sw * 0.025f);
+        float sideW = Math.min(340f, sw * 0.245f);
+        float panelBottom = 104f;
+        float panelH = Math.max(420f, sh - 152f - panelBottom);
+
+        drawPanelFrame(assets, sideMargin, panelBottom, sideW, panelH, "CLASSES DISPONÍVEIS");
+
+        BitmapFont ui = assets.getUiFont();
+        BitmapFont small = assets.getSmallFont();
+
+        for (int i = 0; i < CLASSES.size(); i++) {
+            ClassCard cc = CLASSES.get(i);
+            Rectangle r = classRowRects.get(i);
+            boolean sel = (i == selectedClassIndex);
+            boolean hov = r.contains(mx, my);
+
+            Color bg = sel ? new Color(0.28f, 0.16f, 0.06f, 0.95f)
+                    : (hov ? new Color(0.14f, 0.12f, 0.11f, 0.92f) : new Color(0.07f, 0.065f, 0.068f, 0.90f));
+            Color border = sel ? new Color(1.0f, 0.82f, 0.36f, 1f)
+                    : (cc.playable() ? new Color(0.55f, 0.44f, 0.26f, 0.92f) : new Color(0.32f, 0.28f, 0.24f, 0.72f));
+            drawBox(assets, r.x, r.y, r.width, r.height, bg, border);
+
+            // Small class emblem square
+            Texture icon = (i == 0) ? assets.getIconAxeTex()
+                    : (i == 1 ? assets.getGreenGemTex()
+                    : (i == 2 ? assets.getBlueGemTex() : assets.getIconSwordTex()));
+            drawBox(assets, r.x + 6f, r.y + 6f, 36f, 36f, new Color(0.04f, 0.04f, 0.05f, 1f), border);
+            batch.setColor(cc.playable() ? Color.WHITE : new Color(0.55f, 0.55f, 0.58f, 0.75f));
+            batch.draw(icon, r.x + 9f, r.y + 9f, 30f, 30f);
+            batch.setColor(Color.WHITE);
+
+            ui.setColor(sel ? new Color(1f, 0.92f, 0.62f, 1f) : (cc.playable() ? Color.WHITE : new Color(0.68f, 0.66f, 0.62f, 0.88f)));
+            ui.draw(batch, cc.name(), r.x + 50f, r.y + 39f);
+
+            small.setColor(cc.playable() ? new Color(0.82f, 0.76f, 0.62f, 1f) : new Color(0.58f, 0.56f, 0.54f, 0.85f));
+            small.draw(batch, cc.subtitle(), r.x + 50f, r.y + 18f);
+
+            // Status pill on right edge
+            String badge = cc.playable() ? "ATIVO" : "BREVE";
+            small.setColor(cc.playable() ? new Color(0.38f, 0.95f, 0.54f, 1f) : new Color(0.62f, 0.58f, 0.52f, 0.85f));
+            layout.setText(small, badge);
+            small.draw(batch, badge, r.x + r.width - layout.width - 10f, r.y + 29f);
+        }
+
+        // Selected class description box at bottom of left panel
+        ClassCard chosen = CLASSES.get(selectedClassIndex);
+        float descY = panelBottom + 14f;
+        float descH = Math.max(76f, classRowRects.get(classRowRects.size() - 1).y - descY - 12f);
+        drawBox(assets, sideMargin + 14f, descY, sideW - 28f, descH,
+                new Color(0.045f, 0.042f, 0.045f, 0.92f), new Color(0.45f, 0.36f, 0.22f, 0.85f));
+        small.setColor(0.95f, 0.82f, 0.46f, 1f);
+        small.draw(batch, chosen.name().toUpperCase() + (chosen.playable() ? "  —  PRONTO" : "  —  FUTURO"),
+                sideMargin + 22f, descY + descH - 10f);
+        drawWrappedText(small, chosen.description(), sideMargin + 22f, descY + descH - 30f, sideW - 44f,
+                new Color(0.82f, 0.80f, 0.74f, 0.95f));
+    }
+
+    private void renderCenterStageAndRoster(GameAssets assets, float sw, float sh, float mx, float my) {
+        float sideMargin = Math.max(22f, sw * 0.025f);
+        float sideW = Math.min(340f, sw * 0.245f);
+        float panelBottom = 104f;
+        float centerW = sw - 2f * (sideMargin + sideW + 22f);
+
+        // Hero Marauder standing on the beach stage
+        Texture heroTex = assets.getMarauderTex();
+        float heroH = Math.min(280f, sh * 0.33f);
+        float heroW = heroH * ((float) heroTex.getWidth() / Math.max(1, heroTex.getHeight()));
+        float heroX = sw * 0.5f - heroW * 0.5f;
+        float heroY = panelBottom + 178f;
+
+        batch.setColor(0f, 0f, 0f, 0.45f);
+        batch.draw(assets.getShadowEllipseTex(), sw * 0.5f - heroW * 0.48f, heroY - 12f, heroW * 0.96f, 34f);
+        batch.setColor(1f, 0.96f, 0.92f, 0.98f);
+        batch.draw(heroTex, heroX, heroY, heroW, heroH);
+        batch.setColor(Color.WHITE);
+
+        // Active Exile nameplate above hero
+        String activeName = (!creatingNew && selectedSavedIndex >= 0 && selectedSavedIndex < savedCharacters.size())
+                ? savedCharacters.get(selectedSavedIndex).name() + "  (Lv " + savedCharacters.get(selectedSavedIndex).level() + " Marauder)"
+                : ((charNameInput.isEmpty() ? "Novo Exilado" : charNameInput.toString()) + "  (Lv 1 Marauder)");
+        drawCentered(assets.getUiFont(), activeName, sw * 0.5f, heroY + heroH + 22f, new Color(0.98f, 0.88f, 0.62f, 1f));
+
+        // Compact Saved Exiles Roster Panel right below hero feet
+        float rosterW = Math.min(480f, Math.max(300f, centerW - 12f));
+        float rosterX = sw * 0.5f - rosterW * 0.5f;
+        float rosterH = 166f;
+        drawPanelFrame(assets, rosterX, panelBottom, rosterW, rosterH,
+                "EXILADOS SALVOS LOCALMENTE (" + savedCharacters.size() + ")");
+
+        BitmapFont small = assets.getSmallFont();
+        if (savedCharacters.isEmpty()) {
+            drawCentered(small, "Nenhum personagem salvo ainda. Digite seu nome à direita!",
+                    sw * 0.5f, panelBottom + 104f, new Color(0.74f, 0.72f, 0.66f, 1f));
+        } else {
+            for (int i = 0; i < savedRowRects.size(); i++) {
+                var cs = savedCharacters.get(i);
+                Rectangle r = savedRowRects.get(i);
+                boolean sel = !creatingNew && i == selectedSavedIndex;
+                boolean hov = r.contains(mx, my);
+                drawBox(assets, r.x, r.y, r.width, r.height,
+                        sel ? new Color(0.28f, 0.17f, 0.06f, 0.96f) : (hov ? new Color(0.14f, 0.13f, 0.14f, 0.92f) : new Color(0.07f, 0.068f, 0.075f, 0.90f)),
+                        sel ? new Color(1f, 0.84f, 0.38f, 1f) : new Color(0.42f, 0.35f, 0.24f, 0.85f));
+                small.setColor(sel ? new Color(1f, 0.95f, 0.74f, 1f) : Color.WHITE);
+                small.draw(batch, cs.name() + "  —  Lv " + cs.level() + " " + cs.characterClass().getDisplayName()
+                        + "  [" + cs.currentAreaId() + "]", r.x + 10f, r.y + 20f);
+            }
+        }
+
+        // "+ NOVO EXILADO" & "DELETAR" buttons
+        boolean hovNew = newCharBtnRect.contains(mx, my);
+        drawBox(assets, newCharBtnRect.x, newCharBtnRect.y, newCharBtnRect.width, newCharBtnRect.height,
+                creatingNew || hovNew ? new Color(0.26f, 0.18f, 0.07f, 0.96f) : new Color(0.10f, 0.09f, 0.10f, 0.94f),
+                creatingNew || hovNew ? new Color(0.98f, 0.82f, 0.40f, 1f) : new Color(0.48f, 0.40f, 0.26f, 0.90f));
+        drawCentered(small, "+ CRIAR NOVO EXILADO", newCharBtnRect.x + newCharBtnRect.width * 0.5f, newCharBtnRect.y + 21f, Color.WHITE);
+
+        boolean canDel = !creatingNew && selectedSavedIndex >= 0 && selectedSavedIndex < savedCharacters.size();
+        boolean hovDel = canDel && deleteCharBtnRect.contains(mx, my);
+        drawBox(assets, deleteCharBtnRect.x, deleteCharBtnRect.y, deleteCharBtnRect.width, deleteCharBtnRect.height,
+                hovDel ? new Color(0.40f, 0.10f, 0.10f, 0.96f) : new Color(0.15f, 0.07f, 0.07f, canDel ? 0.92f : 0.45f),
+                hovDel ? new Color(1f, 0.46f, 0.42f, 1f) : new Color(0.55f, 0.26f, 0.24f, canDel ? 0.90f : 0.45f));
+        drawCentered(small, "DELETAR", deleteCharBtnRect.x + deleteCharBtnRect.width * 0.5f, deleteCharBtnRect.y + 21f,
+                canDel ? new Color(1f, 0.78f, 0.74f, 1f) : new Color(0.50f, 0.44f, 0.44f, 0.7f));
+
+        if (noticeTimer > 0f && !noticeText.isEmpty()) {
+            drawCentered(small, noticeText, sw * 0.5f, panelBottom + rosterH + 18f, new Color(1f, 0.86f, 0.42f, 1f));
+        }
+    }
+
+    private void renderRightConfigPanel(GameAssets assets, float sw, float sh, float mx, float my) {
+        float sideMargin = Math.max(22f, sw * 0.025f);
+        float sideW = Math.min(340f, sw * 0.245f);
+        float panelBottom = 104f;
+        float panelH = Math.max(420f, sh - 152f - panelBottom);
+        float panelX = sw - sideMargin - sideW;
+
+        drawPanelFrame(assets, panelX, panelBottom, sideW, panelH, "CONFIGURAÇÕES (LOCAL & LAN)");
+
+        BitmapFont small = assets.getSmallFont();
+        float rx = panelX + 16f;
+
+        // Player / Exile Name Input
+        small.setColor(0.84f, 0.78f, 0.64f, 1f);
+        small.draw(batch, "NOME DO JOGADOR / EXILADO:", rx, nameInputRect.y + nameInputRect.height + 16f);
+        drawBox(assets, nameInputRect.x, nameInputRect.y, nameInputRect.width, nameInputRect.height,
+                creatingNew ? new Color(0.14f, 0.11f, 0.08f, 0.98f) : new Color(0.07f, 0.068f, 0.075f, 0.92f),
+                creatingNew ? new Color(0.98f, 0.80f, 0.36f, 1f) : new Color(0.45f, 0.38f, 0.26f, 0.90f));
+        String cursor = (creatingNew && ((int) (stateTime * 2f) % 2 == 0)) ? "_" : "";
+        String shown = creatingNew
+                ? (charNameInput.toString() + cursor)
+                : (selectedSavedIndex >= 0 && selectedSavedIndex < savedCharacters.size()
+                    ? savedCharacters.get(selectedSavedIndex).name() : charNameInput.toString());
+        assets.getUiFont().setColor(Color.WHITE);
+        assets.getUiFont().draw(batch, shown, nameInputRect.x + 10f, nameInputRect.y + 25f);
+
+        // Mode checkboxes (matching Image 2!)
+        boolean isStandard = !hardcoreMode && !ssfMode;
+        drawCheckbox(assets, cbStandardRect, isStandard, "Modo Padrão (LAN Standard)", cbStandardRect.contains(mx, my));
+        drawCheckbox(assets, cbHardcoreRect, hardcoreMode, "Modo Hardcore (Morte Permanente)", cbHardcoreRect.contains(mx, my));
+        drawCheckbox(assets, cbSsfRect, ssfMode, "Autossuficiente (LAN SSF / Sem Trocas)", cbSsfRect.contains(mx, my));
+
+        // Privacy selector
+        small.setColor(0.84f, 0.78f, 0.64f, 1f);
+        small.draw(batch, "PRIVACIDADE NA REDE:", rx, privacyToggleRect.y + privacyToggleRect.height + 16f);
+        boolean hovPriv = privacyToggleRect.contains(mx, my);
+        drawBox(assets, privacyToggleRect.x, privacyToggleRect.y, privacyToggleRect.width, privacyToggleRect.height,
+                hovPriv ? new Color(0.16f, 0.14f, 0.12f, 0.96f) : new Color(0.08f, 0.075f, 0.08f, 0.94f),
+                hovPriv ? new Color(0.96f, 0.80f, 0.40f, 1f) : new Color(0.48f, 0.40f, 0.26f, 0.90f));
+        small.setColor(lanVisible ? new Color(0.46f, 0.94f, 0.74f, 1f) : new Color(0.86f, 0.78f, 0.56f, 1f));
+        small.draw(batch, lanVisible ? "Visível na Rede Local (LAN)" : "Somente Single-Player Offline",
+                privacyToggleRect.x + 10f, privacyToggleRect.y + 22f);
+
+        drawCheckbox(assets, cbTradeRect, !ssfMode && lanTradingEnabled, "Habilitar Trocas na LAN",
+                !ssfMode && cbTradeRect.contains(mx, my));
+
+        // Local Save Profile & Readiness summary card
+        float cardY = panelBottom + 14f;
+        float cardH = Math.max(106f, cbTradeRect.y - cardY - 14f);
+        drawBox(assets, rx, cardY, sideW - 32f, cardH,
+                new Color(0.045f, 0.044f, 0.052f, 0.94f), new Color(0.48f, 0.39f, 0.24f, 0.88f));
+        small.setColor(0.95f, 0.84f, 0.50f, 1f);
+        small.draw(batch, "PERFIL LOCAL (OFFLINE + LAN)", rx + 10f, cardY + cardH - 12f);
+        small.setColor(0.76f, 0.82f, 0.88f, 1f);
+        small.draw(batch, "Save: ./saves/  (Mesmo herói Solo & LAN)", rx + 10f, cardY + cardH - 34f);
+        small.draw(batch, "Atalhos: [K] Codex  [I] Gear  [P] Árvore  [C] Stats", rx + 10f, cardY + cardH - 54f);
+        small.setColor(0.42f, 0.94f, 0.64f, 1f);
+        small.draw(batch, lanVisible ? "● Pronto para entrar na rede local." : "● Pronto para campanha Single-Player.",
+                rx + 10f, cardY + cardH - 76f);
+        bestRun.ifPresent(rec -> {
+            small.setColor(0.84f, 0.76f, 0.48f, 0.95f);
+            small.draw(batch, String.format("Recorde: %.1fs | Kills: %d | Lv %d",
+                    rec.durationSeconds(), rec.kills(), rec.playerLevel()), rx + 10f, cardY + 18f);
+        });
+    }
+
+    private void renderBottomButtons(GameAssets assets, float sw, float sh, float mx, float my) {
+        // 1. Primary: INICIAR JORNADA (SOLO 3D)
+        boolean hSolo = startSoloBtnRect.contains(mx, my);
+        drawActionButton(assets, startSoloBtnRect,
+                creatingNew ? "INICIAR JORNADA (SOLO 3D)" : "CONTINUAR JORNADA (3D)",
+                "CAMPANHA OFFLINE 3D PBR",
+                hSolo, new Color(0.36f, 0.16f, 0.06f, 0.96f), new Color(0.20f, 0.10f, 0.05f, 0.94f),
+                new Color(1f, 0.86f, 0.44f, 1f));
+
+        // 2. Highlight: LOBBY LAN (MULTIPLAYER)
+        boolean hLan = lanLobbyBtnRect.contains(mx, my);
+        drawActionButton(assets, lanLobbyBtnRect,
+                "LOBBY LAN (MULTIPLAYER)",
+                "HOSPEDAR OU ENTRAR VIA REDE LOCAL",
+                hLan, new Color(0.12f, 0.24f, 0.36f, 0.96f), new Color(0.08f, 0.14f, 0.22f, 0.94f),
+                new Color(0.56f, 0.86f, 1.0f, 1f));
+
+        // 3. Secondary: 2.5D & SAIR
+        boolean h2d = mode2dBtnRect.contains(mx, my);
+        drawBox(assets, mode2dBtnRect.x, mode2dBtnRect.y, mode2dBtnRect.width, mode2dBtnRect.height,
+                h2d ? new Color(0.20f, 0.18f, 0.16f, 0.95f) : new Color(0.09f, 0.085f, 0.09f, 0.92f),
+                h2d ? new Color(0.92f, 0.82f, 0.56f, 1f) : new Color(0.46f, 0.40f, 0.30f, 0.90f));
+        drawCentered(assets.getSmallFont(), "MODO 2.5D", mode2dBtnRect.x + mode2dBtnRect.width * 0.5f, mode2dBtnRect.y + 25f, Color.WHITE);
+
+        boolean hExit = exitBtnRect.contains(mx, my);
+        drawBox(assets, exitBtnRect.x, exitBtnRect.y, exitBtnRect.width, exitBtnRect.height,
+                hExit ? new Color(0.34f, 0.10f, 0.10f, 0.95f) : new Color(0.11f, 0.07f, 0.07f, 0.92f),
+                hExit ? new Color(1f, 0.48f, 0.44f, 1f) : new Color(0.52f, 0.28f, 0.26f, 0.90f));
+        drawCentered(assets.getSmallFont(), "SAIR [ESC]", exitBtnRect.x + exitBtnRect.width * 0.5f, exitBtnRect.y + 25f,
+                new Color(1f, 0.84f, 0.80f, 1f));
+    }
+
+    private void drawActionButton(GameAssets assets, Rectangle r, String title, String sub,
+                                  boolean hovered, Color hoverBg, Color baseBg, Color accent) {
+        drawBox(assets, r.x, r.y, r.width, r.height, hovered ? hoverBg : baseBg, hovered ? Color.WHITE : accent);
+        drawCentered(assets.getUiFont(), title, r.x + r.width * 0.5f, r.y + 39f, hovered ? Color.WHITE : accent);
+        drawCentered(assets.getSmallFont(), sub, r.x + r.width * 0.5f, r.y + 18f, new Color(0.84f, 0.82f, 0.76f, 0.92f));
+    }
+
+    private void drawCheckbox(GameAssets assets, Rectangle r, boolean checked, String label, boolean hovered) {
+        float boxSz = 18f;
+        float bx = r.x;
+        float by = r.y + (r.height - boxSz) * 0.5f;
+        drawBox(assets, bx, by, boxSz, boxSz,
+                checked ? new Color(0.38f, 0.24f, 0.08f, 0.98f) : new Color(0.08f, 0.075f, 0.08f, 0.95f),
+                hovered || checked ? new Color(0.98f, 0.80f, 0.38f, 1f) : new Color(0.48f, 0.40f, 0.28f, 0.90f));
+        if (checked) {
+            batch.setColor(1f, 0.86f, 0.42f, 1f);
+            batch.draw(assets.getWhitePixel(), bx + 4f, by + 4f, boxSz - 8f, boxSz - 8f);
+            batch.setColor(Color.WHITE);
+        }
+        assets.getSmallFont().setColor(hovered ? Color.WHITE : new Color(0.86f, 0.84f, 0.78f, 1f));
+        assets.getSmallFont().draw(batch, label, bx + boxSz + 10f, r.y + 19f);
+    }
+
+    private void drawPanelFrame(GameAssets assets, float x, float y, float w, float h, String title) {
+        drawBox(assets, x, y, w, h, new Color(0.045f, 0.042f, 0.046f, 0.90f), new Color(0.62f, 0.50f, 0.28f, 0.95f));
+        batch.setColor(0.11f, 0.085f, 0.055f, 0.96f);
+        batch.draw(assets.getWhitePixel(), x + 2f, y + h - 36f, w - 4f, 34f);
+        batch.setColor(0.62f, 0.50f, 0.28f, 0.88f);
+        batch.draw(assets.getWhitePixel(), x + 2f, y + h - 37f, w - 4f, 1.5f);
+        batch.setColor(Color.WHITE);
+        drawCentered(assets.getSmallFont(), title, x + w * 0.5f, y + h - 13f, new Color(0.96f, 0.84f, 0.52f, 1f));
+    }
+
+    private void drawCover(Texture tex, float sw, float sh) {
+        float imgAspect = (float) tex.getWidth() / Math.max(1, tex.getHeight());
+        float scrAspect = sw / Math.max(1f, sh);
+        float drawW, drawH;
+        if (scrAspect > imgAspect) {
+            drawW = sw;
+            drawH = sw / imgAspect;
+        } else {
+            drawH = sh;
+            drawW = sh * imgAspect;
+        }
+        batch.draw(tex, (sw - drawW) * 0.5f, (sh - drawH) * 0.5f, drawW, drawH);
+    }
+
+    private void drawWrappedText(BitmapFont font, String text, float x, float y, float maxWidth, Color color) {
+        font.setColor(color);
+        String[] words = text.split(" ");
+        StringBuilder line = new StringBuilder();
+        float cy = y;
+        for (String w : words) {
+            String candidate = line.isEmpty() ? w : line + " " + w;
+            layout.setText(font, candidate);
+            if (layout.width > maxWidth && !line.isEmpty()) {
+                font.draw(batch, line.toString(), x, cy);
+                cy -= 18f;
+                line = new StringBuilder(w);
+            } else {
+                line = new StringBuilder(candidate);
+            }
+        }
+        if (!line.isEmpty()) {
+            font.draw(batch, line.toString(), x, cy);
+        }
+        font.setColor(Color.WHITE);
     }
 
     private void drawCentered(BitmapFont font, String text, float cx, float y, Color color) {
