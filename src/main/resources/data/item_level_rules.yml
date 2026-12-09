@@ -1,0 +1,34 @@
+# JPoE Item Level Explicit Modifier Capacity Rules
+# Item Level determines ONLY maximum explicit prefix/suffix slots — NEVER affix tiers or roll ranges!
+
+brackets:
+  - minLevel: 1
+    maxLevel: 44
+    maxPrefixes: 2
+    maxSuffixes: 2
+  - minLevel: 45
+    maxLevel: 59
+    maxPrefixes: 3
+    maxSuffixes: 3
+  - minLevel: 60
+    maxLevel: 999
+    maxPrefixes: 4
+    maxSuffixes: 4
+
+rarityCaps:
+  NORMAL:
+    maxPrefixes: 0
+    maxSuffixes: 0
+    minTotal: 0
+  MAGIC:
+    maxPrefixes: 1
+    maxSuffixes: 1
+    minTotal: 1
+  RARE:
+    maxPrefixes: 4
+    maxSuffixes: 4
+    minTotal: 3
+  UNIQUE:
+    maxPrefixes: 4
+    maxSuffixes: 4
+    minTotal: 0

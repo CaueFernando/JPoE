@@ -1,0 +1,441 @@
+# JPoE Data-Driven Equipment Bases (All 16+ Categories)
+# Supports special base implicits such as Prefix/Suffix Amplification (e.g. Astral Plate, Celestial Ring).
+
+bases:
+  # ==================== BODY ARMOURS ====================
+  - id: reinforced_leather
+    name: Reinforced Leather
+    category: BODY_ARMOUR
+    iconKey: armor_leather
+    gridWidth: 2
+    gridHeight: 3
+    requiredLevel: 1
+    baseArmour: 14
+    baseEvasion: 22
+    maxSockets: 4
+
+  - id: chain_hauberk
+    name: Chain Hauberk
+    category: BODY_ARMOUR
+    iconKey: armor_chain
+    gridWidth: 2
+    gridHeight: 3
+    requiredLevel: 8
+    reqStr: 18
+    reqInt: 18
+    baseArmour: 38
+    baseEnergyShield: 18
+    maxSockets: 4
+
+  - id: war_plate
+    name: War Plate
+    category: BODY_ARMOUR
+    iconKey: armor_plate
+    gridWidth: 2
+    gridHeight: 3
+    requiredLevel: 16
+    reqStr: 42
+    baseArmour: 86
+    maxSockets: 6
+
+  - id: astral_plate
+    name: Astral Plate
+    category: BODY_ARMOUR
+    iconKey: armor_plate
+    gridWidth: 2
+    gridHeight: 3
+    requiredLevel: 62
+    reqStr: 110
+    baseArmour: 220
+    maxSockets: 6
+    implicits:
+      - stat: PREFIX_MODIFIER_EFFECT
+        op: FLAT
+        value: 0.50
+        name: "50% increased Effect of Prefix Modifiers"
+
+  - id: vaal_regalia
+    name: Vaal Regalia
+    category: BODY_ARMOUR
+    iconKey: armor_elven
+    gridWidth: 2
+    gridHeight: 3
+    requiredLevel: 58
+    reqInt: 110
+    baseEnergyShield: 145
+    maxSockets: 6
+
+  - id: assassins_garb
+    name: Assassin's Garb
+    category: BODY_ARMOUR
+    iconKey: armor_leather
+    gridWidth: 2
+    gridHeight: 3
+    requiredLevel: 55
+    reqDex: 105
+    baseEvasion: 195
+    maxSockets: 6
+    implicits:
+      - stat: MOVEMENT_SPEED
+        op: INCREASED
+        value: 0.05
+        name: "5% increased Movement Speed"
+
+  # ==================== HELMETS ====================
+  - id: iron_hat
+    name: Iron Hat
+    category: HELMET
+    iconKey: armor_plate
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 1
+    baseArmour: 16
+    maxSockets: 4
+
+  - id: royal_burgonet
+    name: Royal Burgonet
+    category: HELMET
+    iconKey: armor_plate
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 50
+    reqStr: 84
+    baseArmour: 120
+    maxSockets: 4
+
+  - id: hubris_circlet
+    name: Hubris Circlet
+    category: HELMET
+    iconKey: armor_elven
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 52
+    reqInt: 84
+    baseEnergyShield: 76
+    maxSockets: 4
+
+  # ==================== GLOVES ====================
+  - id: iron_gauntlets
+    name: Iron Gauntlets
+    category: GLOVES
+    iconKey: armor_leather
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 1
+    baseArmour: 12
+    maxSockets: 4
+
+  - id: titan_gauntlets
+    name: Titan Gauntlets
+    category: GLOVES
+    iconKey: armor_plate
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 48
+    reqStr: 78
+    baseArmour: 92
+    maxSockets: 4
+    implicits:
+      - stat: MELEE_DAMAGE
+        op: INCREASED
+        value: 0.14
+        name: "14% increased Melee Damage"
+
+  # ==================== BOOTS ====================
+  - id: iron_greaves
+    name: Iron Greaves
+    category: BOOTS
+    iconKey: armor_leather
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 1
+    baseArmour: 12
+    maxSockets: 4
+
+  - id: sorcerer_boots
+    name: Sorcerer Boots
+    category: BOOTS
+    iconKey: armor_elven
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 48
+    reqInt: 74
+    baseEnergyShield: 54
+    maxSockets: 4
+
+  # ==================== ACCESSORIES (RING, AMULET, BELT) ====================
+  - id: iron_ring
+    name: Iron Ring
+    category: RING
+    iconKey: ring
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 1
+    maxSockets: 0
+    implicits:
+      - stat: PHYSICAL_DAMAGE
+        op: FLAT
+        minValue: 1
+        maxValue: 4
+        name: "Adds 1 to 4 Physical Damage to Attacks"
+
+  - id: ruby_ring
+    name: Ruby Ring
+    category: RING
+    iconKey: ring
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 8
+    maxSockets: 0
+    implicits:
+      - stat: FIRE_RESISTANCE
+        op: FLAT
+        value: 20
+        name: "+20% to Fire Resistance"
+
+  - id: celestial_ring
+    name: Celestial Ring
+    category: RING
+    iconKey: ring
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 60
+    maxSockets: 0
+    implicits:
+      - stat: SUFFIX_MODIFIER_EFFECT
+        op: FLAT
+        value: 0.50
+        name: "50% increased Effect of Suffix Modifiers"
+
+  - id: onyx_amulet
+    name: Onyx Amulet
+    category: AMULET
+    iconKey: ring
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 12
+    maxSockets: 0
+    implicits:
+      - stat: STRENGTH
+        op: FLAT
+        value: 14
+        name: "+14 to Strength"
+      - stat: DEXTERITY
+        op: FLAT
+        value: 14
+        name: "+14 to Dexterity"
+      - stat: INTELLIGENCE
+        op: FLAT
+        value: 14
+        name: "+14 to Intelligence"
+
+  - id: leather_belt
+    name: Leather Belt
+    category: BELT
+    iconKey: armor_leather
+    gridWidth: 2
+    gridHeight: 1
+    requiredLevel: 4
+    maxSockets: 0
+    implicits:
+      - stat: MAX_LIFE
+        op: FLAT
+        value: 35
+        name: "+35 to Maximum Life"
+
+  # ==================== WEAPONS (ALL 9 WEAPON FAMILIES) ====================
+  - id: rusted_sword
+    name: Rusted Sword
+    category: ONE_HAND_SWORD
+    iconKey: sword
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 1
+    baseMinDamage: 10
+    baseMaxDamage: 18
+    baseAttackSpeed: 1.45
+    baseCritChance: 0.06
+    maxSockets: 3
+
+  - id: exquisite_blade
+    name: Exquisite Blade
+    category: TWO_HAND_SWORD
+    iconKey: sword
+    gridWidth: 2
+    gridHeight: 4
+    requiredLevel: 50
+    reqStr: 82
+    reqDex: 82
+    baseMinDamage: 48
+    baseMaxDamage: 82
+    baseAttackSpeed: 1.30
+    baseCritChance: 0.065
+    maxSockets: 6
+    implicits:
+      - stat: CRIT_MULTIPLIER
+        op: FLAT
+        value: 0.40
+        name: "+40% to Critical Strike Multiplier"
+
+  - id: rusted_hatchet
+    name: Rusted Hatchet
+    category: ONE_HAND_AXE
+    iconKey: axe
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 1
+    baseMinDamage: 12
+    baseMaxDamage: 20
+    baseAttackSpeed: 1.35
+    baseCritChance: 0.05
+    maxSockets: 3
+
+  - id: stone_battleaxe
+    name: Stone Battleaxe
+    category: TWO_HAND_AXE
+    iconKey: battleaxe
+    gridWidth: 2
+    gridHeight: 4
+    requiredLevel: 18
+    reqStr: 46
+    baseMinDamage: 30
+    baseMaxDamage: 54
+    baseAttackSpeed: 1.18
+    baseCritChance: 0.05
+    maxSockets: 6
+
+  - id: driftwood_club
+    name: Driftwood Club
+    category: ONE_HAND_MACE
+    iconKey: club
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 1
+    baseMinDamage: 9
+    baseMaxDamage: 15
+    baseAttackSpeed: 1.30
+    baseCritChance: 0.05
+    maxSockets: 3
+
+  - id: piledriver
+    name: Piledriver
+    category: TWO_HAND_MACE
+    iconKey: club
+    gridWidth: 2
+    gridHeight: 4
+    requiredLevel: 40
+    reqStr: 95
+    baseMinDamage: 44
+    baseMaxDamage: 74
+    baseAttackSpeed: 1.15
+    baseCritChance: 0.05
+    maxSockets: 6
+
+  - id: glass_shank
+    name: Glass Shank
+    category: DAGGER
+    iconKey: cleaver
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 1
+    reqDex: 12
+    reqInt: 12
+    baseMinDamage: 8
+    baseMaxDamage: 16
+    baseAttackSpeed: 1.55
+    baseCritChance: 0.08
+    maxSockets: 3
+    implicits:
+      - stat: CRIT_CHANCE
+        op: INCREASED
+        value: 0.30
+        name: "30% increased Global Critical Strike Chance"
+
+  - id: driftwood_wand
+    name: Driftwood Wand
+    category: WAND
+    iconKey: club
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 1
+    reqInt: 14
+    baseMinDamage: 7
+    baseMaxDamage: 14
+    baseAttackSpeed: 1.40
+    baseCritChance: 0.07
+    maxSockets: 3
+    implicits:
+      - stat: SPELL_DAMAGE
+        op: INCREASED
+        value: 0.16
+        name: "16% increased Spell Damage"
+
+  - id: gnarled_branch
+    name: Gnarled Branch
+    category: STAFF
+    iconKey: club
+    gridWidth: 2
+    gridHeight: 4
+    requiredLevel: 8
+    reqStr: 16
+    reqInt: 16
+    baseMinDamage: 18
+    baseMaxDamage: 34
+    baseAttackSpeed: 1.20
+    baseCritChance: 0.065
+    baseBlockChance: 18
+    maxSockets: 6
+    implicits:
+      - stat: BLOCK_CHANCE
+        op: FLAT
+        value: 18
+        name: "+18% Chance to Block Attack Damage"
+
+  - id: crude_bow
+    name: Crude Bow
+    category: BOW
+    iconKey: axe
+    gridWidth: 2
+    gridHeight: 4
+    requiredLevel: 1
+    reqDex: 14
+    baseMinDamage: 11
+    baseMaxDamage: 22
+    baseAttackSpeed: 1.40
+    baseCritChance: 0.06
+    maxSockets: 6
+
+  # ==================== SHIELDS ====================
+  - id: splintered_tower_shield
+    name: Splintered Tower Shield
+    category: SHIELD
+    iconKey: armor_plate
+    gridWidth: 2
+    gridHeight: 3
+    requiredLevel: 1
+    reqStr: 16
+    baseArmour: 32
+    baseBlockChance: 24
+    maxSockets: 3
+    implicits:
+      - stat: MAX_LIFE
+        op: FLAT
+        value: 20
+        name: "+20 to Maximum Life"
+
+  - id: titanium_spirit_shield
+    name: Titanium Spirit Shield
+    category: SHIELD
+    iconKey: armor_elven
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 54
+    reqInt: 92
+    baseEnergyShield: 84
+    baseBlockChance: 25
+    maxSockets: 3
+    implicits:
+      - stat: SPELL_DAMAGE
+        op: INCREASED
+        value: 0.15
+        name: "15% increased Spell Damage"

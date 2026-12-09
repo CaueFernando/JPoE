@@ -7,6 +7,7 @@ import com.jpoe.domain.ItemSocket;
 import com.jpoe.domain.ItemType;
 import com.jpoe.domain.SkillType;
 import com.jpoe.domain.SupportGemType;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -17,6 +18,21 @@ import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 public class LootService {
+
+    private final CraftingService craftingService;
+    private final ItemDataRegistry itemDataRegistry;
+
+    @Autowired
+    public LootService(CraftingService craftingService, ItemDataRegistry itemDataRegistry) {
+        this.craftingService = craftingService;
+        this.itemDataRegistry = itemDataRegistry;
+    }
+
+    /** Convenience no-arg constructor for standalone unit tests. */
+    public LootService() {
+        this.itemDataRegistry = new ItemDataRegistry();
+        this.craftingService = new CraftingService(this.itemDataRegistry);
+    }
 
     private static final String[] RARE_PREFIXES = {
             "Bramble", "Viper", "Blood", "Rift", "Gloom", "Woe", "Grim", "Dread", "Storm", "Ash"
@@ -182,14 +198,24 @@ public class LootService {
         return createSkillGem(pool[ThreadLocalRandom.current().nextInt(pool.length)]);
     }
 
+    public Item createCorruptionStone() {
+        return createCurrency("Corruption Stone",
+                "Adds or replaces 1 dedicated Corruption Implicit (never locks crafting!)");
+    }
+
+    public Item createFromDataBase(String baseId, ItemRarity rarity, int itemLevel) {
+        return craftingService.createFromBase(baseId, rarity, itemLevel);
+    }
+
     public Item createCurrency(String name, String effectDesc) {
         String icon = "scroll";
-        if (name.contains("Chaos")) icon = "orb_chaos";
-        else if (name.contains("Alchemy")) icon = "orb_alch";
+        if (name.contains("Corruption Stone")) icon = "orb_chaos";
+        else if (name.contains("Chaos")) icon = "orb_chaos";
+        else if (name.contains("Alchemy") || name.contains("Exalted") || name.contains("Divine")) icon = "orb_alch";
         else if (name.contains("Transmutation")) icon = "orb_trans";
-        else if (name.contains("Augmentation")) icon = "orb_aug";
+        else if (name.contains("Augmentation") || name.contains("Annulment") || name.contains("Scouring")) icon = "orb_aug";
         else if (name.contains("Chromatic")) icon = "orb_chrom";
-        else if (name.contains("Fusing")) icon = "orb_fusing";
+        else if (name.contains("Fusing") || name.contains("Jeweller")) icon = "orb_fusing";
 
         return Item.builder()
                 .id(nextId())
@@ -205,58 +231,12 @@ public class LootService {
     }
 
     /**
-     * Real Path of Exile Currency Crafting inside the Inventory!
-     * - Orb of Transmutation: Normal -> Magic (preserves sockets & gems!)
-     * - Orb of Augmentation:  Magic  -> adds/upgrades Magic affixes
-     * - Orb of Alchemy:       Normal -> Rare
-     * - Chaos Orb:            Rare   -> reforges Rare with new random affixes
-     * - Chromatic Orb:        Re-rolls socket colours on gear (must have no gems socketed)
-     * - Orb of Fusing:        Links all sockets on gear!
+     * Delegates currency crafting (Transmutation, Augmentation, Alchemy, Chaos, Exalted, Annulment,
+     * Divine, Scouring, Chromatic, Jeweller's, Fusing, and Corruption Stone) to {@link CraftingService},
+     * preserving sockets, gems, natural implicits, and corruption implicits!
      */
     public Optional<Item> applyCurrencyOrb(Item orb, Item target) {
-        if (orb == null || target == null || orb.getType() != ItemType.CURRENCY || !target.isEquippable()) {
-            return Optional.empty();
-        }
-        String n = orb.getName();
-        if (n.contains("Chromatic")) {
-            if (!target.hasSockets() || target.hasAnySocketedGem()) {
-                return Optional.empty();
-            }
-            ThreadLocalRandom rng = ThreadLocalRandom.current();
-            GemColor[] cols = GemColor.values();
-            for (ItemSocket s : target.getSockets()) {
-                s.setColor(cols[rng.nextInt(cols.length)]);
-            }
-            return Optional.of(target);
-        }
-        if (n.contains("Fusing")) {
-            if (!target.hasSockets() || target.getSockets().size() < 2) {
-                return Optional.empty();
-            }
-            List<ItemSocket> sockets = target.getSockets();
-            for (int i = 0; i < sockets.size() - 1; i++) {
-                sockets.get(i).setLinkedToNext(true);
-            }
-            return Optional.of(target);
-        }
-        if (n.contains("Transmutation") && target.getRarity() == ItemRarity.NORMAL) {
-            return Optional.of(rerollItemWithRarity(target, ItemRarity.MAGIC));
-        }
-        if (n.contains("Alchemy") && target.getRarity() == ItemRarity.NORMAL) {
-            return Optional.of(rerollItemWithRarity(target, ItemRarity.RARE));
-        }
-        if (n.contains("Chaos") && target.getRarity() == ItemRarity.RARE) {
-            return Optional.of(rerollItemWithRarity(target, ItemRarity.RARE));
-        }
-        if (n.contains("Augmentation") && target.getRarity() == ItemRarity.MAGIC) {
-            Item boosted = rerollItemWithRarity(target, ItemRarity.MAGIC);
-            boosted.setCritChanceBonus(boosted.getCritChanceBonus() + 0.04f);
-            List<String> aff = new ArrayList<>(boosted.getAffixes());
-            aff.add("+4% to Critical Strike Chance (Augmented)");
-            boosted.setAffixes(aff);
-            return Optional.of(boosted);
-        }
-        return Optional.empty();
+        return craftingService.applyCurrency(orb, target);
     }
 
     private Item rerollItemWithRarity(Item base, ItemRarity newRarity) {
@@ -333,6 +313,7 @@ public class LootService {
         drops.add(rollRandomActiveSkillGem());
         drops.add(rollRandomSupportGem());
         drops.add(createCurrency("Chaos Orb", "Reforges a Rare item with new random modifiers"));
+        drops.add(createCorruptionStone());
         drops.add(createCurrency("Orb of Fusing", "Links all sockets on Gear"));
         drops.add(createCurrency("Chromatic Orb", "Re-rolls socket colours on empty Gear"));
         return drops;

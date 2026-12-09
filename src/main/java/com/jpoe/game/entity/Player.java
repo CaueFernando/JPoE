@@ -1,6 +1,8 @@
 package com.jpoe.game.entity;
 
 import com.jpoe.config.GameBalanceProperties;
+import com.jpoe.domain.EquipmentLoadout;
+import com.jpoe.domain.EquipmentSlot;
 import com.jpoe.domain.HotbarSlot;
 import com.jpoe.domain.InventoryGrid;
 import com.jpoe.domain.Item;
@@ -95,10 +97,8 @@ public class Player {
     private float knockVx;
     private float knockVy;
 
-    // Gear & Diablo/PoE Matrix Inventory
-    private Item equippedWeapon;
-    private Item equippedArmor;
-    private Item equippedRing;
+    // Gear (10-Slot Equipment Loadout) & Diablo/PoE Matrix Inventory
+    private final EquipmentLoadout equipment = new EquipmentLoadout();
     private final InventoryGrid inventoryGrid = new InventoryGrid();
 
     // Passive Skill Tree
@@ -110,7 +110,9 @@ public class Player {
 
     public Player(GameBalanceProperties balance, Item starterWeapon, float startX, float startY) {
         this.balance = balance;
-        this.equippedWeapon = starterWeapon;
+        if (starterWeapon != null) {
+            this.equipment.setRaw(EquipmentSlot.MAIN_HAND, starterWeapon);
+        }
         this.allocatedPassives.add(PassiveTreeService.START_NODE_ID);
         this.x = startX;
         this.y = startY;
@@ -168,14 +170,31 @@ public class Player {
         unspentPassivePoints++;
     }
 
-    // ==================== SOCKETED GEMS, LINKS & HOTBAR ====================
+    // ==================== 10-SLOT EQUIPMENT & LEGACY ACCESSORS ====================
+
+    public Item getEquipped(EquipmentSlot slot) {
+        return equipment.get(slot);
+    }
+
+    public EquipmentLoadout.EquipResult equipItem(EquipmentSlot slot, Item item) {
+        EquipmentLoadout.EquipResult res = equipment.equip(slot, item, level, getStrength(), getDexterity(), getIntelligence());
+        if (res.success()) {
+            clampResources();
+        }
+        return res;
+    }
+
+    public Item getEquippedWeapon() { return equipment.get(EquipmentSlot.MAIN_HAND); }
+    public void setEquippedWeapon(Item item) { equipment.setRaw(EquipmentSlot.MAIN_HAND, item); clampResources(); }
+    public Item getEquippedOffHand() { return equipment.get(EquipmentSlot.OFF_HAND); }
+    public void setEquippedOffHand(Item item) { equipment.setRaw(EquipmentSlot.OFF_HAND, item); clampResources(); }
+    public Item getEquippedArmor() { return equipment.get(EquipmentSlot.BODY_ARMOUR); }
+    public void setEquippedArmor(Item item) { equipment.setRaw(EquipmentSlot.BODY_ARMOUR, item); clampResources(); }
+    public Item getEquippedRing() { return equipment.get(EquipmentSlot.RING_LEFT); }
+    public void setEquippedRing(Item item) { equipment.setRaw(EquipmentSlot.RING_LEFT, item); clampResources(); }
 
     public List<Item> getEquippedItems() {
-        List<Item> list = new ArrayList<>(3);
-        if (equippedWeapon != null) list.add(equippedWeapon);
-        if (equippedArmor != null) list.add(equippedArmor);
-        if (equippedRing != null) list.add(equippedRing);
-        return list;
+        return equipment.getAllEquipped();
     }
 
     /**
@@ -273,23 +292,29 @@ public class Player {
 
     public ModifierContext buildModifierContext(Set<SkillTag> skillTags) {
         float maxL = Math.max(1f, life);
-        float maxEs = getMaxEnergyShieldRaw();
         return ModifierContext.builder()
                 .skillTags(skillTags != null ? skillTags : Set.of())
-                .dualWielding(false)
-                .holdingShield(false)
-                .twoHanded(false)
+                .dualWielding(equipment.isDualWielding())
+                .holdingShield(equipment.isHoldingShield())
+                .twoHanded(equipment.isTwoHanded())
                 .activeAuraCount(0)
                 .lifeRatio(Math.min(1f, life / maxL))
-                .energyShieldRatio(maxEs > 0f ? Math.min(1f, energyShield / maxEs) : 1f)
+                .energyShieldRatio(1f)
+                .mainHandCategory(equipment.getMainHandCategoryName())
+                .offHandCategory(equipment.getOffHandCategoryName())
                 .build();
     }
 
-    /** Collects raw modifiers from equipped gear, allocated passives, and external buffs/auras. */
+    /** Collects raw modifiers from equipped gear, allocated passives, stance bonuses, and external buffs/auras. */
     public List<Modifier> collectRawModifiers() {
         List<Modifier> mods = new ArrayList<>();
         for (Item eq : getEquippedItems()) {
             mods.addAll(eq.toModifiers());
+        }
+        if (equipment.isDualWielding()) {
+            // Inherent PoE Dual Wielding bonus: 10% more Attack Speed & +15% Block Chance
+            mods.add(Modifier.more(StatType.ATTACK_SPEED, 0.10f, Set.of(), "stance:dual_wield"));
+            mods.add(Modifier.flat(StatType.BLOCK_CHANCE, 15f, "stance:dual_wield"));
         }
         if (passives != null && passives.modifiers() != null) {
             mods.addAll(passives.modifiers());
@@ -431,11 +456,21 @@ public class Player {
     }
 
     public float getWeaponMinDamage() {
-        return equippedWeapon != null ? equippedWeapon.getMinDamage() : 6f;
+        Item main = getEquippedWeapon();
+        Item off = getEquippedOffHand();
+        if (equipment.isDualWielding() && main != null && off != null) {
+            return (main.getMinDamage() + off.getMinDamage()) * 0.5f;
+        }
+        return main != null ? main.getMinDamage() : 6f;
     }
 
     public float getWeaponMaxDamage() {
-        return equippedWeapon != null ? equippedWeapon.getMaxDamage() : 10f;
+        Item main = getEquippedWeapon();
+        Item off = getEquippedOffHand();
+        if (equipment.isDualWielding() && main != null && off != null) {
+            return (main.getMaxDamage() + off.getMaxDamage()) * 0.5f;
+        }
+        return main != null ? main.getMaxDamage() : 10f;
     }
 
     public float getBonusFireMin() {
@@ -610,7 +645,8 @@ public class Player {
     }
 
     public boolean canUseSkill(SkillType skill) {
-        if (!alive || leaping || dashing || skill == null || !skill.isCombatSkill() || !isSkillUnlocked(skill)) {
+        if (!alive || leaping || dashing || skill == null || !skill.isCombatSkill()
+                || !isSkillUnlocked(skill) || !equipment.canUseSkill(skill)) {
             return false;
         }
         float cost = getSkillManaCost(skill);
@@ -759,19 +795,14 @@ public class Player {
             return "Inventory Full!";
         }
 
-        if (item.getType() == ItemType.WEAPON && equippedWeapon == null) {
-            equippedWeapon = item;
-            return "Equipped " + item.getName();
-        }
-        if (item.getType() == ItemType.ARMOR && equippedArmor == null) {
-            equippedArmor = item;
-            clampResources();
-            return "Equipped " + item.getName();
-        }
-        if (item.getType() == ItemType.RING && equippedRing == null) {
-            equippedRing = item;
-            clampResources();
-            return "Equipped " + item.getName();
+        if (item.isEquippable()) {
+            EquipmentSlot defSlot = equipment.pickDefaultSlot(item);
+            if (defSlot != null && equipment.get(defSlot) == null) {
+                EquipmentLoadout.EquipResult res = equipItem(defSlot, item);
+                if (res.success()) {
+                    return "Equipped " + item.getName();
+                }
+            }
         }
 
         if (inventoryGrid.autoAdd(item)) {
@@ -782,36 +813,23 @@ public class Player {
 
     public boolean quickEquipFromGrid(Item item) {
         if (!item.isEquippable()) return false;
+        EquipmentSlot targetSlot = equipment.pickDefaultSlot(item);
+        if (targetSlot == null) return false;
         if (!inventoryGrid.remove(item)) return false;
-        switch (item.getType()) {
-            case WEAPON -> {
-                if (equippedWeapon != null) inventoryGrid.autoAdd(equippedWeapon);
-                equippedWeapon = item;
-                return true;
-            }
-            case ARMOR -> {
-                if (equippedArmor != null) inventoryGrid.autoAdd(equippedArmor);
-                equippedArmor = item;
-                clampResources();
-                return true;
-            }
-            case RING -> {
-                if (equippedRing != null) inventoryGrid.autoAdd(equippedRing);
-                equippedRing = item;
-                clampResources();
-                return true;
-            }
-            default -> {
-                inventoryGrid.autoAdd(item);
-                return false;
-            }
+
+        EquipmentLoadout.EquipResult res = equipItem(targetSlot, item);
+        if (!res.success()) {
+            inventoryGrid.autoAdd(item);
+            return false;
         }
+        for (Item prev : res.unequippedItems()) {
+            inventoryGrid.autoAdd(prev);
+        }
+        return true;
     }
 
     public void replaceEquippedItem(Item oldItem, Item replacement) {
-        if (equippedWeapon == oldItem) equippedWeapon = replacement;
-        else if (equippedArmor == oldItem) equippedArmor = replacement;
-        else if (equippedRing == oldItem) equippedRing = replacement;
+        equipment.replaceItem(oldItem, replacement);
         clampResources();
     }
 

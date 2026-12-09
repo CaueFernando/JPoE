@@ -17,3 +17,12 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Integrated `ModifierEngine` into `Player`, `CombatService`, `Item.toModifiers()`, `PassiveNode.toModifiers()`, and `PassiveTreeService` (adding Energy Shield absorption/recharge, Evasion, Block Chance, Chaos Resistance, Cast Speed, Mana Leech, Projectile Count/Speed, Skill Duration, Aura Effect/Area, and Keystones such as Chaos Inoculation, Iron Reflexes, Zealot's Oath, Mind Over Matter, Elemental Overload).
 - **Tests:** `mvn -o test` -> **7/7 passing** (`JpoeServicesTest`: 3/3, `ModifierEngineTest`: 4/4).
 - **Manual Validation Needed:** Visual verification of live gameplay combat numbers & Energy Shield regeneration feel in 3D mode.
+
+## Delivery 2 — Data-Driven 16-Category Equipment, 10-Slot Loadout, Tier-Free Item Level Capacity, Affix Amplification & Corruption Stone
+- **Implemented:**
+  - Added 4 YAML data registries under `src/main/resources/data/`: `item_level_rules.yml` (`1-44: 2/2`, `45-59: 3/3`, `60+: 4/4`), `item_bases.yml` (30 bases across all 18 `ItemCategory` types including *Astral Plate* and *Celestial Ring*), `affixes.yml` (33 tier-free prefixes & suffixes), and `corruption_implicits.yml` (14 Corruption Stone implicits).
+  - Created `ItemCategory`, `EquipmentSlot` (10 independent slots including `RING_LEFT` & `RING_RIGHT`), `EquipmentLoadout` (validating Dual Wield, 2H, 1H+Shield, single 1H, requirements, and skill-weapon compatibility), `AffixCategory`, `AffixDefinition`, `RolledModifier`, `ItemBaseDefinition`, and non-recursive `ItemModifierEvaluator`.
+  - Created `ItemDataRegistry` and `CraftingService` supporting Transmutation, Augmentation, Alchemy, Chaos, Exalted, Annulment, Divine, Scouring, Chromatic, Jeweller's, Fusing, and **Corruption Stone** (adds/replaces 1 dedicated `corruptionImplicit`, never consumes prefix/suffix or natural implicit slots, never locks crafting, preserved by all other orbs).
+  - Upgraded `InventoryOverlay` with all 10 interactive paper-doll slots and enhanced tooltips showing `ilvl`, `Req Lv`, Natural Implicits, Corruption Implicit, dynamic effective amplified values, and `[ALT]` Original Base Rolls.
+- **Tests:** `mvn -o test` -> **11/11 passing** (`JpoeServicesTest`: 3/3, `ModifierEngineTest`: 4/4, `EquipmentAndCraftingTest`: 4/4).
+- **Manual Validation Needed:** Visual verification of the expanded 10-slot paper-doll layout and `[ALT]` tooltip rendering in-game.

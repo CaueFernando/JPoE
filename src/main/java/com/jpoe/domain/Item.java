@@ -1,7 +1,6 @@
 package com.jpoe.domain;
 
 import com.jpoe.engine.modifier.Modifier;
-import com.jpoe.engine.modifier.StatType;
 import lombok.Builder;
 import lombok.Data;
 
@@ -16,8 +15,21 @@ public class Item {
     private String id;
     private String name;
     private String baseType;
+    private String baseId;
     private ItemType type;
+    private ItemCategory category;
     private ItemRarity rarity;
+
+    /** Item Level determines MAX explicit prefix/suffix slots (NOT affix tiers or roll ranges!). */
+    @Builder.Default
+    private int itemLevel = 1;
+
+    /** Character equip requirements (distinct from itemLevel!). */
+    @Builder.Default
+    private int requiredLevel = 1;
+    private int reqStr;
+    private int reqDex;
+    private int reqInt;
 
     /** Icon lookup key in GameAssets (e.g. "axe", "club", "sword", "armor", "ring", "gem", "support_red", "orb_chrom", ...) */
     @Builder.Default
@@ -29,20 +41,26 @@ public class Item {
     @Builder.Default
     private int gridHeight = 1;
 
-    // Weapon & Offensive stats
+    // Base weapon & defence stats
     private float minDamage;
     private float maxDamage;
-    private float attackSpeedBonus; // e.g., 0.12 = +12%
-    private float critChanceBonus;  // e.g., 0.05 = +5%
-    private float physicalDamagePercent; // e.g., 0.25 = +25%
+    private float baseArmour;
+    private float baseEvasion;
+    private float baseEnergyShield;
+    private float baseBlockChance;
+    @Builder.Default
+    private int maxSockets = 4;
+
+    // Legacy offensive & defensive fields (maintained for backward compatibility)
+    private float attackSpeedBonus;
+    private float critChanceBonus;
+    private float physicalDamagePercent;
     private float bonusFireMin;
     private float bonusFireMax;
     private float bonusColdMin;
     private float bonusColdMax;
     private float bonusLightningMin;
     private float bonusLightningMax;
-
-    // Defensive / accessory stats
     private float bonusLife;
     private float bonusMana;
     private float bonusArmor;
@@ -50,21 +68,62 @@ public class Item {
     private float coldResistance;
     private float lightningResistance;
 
+    // Structured Data-Driven Modifiers (preserving original rolled base values!)
+    @Builder.Default
+    private List<RolledModifier> naturalImplicits = new ArrayList<>();
+
+    /** Dedicated single Corruption Stone implicit (never occupies prefix/suffix or natural implicit slots, never locks crafting!). */
+    private RolledModifier corruptionImplicit;
+
+    @Builder.Default
+    private List<RolledModifier> explicitModifiers = new ArrayList<>();
+
     // Skill / Support Gem payload
     private SkillType grantedSkill;
     private SupportGemType supportGemType;
     private GemColor gemColor;
 
-    // Authentic PoE colored & linked Sockets on Weapons and Armour!
+    // Authentic PoE colored & linked Sockets on Weapons and Armour
     @Builder.Default
     private List<ItemSocket> sockets = new ArrayList<>();
 
-    // Legacy visual count kept synced for convenience
     @Builder.Default
     private int redSockets = 0;
 
     @Builder.Default
     private List<String> affixes = new ArrayList<>();
+
+    public ItemCategory resolveCategory() {
+        if (category != null) return category;
+        if (type == null) return null;
+        return switch (type) {
+            case RING -> (baseType != null && baseType.toLowerCase().contains("amulet"))
+                    ? ItemCategory.AMULET : ItemCategory.RING;
+            case ARMOR -> {
+                String bt = baseType != null ? baseType.toLowerCase() : "";
+                if (bt.contains("helmet") || bt.contains("hat") || bt.contains("burgonet") || bt.contains("circlet")) yield ItemCategory.HELMET;
+                if (bt.contains("glove") || bt.contains("gauntlet")) yield ItemCategory.GLOVES;
+                if (bt.contains("boot") || bt.contains("greave")) yield ItemCategory.BOOTS;
+                if (bt.contains("belt")) yield ItemCategory.BELT;
+                if (bt.contains("shield")) yield ItemCategory.SHIELD;
+                yield ItemCategory.BODY_ARMOUR;
+            }
+            case WEAPON -> {
+                String bt = baseType != null ? baseType.toLowerCase() : "";
+                if (bt.contains("battleaxe") || bt.contains("2h axe") || bt.contains("two-handed axe")) yield ItemCategory.TWO_HAND_AXE;
+                if (bt.contains("greatsword") || bt.contains("exquisite blade") || bt.contains("two-handed sword")) yield ItemCategory.TWO_HAND_SWORD;
+                if (bt.contains("sword") || bt.contains("oni-goroshi")) yield ItemCategory.ONE_HAND_SWORD;
+                if (bt.contains("dagger") || bt.contains("shank")) yield ItemCategory.DAGGER;
+                if (bt.contains("wand")) yield ItemCategory.WAND;
+                if (bt.contains("staff") || bt.contains("branch")) yield ItemCategory.STAFF;
+                if (bt.contains("bow")) yield ItemCategory.BOW;
+                if (bt.contains("maul") || bt.contains("piledriver")) yield ItemCategory.TWO_HAND_MACE;
+                if (bt.contains("club") || bt.contains("mace")) yield ItemCategory.ONE_HAND_MACE;
+                yield ItemCategory.ONE_HAND_AXE;
+            }
+            default -> null;
+        };
+    }
 
     public String getFullTitle() {
         if (baseType == null || baseType.isBlank() || name.equals(baseType)) {
@@ -74,7 +133,7 @@ public class Item {
     }
 
     public boolean isEquippable() {
-        return type == ItemType.WEAPON || type == ItemType.ARMOR || type == ItemType.RING;
+        return resolveCategory() != null;
     }
 
     public boolean isGem() {
@@ -90,9 +149,51 @@ public class Item {
     }
 
     public boolean isCraftingOrb() {
-        return type == ItemType.CURRENCY
-                && (name.contains("Transmutation") || name.contains("Alchemy") || name.contains("Chaos")
-                || name.contains("Augmentation") || name.contains("Chromatic") || name.contains("Fusing"));
+        if (type != ItemType.CURRENCY || name == null) return false;
+        return name.contains("Transmutation") || name.contains("Alchemy") || name.contains("Chaos")
+                || name.contains("Augmentation") || name.contains("Chromatic") || name.contains("Fusing")
+                || name.contains("Corruption Stone") || name.contains("Exalted") || name.contains("Annulment")
+                || name.contains("Divine") || name.contains("Scouring") || name.contains("Jeweller");
+    }
+
+    public boolean hasStructuredModifiers() {
+        return (explicitModifiers != null && !explicitModifiers.isEmpty())
+                || (naturalImplicits != null && !naturalImplicits.isEmpty())
+                || corruptionImplicit != null;
+    }
+
+    public int countPrefixes() {
+        if (explicitModifiers == null) return 0;
+        int c = 0;
+        for (RolledModifier rm : explicitModifiers) {
+            if (rm != null && rm.category() == AffixCategory.PREFIX) c++;
+        }
+        return c;
+    }
+
+    public int countSuffixes() {
+        if (explicitModifiers == null) return 0;
+        int c = 0;
+        for (RolledModifier rm : explicitModifiers) {
+            if (rm != null && rm.category() == AffixCategory.SUFFIX) c++;
+        }
+        return c;
+    }
+
+    public boolean hasExclusivityGroup(String group) {
+        if (group == null || group.isBlank() || explicitModifiers == null) return false;
+        for (RolledModifier rm : explicitModifiers) {
+            if (rm != null && group.equals(rm.exclusivityGroup())) return true;
+        }
+        return false;
+    }
+
+    public boolean hasAmplificationImplicit() {
+        return ItemModifierEvaluator.hasAmplification(this);
+    }
+
+    public List<String> getEffectiveAffixLines(boolean showOriginal) {
+        return ItemModifierEvaluator.formatExplicitLines(this, showOriginal);
     }
 
     public boolean hasSockets() {
@@ -104,7 +205,6 @@ public class Item {
         return sockets.get(index).acceptsGem(gem);
     }
 
-    /** Inserts gem into socket index, returning any previously socketed gem (or null). */
     public Item socketGemAt(int index, Item gem) {
         if (!canSocketGemAt(index, gem)) return gem;
         ItemSocket slot = sockets.get(index);
@@ -142,10 +242,6 @@ public class Item {
         return false;
     }
 
-    /**
-     * Walks the exact PoE link group containing the given Active Skill Gem and collects
-     * every distinct SupportGemType connected to it via linkedToNext chains!
-     */
     public List<SupportGemType> getLinkedSupportsFor(SkillType skill) {
         if (sockets == null || sockets.isEmpty() || skill == null) return List.of();
         List<SupportGemType> best = List.of();
@@ -153,13 +249,9 @@ public class Item {
             Item gem = sockets.get(i).getSocketedGem();
             if (gem != null && gem.getGrantedSkill() == skill) {
                 int start = i;
-                while (start > 0 && sockets.get(start - 1).isLinkedToNext()) {
-                    start--;
-                }
+                while (start > 0 && sockets.get(start - 1).isLinkedToNext()) start--;
                 int end = i;
-                while (end < sockets.size() - 1 && sockets.get(end).isLinkedToNext()) {
-                    end++;
-                }
+                while (end < sockets.size() - 1 && sockets.get(end).isLinkedToNext()) end++;
                 Set<SupportGemType> linked = new LinkedHashSet<>();
                 for (int k = start; k <= end; k++) {
                     Item other = sockets.get(k).getSocketedGem();
@@ -197,23 +289,10 @@ public class Item {
     }
 
     /**
-     * Emits all active stat modifiers granted by this equipped item into the unified Modifier Engine.
+     * Emits all active stat modifiers granted by this equipped item into the unified Modifier Engine,
+     * applying dynamic non-recursive prefix/suffix amplification where defined on the base.
      */
     public List<Modifier> toModifiers() {
-        String src = "item:" + (id != null ? id : name);
-        List<Modifier> out = new ArrayList<>();
-        if (bonusLife != 0f) out.add(Modifier.flat(StatType.MAX_LIFE, bonusLife, src));
-        if (bonusMana != 0f) out.add(Modifier.flat(StatType.MAX_MANA, bonusMana, src));
-        if (bonusArmor != 0f) out.add(Modifier.flat(StatType.ARMOUR, bonusArmor, src));
-        if (fireResistance != 0f) out.add(Modifier.flat(StatType.FIRE_RESISTANCE, fireResistance, src));
-        if (coldResistance != 0f) out.add(Modifier.flat(StatType.COLD_RESISTANCE, coldResistance, src));
-        if (lightningResistance != 0f) out.add(Modifier.flat(StatType.LIGHTNING_RESISTANCE, lightningResistance, src));
-        if (physicalDamagePercent != 0f) out.add(Modifier.increased(StatType.PHYSICAL_DAMAGE, physicalDamagePercent, src));
-        if (attackSpeedBonus != 0f) out.add(Modifier.increased(StatType.ATTACK_SPEED, attackSpeedBonus, src));
-        if (critChanceBonus != 0f) out.add(Modifier.flat(StatType.CRIT_CHANCE, critChanceBonus, src));
-        if (bonusFireMax > 0f) out.add(Modifier.flatRange(StatType.FIRE_DAMAGE, bonusFireMin, bonusFireMax, src));
-        if (bonusColdMax > 0f) out.add(Modifier.flatRange(StatType.COLD_DAMAGE, bonusColdMin, bonusColdMax, src));
-        if (bonusLightningMax > 0f) out.add(Modifier.flatRange(StatType.LIGHTNING_DAMAGE, bonusLightningMin, bonusLightningMax, src));
-        return out;
+        return ItemModifierEvaluator.evaluateItemModifiers(this);
     }
 }

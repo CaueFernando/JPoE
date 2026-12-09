@@ -1,0 +1,242 @@
+package com.jpoe;
+
+import com.jpoe.config.GameBalanceProperties;
+import com.jpoe.domain.AffixCategory;
+import com.jpoe.domain.AffixDefinition;
+import com.jpoe.domain.EquipmentLoadout;
+import com.jpoe.domain.EquipmentSlot;
+import com.jpoe.domain.Item;
+import com.jpoe.domain.ItemCategory;
+import com.jpoe.domain.ItemModifierEvaluator;
+import com.jpoe.domain.ItemRarity;
+import com.jpoe.domain.RolledModifier;
+import com.jpoe.engine.modifier.ModifierCondition;
+import com.jpoe.engine.modifier.ModifierEngine;
+import com.jpoe.engine.modifier.ModifierOp;
+import com.jpoe.engine.modifier.StatType;
+import com.jpoe.game.entity.Player;
+import com.jpoe.service.CraftingService;
+import com.jpoe.service.ItemDataRegistry;
+import com.jpoe.service.LootService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.TestExecutionListeners;
+import org.springframework.test.context.support.DependencyInjectionTestExecutionListener;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@TestExecutionListeners(listeners = DependencyInjectionTestExecutionListener.class)
+class EquipmentAndCraftingTest {
+
+    @Autowired
+    private ItemDataRegistry registry;
+
+    @Autowired
+    private CraftingService craftingService;
+
+    @Autowired
+    private LootService lootService;
+
+    @Autowired
+    private GameBalanceProperties balance;
+
+    @Autowired
+    private ModifierEngine modifierEngine;
+
+    @Test
+    void allEquipmentCategoriesAndLoadoutCombinationsValidateProperly() {
+        // Verify all 18 ItemCategory entries have bases in data/item_bases.yml
+        for (ItemCategory cat : ItemCategory.values()) {
+            assertFalse(registry.getBasesByCategory(cat).isEmpty(), "Missing YAML base for category: " + cat);
+        }
+
+        Player player = new Player(balance, null, 0f, 0f);
+        player.setLevel(65);
+        // Ensure high enough attributes for testing
+        Item sword1 = craftingService.createFromBase("rusted_sword", ItemRarity.NORMAL, 10);
+        Item axe1 = craftingService.createFromBase("rusted_hatchet", ItemRarity.NORMAL, 10);
+        Item wand = craftingService.createFromBase("driftwood_wand", ItemRarity.NORMAL, 10);
+        Item shield = craftingService.createFromBase("splintered_tower_shield", ItemRarity.NORMAL, 10);
+        Item twoHandSword = craftingService.createFromBase("exquisite_blade", ItemRarity.NORMAL, 60);
+        twoHandSword.setReqStr(10);
+        twoHandSword.setReqDex(10);
+
+        // 1. Single 1H weapon
+        assertTrue(player.equipItem(EquipmentSlot.MAIN_HAND, sword1).success());
+        assertFalse(player.getEquipment().isDualWielding());
+
+        // 2. Dual Wield (1H Sword + 1H Axe) -> grants Dual Wield speed & block bonus
+        float asBefore = player.getTotalAttackSpeedMultiplier();
+        assertTrue(player.equipItem(EquipmentSlot.OFF_HAND, axe1).success());
+        assertTrue(player.getEquipment().isDualWielding());
+        assertTrue(player.getTotalAttackSpeedMultiplier() > asBefore);
+        assertEquals(15f, player.getBlockChance(), 0.01f);
+
+        // 3. Incompatible dual wield (Sword + Wand) fails cleanly
+        assertFalse(player.equipItem(EquipmentSlot.OFF_HAND, wand).success());
+
+        // 4. 1H + Shield works and sets holdingShield
+        assertTrue(player.equipItem(EquipmentSlot.OFF_HAND, shield).success());
+        assertTrue(player.getEquipment().isHoldingShield());
+        assertFalse(player.getEquipment().isDualWielding());
+        assertTrue(player.getBlockChance() >= 24f);
+
+        // 5. 2H weapon occupies both hands, returning previous Main + Off-Hand
+        EquipmentLoadout.EquipResult twoHandRes = player.equipItem(EquipmentSlot.MAIN_HAND, twoHandSword);
+        assertTrue(twoHandRes.success());
+        assertEquals(2, twoHandRes.unequippedItems().size());
+        assertTrue(player.getEquipment().isTwoHanded());
+        assertNull(player.getEquippedOffHand());
+
+        // 6. Two independent Ring slots work simultaneously
+        Item ringL = craftingService.createFromBase("ruby_ring", ItemRarity.NORMAL, 10);
+        Item ringR = craftingService.createFromBase("ruby_ring", ItemRarity.NORMAL, 10);
+        assertTrue(player.equipItem(EquipmentSlot.RING_LEFT, ringL).success());
+        assertTrue(player.equipItem(EquipmentSlot.RING_RIGHT, ringR).success());
+        assertEquals(40f, player.getFireResistance(), 0.01f); // 20% + 20%
+
+        // 7. Requirement validation rejects low-level player even if ilvl is 80
+        Player lowPlayer = new Player(balance, null, 0f, 0f);
+        Item astral = craftingService.createFromBase("astral_plate", ItemRarity.RARE, 80);
+        assertFalse(lowPlayer.equipItem(EquipmentSlot.BODY_ARMOUR, astral).success());
+    }
+
+    @Test
+    void itemLevelGovernsExplicitCapacityNotAffixTiers() {
+        assertEquals(2, registry.getMaxPrefixes(ItemRarity.RARE, 1));
+        assertEquals(2, registry.getMaxSuffixes(ItemRarity.RARE, 44));
+        assertEquals(3, registry.getMaxPrefixes(ItemRarity.RARE, 45));
+        assertEquals(3, registry.getMaxSuffixes(ItemRarity.RARE, 59));
+        assertEquals(4, registry.getMaxPrefixes(ItemRarity.RARE, 60));
+        assertEquals(4, registry.getMaxSuffixes(ItemRarity.RARE, 85));
+
+        // Magic rarity imposes 1/1 cap even at ilvl 80
+        assertEquals(1, registry.getMaxPrefixes(ItemRarity.MAGIC, 80));
+        assertEquals(1, registry.getMaxSuffixes(ItemRarity.MAGIC, 80));
+
+        // Verify ilvl 10 Rare never exceeds 2 prefixes / 2 suffixes even after repeated Exalted Orbs
+        Random rng = new Random(42L);
+        Item lowRare = craftingService.createFromBase("war_plate", ItemRarity.RARE, 10, rng);
+        Item exalt = lootService.createCurrency("Exalted Orb", "Adds a modifier to Rare gear");
+        for (int i = 0; i < 10; i++) {
+            craftingService.applyCurrency(exalt, lowRare, rng);
+        }
+        assertTrue(lowRare.countPrefixes() <= 2);
+        assertTrue(lowRare.countSuffixes() <= 2);
+
+        // Verify ilvl 80 Rare can scale up to 4 prefixes + 4 suffixes via Exalted Orbs
+        Item highRare = craftingService.createFromBase("astral_plate", ItemRarity.RARE, 80, rng);
+        for (int i = 0; i < 12; i++) {
+            craftingService.applyCurrency(exalt, highRare, rng);
+        }
+        assertEquals(4, highRare.countPrefixes());
+        assertEquals(4, highRare.countSuffixes());
+
+        // Same affix definition has identical roll range regardless of ilvl (no tiers!)
+        AffixDefinition lifeDef = registry.getAffixById("prefix_flat_life");
+        assertNotNull(lifeDef);
+        assertEquals(45f, lifeDef.getMinValue(), 0.001f);
+        assertEquals(100f, lifeDef.getMaxValue(), 0.001f);
+    }
+
+    @Test
+    void astralPlateAndCelestialRingAmplifyNonRecursivelyAndPreserveBaseRolls() {
+        // Astral Plate (ilvl 80): 50% increased Effect of Prefix Modifiers
+        Item astralPlate = craftingService.createFromBase("astral_plate", ItemRarity.RARE, 80);
+        astralPlate.setExplicitModifiers(new ArrayList<>(List.of(
+                new RolledModifier("prefix_flat_life", "Vital", AffixCategory.PREFIX, StatType.MAX_LIFE, ModifierOp.FLAT, 100f, 0, 0, ModifierCondition.ALWAYS, Set.of(), "flat_life"),
+                new RolledModifier("prefix_flat_armour", "Fortified", AffixCategory.PREFIX, StatType.ARMOUR, ModifierOp.FLAT, 200f, 0, 0, ModifierCondition.ALWAYS, Set.of(), "flat_armour"),
+                new RolledModifier("prefix_inc_armour", "Unbreakable", AffixCategory.PREFIX, StatType.ARMOUR, ModifierOp.INCREASED, 0.40f, 0, 0, ModifierCondition.ALWAYS, Set.of(), "inc_armour"),
+                new RolledModifier("suffix_strength", "of the Titan", AffixCategory.SUFFIX, StatType.STRENGTH, ModifierOp.FLAT, 45f, 0, 0, ModifierCondition.ALWAYS, Set.of(), "attr_str")
+        )));
+        // Add a Corruption Implicit to verify amplification does NOT affect corruption implicits!
+        astralPlate.setCorruptionImplicit(new RolledModifier(
+                "corrupt_max_life", "Corrupted Vitality", AffixCategory.CORRUPTION_IMPLICIT,
+                StatType.MAX_LIFE, ModifierOp.FLAT, 40f, 0, 0, ModifierCondition.ALWAYS, Set.of(), null
+        ));
+
+        assertEquals(1.50f, ItemModifierEvaluator.getPrefixScale(astralPlate), 0.001f);
+        assertEquals(1.00f, ItemModifierEvaluator.getSuffixScale(astralPlate), 0.001f);
+
+        // Effective Life from Astral Plate = 100 * 1.5 (amplified prefix) + 40 (unamplified corruption) = 190
+        var mods = astralPlate.toModifiers();
+        float lifeFromItem = modifierEngine.evaluate(StatType.MAX_LIFE, 0f, mods, null);
+        assertEquals(190f, lifeFromItem, 0.05f);
+
+        // Suffix (+45 STR) is untouched by Prefix amplification!
+        float strFromItem = modifierEngine.evaluate(StatType.STRENGTH, 0f, mods, null);
+        assertEquals(45f, strFromItem, 0.05f);
+
+        // Original baseValue is strictly preserved!
+        assertEquals(100f, astralPlate.getExplicitModifiers().get(0).baseValue(), 0.001f);
+
+        // Tooltip displays effective values normally AND base values when showOriginal=true
+        List<String> normalLines = astralPlate.getEffectiveAffixLines(false);
+        List<String> altLines = astralPlate.getEffectiveAffixLines(true);
+        assertEquals("+150 to Maximum Life", normalLines.get(0));
+        assertTrue(altLines.get(0).contains("+150 to Maximum Life") && altLines.get(0).contains("[base: +100]"));
+        assertEquals("+300 to Armour", normalLines.get(1));
+        assertEquals("60% increased Armour", normalLines.get(2));
+        assertEquals("+45 to Strength", normalLines.get(3));
+
+        // Celestial Ring (ilvl 80): 50% increased Effect of Suffix Modifiers
+        Item celestialRing = craftingService.createFromBase("celestial_ring", ItemRarity.RARE, 80);
+        celestialRing.setExplicitModifiers(new ArrayList<>(List.of(
+                new RolledModifier("suffix_fire_res", "of the Magma", AffixCategory.SUFFIX, StatType.FIRE_RESISTANCE, ModifierOp.FLAT, 30f, 0, 0, ModifierCondition.ALWAYS, Set.of(), "fire_res"),
+                new RolledModifier("suffix_cold_res", "of the Ice", AffixCategory.SUFFIX, StatType.COLD_RESISTANCE, ModifierOp.FLAT, 30f, 0, 0, ModifierCondition.ALWAYS, Set.of(), "cold_res"),
+                new RolledModifier("suffix_intelligence", "of the Genius", AffixCategory.SUFFIX, StatType.INTELLIGENCE, ModifierOp.FLAT, 30f, 0, 0, ModifierCondition.ALWAYS, Set.of(), "attr_int"),
+                new RolledModifier("suffix_aura_effect", "of Sovereignty", AffixCategory.SUFFIX, StatType.AURA_EFFECT, ModifierOp.INCREASED, 0.20f, 0, 0, ModifierCondition.ALWAYS, Set.of(), "aura_effect")
+        )));
+        List<String> ringLines = celestialRing.getEffectiveAffixLines(false);
+        assertEquals("+45% to Fire Resistance", ringLines.get(0));
+        assertEquals("+45% to Cold Resistance", ringLines.get(1));
+        assertEquals("+45 to Intelligence", ringLines.get(2));
+        assertEquals("30% increased Effect of Auras", ringLines.get(3));
+    }
+
+    @Test
+    void corruptionStoneAddsReplacesImplicitWithoutBlockingFurtherCrafting() {
+        Random rng = new Random(1337L);
+        Item plate = craftingService.createFromBase("astral_plate", ItemRarity.RARE, 80, rng);
+        int naturalImpCountBefore = plate.getNaturalImplicits().size();
+        int prefixCountBefore = plate.countPrefixes();
+        int suffixCountBefore = plate.countSuffixes();
+
+        Item corruptionStone = lootService.createCorruptionStone();
+        assertTrue(craftingService.applyCurrency(corruptionStone, plate, rng).isPresent());
+        RolledModifier firstCorrupt = plate.getCorruptionImplicit();
+        assertNotNull(firstCorrupt);
+        assertEquals(naturalImpCountBefore, plate.getNaturalImplicits().size());
+        assertEquals(prefixCountBefore, plate.countPrefixes());
+        assertEquals(suffixCountBefore, plate.countSuffixes());
+
+        // Re-applying Corruption Stone replaces the previous corruption implicit (still max 1!)
+        assertTrue(craftingService.applyCurrency(corruptionStone, plate, rng).isPresent());
+        RolledModifier secondCorrupt = plate.getCorruptionImplicit();
+        assertNotNull(secondCorrupt);
+        assertNotEquals(firstCorrupt.affixId(), secondCorrupt.affixId());
+
+        // Further crafting STILL WORKS and PRESERVES corruptionImplicit & naturalImplicits!
+        Item chaos = lootService.createCurrency("Chaos Orb", "Reforges Rare");
+        assertTrue(craftingService.applyCurrency(chaos, plate, rng).isPresent());
+        assertEquals(secondCorrupt, plate.getCorruptionImplicit());
+        assertEquals(naturalImpCountBefore, plate.getNaturalImplicits().size());
+
+        Item divine = lootService.createCurrency("Divine Orb", "Rerolls numeric values");
+        assertTrue(craftingService.applyCurrency(divine, plate, rng).isPresent());
+        assertEquals(secondCorrupt, plate.getCorruptionImplicit());
+
+        Item chrom = lootService.createCurrency("Chromatic Orb", "Rerolls socket colors");
+        assertTrue(craftingService.applyCurrency(chrom, plate, rng).isPresent());
+        Item fusing = lootService.createCurrency("Orb of Fusing", "Links sockets");
+        assertTrue(craftingService.applyCurrency(fusing, plate, rng).isPresent());
+        assertEquals(secondCorrupt, plate.getCorruptionImplicit());
+    }
+}

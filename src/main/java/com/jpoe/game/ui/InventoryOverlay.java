@@ -1,6 +1,7 @@
 package com.jpoe.game.ui;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -8,12 +9,15 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
+import com.jpoe.domain.EquipmentLoadout;
+import com.jpoe.domain.EquipmentSlot;
 import com.jpoe.domain.GemColor;
 import com.jpoe.domain.InventoryGrid;
 import com.jpoe.domain.Item;
 import com.jpoe.domain.ItemRarity;
 import com.jpoe.domain.ItemSocket;
 import com.jpoe.domain.ItemType;
+import com.jpoe.domain.RolledModifier;
 import com.jpoe.domain.SkillSupportSummary;
 import com.jpoe.domain.SkillType;
 import com.jpoe.domain.SupportGemType;
@@ -22,7 +26,9 @@ import com.jpoe.game.entity.Player;
 import com.jpoe.service.LootService;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -37,8 +43,8 @@ import java.util.function.Consumer;
 public class InventoryOverlay {
 
     private static final float CELL_SIZE = 42f;
-    private static final float PANEL_W = 492f;
-    private static final float PANEL_H = 562f;
+    private static final float PANEL_W = 506f;
+    private static final float PANEL_H = 574f;
 
     private final GlyphLayout layout = new GlyphLayout();
     private final Rectangle panelRect = new Rectangle();
@@ -46,9 +52,13 @@ public class InventoryOverlay {
     private final Rectangle closeBtnRect = new Rectangle();
     private final Rectangle activeLinksRect = new Rectangle();
     private final Rectangle gridRect = new Rectangle();
-    private final Rectangle weaponSlotRect = new Rectangle();
-    private final Rectangle armorSlotRect = new Rectangle();
-    private final Rectangle ringSlotRect = new Rectangle();
+    private final Map<EquipmentSlot, Rectangle> slotRects = new EnumMap<>(EquipmentSlot.class);
+
+    public InventoryOverlay() {
+        for (EquipmentSlot s : EquipmentSlot.values()) {
+            slotRects.put(s, new Rectangle());
+        }
+    }
 
     private Item heldItem;
     private Item activeCraftingOrb;
@@ -106,14 +116,28 @@ public class InventoryOverlay {
 
         float gw = InventoryGrid.DEFAULT_COLS * CELL_SIZE;
         float gh = InventoryGrid.DEFAULT_ROWS * CELL_SIZE;
-        gridRect.set(px + (PANEL_W - gw) * 0.5f, py + 18f, gw, gh);
+        gridRect.set(px + (PANEL_W - gw) * 0.5f, py + 16f, gw, gh);
 
-        float equipTop = py + PANEL_H - 80f;
-        float equipBottom = equipTop - 136f;
-        weaponSlotRect.set(px + 20f, equipBottom, 86f, 136f);
-        armorSlotRect.set(px + 116f, equipBottom, 96f, 136f);
-        ringSlotRect.set(px + 222f, equipTop - 54f, 52f, 52f);
-        activeLinksRect.set(px + 284f, equipBottom, 188f, 136f);
+        // Full 10-slot Gothic Paper-Doll Layout matching Image 2!
+        float topY = py + PANEL_H - 72f;
+        float row1Bot = topY - 114f;
+        float row2Bot = row1Bot - 52f;
+
+        slotRects.get(EquipmentSlot.MAIN_HAND).set(px + 18f, row1Bot, 66f, 114f);
+        slotRects.get(EquipmentSlot.OFF_HAND).set(px + 92f, row1Bot, 60f, 114f);
+
+        slotRects.get(EquipmentSlot.HELMET).set(px + 164f, topY - 46f, 54f, 46f);
+        slotRects.get(EquipmentSlot.BODY_ARMOUR).set(px + 160f, row1Bot, 62f, 62f);
+
+        slotRects.get(EquipmentSlot.AMULET).set(px + 230f, topY - 34f, 36f, 34f);
+        slotRects.get(EquipmentSlot.RING_LEFT).set(px + 230f, topY - 74f, 36f, 34f);
+        slotRects.get(EquipmentSlot.RING_RIGHT).set(px + 230f, row1Bot, 36f, 34f);
+
+        slotRects.get(EquipmentSlot.GLOVES).set(px + 18f, row2Bot, 68f, 42f);
+        slotRects.get(EquipmentSlot.BELT).set(px + 94f, row2Bot + 4f, 100f, 34f);
+        slotRects.get(EquipmentSlot.BOOTS).set(px + 202f, row2Bot, 64f, 42f);
+
+        activeLinksRect.set(px + 278f, row2Bot, 210f, 166f);
     }
 
     /** Computes PoE zig-zag socket rectangles inside an item slot (size 24px for equipped, 12px for grid). */
@@ -189,21 +213,16 @@ public class InventoryOverlay {
             return true;
         }
 
-        // 1. Check Equipment Slots (including direct Gem Socketing when holding a Gem!)
-        if (weaponSlotRect.contains(sx, sy)) {
-            if (heldItem != null && heldItem.isGem() && player.getEquippedWeapon() != null) {
-                return trySocketHeldGemIntoGear(sx, sy, weaponSlotRect, player.getEquippedWeapon(), player, assets);
+        // 1. Check all 10 Equipment Slots (including direct Gem Socketing when holding a Gem!)
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            Rectangle r = slotRects.get(slot);
+            if (r.contains(sx, sy)) {
+                Item equipped = player.getEquipped(slot);
+                if (heldItem != null && heldItem.isGem() && equipped != null) {
+                    return trySocketHeldGemIntoGear(sx, sy, r, equipped, player, assets);
+                }
+                return interactEquipSlot(slot, player, assets);
             }
-            return interactEquipSlot(ItemType.WEAPON, player, assets);
-        }
-        if (armorSlotRect.contains(sx, sy)) {
-            if (heldItem != null && heldItem.isGem() && player.getEquippedArmor() != null) {
-                return trySocketHeldGemIntoGear(sx, sy, armorSlotRect, player.getEquippedArmor(), player, assets);
-            }
-            return interactEquipSlot(ItemType.ARMOR, player, assets);
-        }
-        if (ringSlotRect.contains(sx, sy)) {
-            return interactEquipSlot(ItemType.RING, player, assets);
         }
 
         // 2. Check 10x5 Matrix Grid
@@ -294,15 +313,14 @@ public class InventoryOverlay {
             return true;
         }
 
-        // 1. Authentic PoE: Right-Click a socketed gem on Equipped Weapon or Armour to UNSOCKET it!
-        if (weaponSlotRect.contains(sx, sy) && player.getEquippedWeapon() != null) {
-            if (tryUnsocketFromGear(sx, sy, weaponSlotRect, player.getEquippedWeapon(), player, assets)) {
-                return true;
-            }
-        }
-        if (armorSlotRect.contains(sx, sy) && player.getEquippedArmor() != null) {
-            if (tryUnsocketFromGear(sx, sy, armorSlotRect, player.getEquippedArmor(), player, assets)) {
-                return true;
+        // 1. Authentic PoE: Right-Click a socketed gem on ANY Equipped Gear slot to UNSOCKET it!
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            Rectangle r = slotRects.get(slot);
+            Item eq = player.getEquipped(slot);
+            if (eq != null && r.contains(sx, sy)) {
+                if (tryUnsocketFromGear(sx, sy, r, eq, player, assets)) {
+                    return true;
+                }
             }
         }
 
@@ -365,10 +383,14 @@ public class InventoryOverlay {
         InventoryGrid.PlacedItem gridTarget = null;
         boolean equippedTarget = false;
 
-        if (weaponSlotRect.contains(sx, sy)) { target = player.getEquippedWeapon(); equippedTarget = true; }
-        else if (armorSlotRect.contains(sx, sy)) { target = player.getEquippedArmor(); equippedTarget = true; }
-        else if (ringSlotRect.contains(sx, sy)) { target = player.getEquippedRing(); equippedTarget = true; }
-        else if (gridRect.contains(sx, sy)) {
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            if (slotRects.get(slot).contains(sx, sy)) {
+                target = player.getEquipped(slot);
+                equippedTarget = true;
+                break;
+            }
+        }
+        if (target == null && gridRect.contains(sx, sy)) {
             int col = (int) ((sx - gridRect.x) / CELL_SIZE);
             int row = (int) ((gridRect.y + gridRect.height - sy) / CELL_SIZE);
             gridTarget = player.getInventoryGrid().getAt(col, row);
@@ -407,37 +429,34 @@ public class InventoryOverlay {
         return true;
     }
 
-    private boolean interactEquipSlot(ItemType slotType, Player player, GameAssets assets) {
-        Item current = switch (slotType) {
-            case WEAPON -> player.getEquippedWeapon();
-            case ARMOR -> player.getEquippedArmor();
-            case RING -> player.getEquippedRing();
-            default -> null;
-        };
-
+    private boolean interactEquipSlot(EquipmentSlot slot, Player player, GameAssets assets) {
+        Item current = player.getEquipped(slot);
         if (heldItem == null) {
             if (current != null) {
-                heldItem = current;
-                setEquipped(player, slotType, null);
-                assets.getSounds().play(assets.getSounds().getLootPickup(), 0.45f);
+                EquipmentLoadout.EquipResult res = player.equipItem(slot, null);
+                if (res.success()) {
+                    heldItem = current;
+                    assets.getSounds().play(assets.getSounds().getLootPickup(), 0.45f);
+                }
             }
-        } else if (heldItem.getType() == slotType) {
-            Item prev = current;
-            setEquipped(player, slotType, heldItem);
-            heldItem = prev;
+            return true;
+        }
+        EquipmentLoadout.EquipResult res = player.equipItem(slot, heldItem);
+        if (res.success()) {
+            heldItem = null;
+            for (int i = 0; i < res.unequippedItems().size(); i++) {
+                Item removed = res.unequippedItems().get(i);
+                if (i == 0) {
+                    heldItem = removed;
+                } else {
+                    player.getInventoryGrid().autoAdd(removed);
+                }
+            }
             assets.getSounds().play(assets.getSounds().getLootPickup(), 0.60f);
+        } else {
+            setStatus(res.message(), 2.8f);
         }
         return true;
-    }
-
-    private void setEquipped(Player player, ItemType slotType, Item item) {
-        switch (slotType) {
-            case WEAPON -> player.setEquippedWeapon(item);
-            case ARMOR -> player.setEquippedArmor(item);
-            case RING -> player.setEquippedRing(item);
-            default -> {}
-        }
-        player.refreshClampedResources();
     }
 
     private int[] computeDropCell(float sx, float sy, Item item) {
@@ -490,34 +509,27 @@ public class InventoryOverlay {
 
         Item hoveredItem = null;
 
-        // 2. Paper-Doll Equipment Slots WITH Interactive Colored Sockets & Golden Links!
-        Item hovWeapon = renderEquipSlot(batch, assets, weaponSlotRect, "WEAPON", player.getEquippedWeapon(),
-                ItemType.WEAPON, mouseX, mouseY);
-        if (hovWeapon != null) hoveredItem = hovWeapon;
-
-        Item hovArmor = renderEquipSlot(batch, assets, armorSlotRect, "ARMOUR", player.getEquippedArmor(),
-                ItemType.ARMOR, mouseX, mouseY);
-        if (hovArmor != null) hoveredItem = hovArmor;
-
-        Item hovRing = renderEquipSlot(batch, assets, ringSlotRect, "RING", player.getEquippedRing(),
-                ItemType.RING, mouseX, mouseY);
-        if (hovRing != null) hoveredItem = hovRing;
+        // 2. Full 10-Slot Paper-Doll Equipment WITH Interactive Colored Sockets & Golden Links!
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            Item hovSlot = renderEquipSlot(batch, assets, slotRects.get(slot), slot, player.getEquipped(slot), mouseX, mouseY);
+            if (hovSlot != null) hoveredItem = hovSlot;
+        }
 
         // Live Image-2 Style ACTIVE LINKS Showcase Card (Skill Icon + Linked Colored Gem Orbs + Description!)
         renderActiveLinksCard(batch, assets, player, mouseX, mouseY);
 
         // 3. Compact Character Summary Strip (pointing to full [C] Character Sheet!)
-        float statY = weaponSlotRect.y - 60f;
-        drawBox(batch, assets, gridRect.x, statY, gridRect.width, 46f,
+        float statY = gridRect.y + gridRect.height + 28f;
+        drawBox(batch, assets, gridRect.x, statY, gridRect.width, 44f,
                 new Color(0.055f, 0.05f, 0.06f, 0.96f), new Color(0.46f, 0.38f, 0.24f, 0.94f), 1.3f);
         small.setColor(0.92f, 0.88f, 0.78f, 1f);
-        small.draw(batch, String.format("Lv %d Marauder  |  Life %.0f  |  Armour %.0f  |  Res %d/%d/%d%%",
-                player.getLevel(), player.getMaxLife(), player.getTotalArmor(),
+        small.draw(batch, String.format("Lv %d Marauder  |  Life %.0f  |  ES %.0f  |  Armour %.0f  |  Res %d/%d/%d%%",
+                player.getLevel(), player.getMaxLife(), player.getMaxEnergyShield(), player.getTotalArmor(),
                 Math.round(player.getFireResistance()), Math.round(player.getColdResistance()), Math.round(player.getLightningResistance())),
-                gridRect.x + 10f, statY + 36f);
+                gridRect.x + 8f, statY + 34f);
         small.setColor(0.68f, 0.82f, 0.96f, 1f);
-        small.draw(batch, "Drag Gems into R/G/B sockets  |  RMB Socket = Unsocket  |  [C] Stats",
-                gridRect.x + 10f, statY + 17f);
+        small.draw(batch, "Drag Gems to R/G/B sockets  |  Hold [ALT] on Item = Base Rolls  |  [C] Stats",
+                gridRect.x + 8f, statY + 15f);
 
         // Status / Crafting Prompt Line above Grid
         String hint = (activeCraftingOrb != null)
@@ -770,10 +782,11 @@ public class InventoryOverlay {
     }
 
     /** Renders an Equipment Slot + its interactive Sockets & Links; returns hovered Gem or Gear for tooltip! */
-    private Item renderEquipSlot(SpriteBatch batch, GameAssets assets, Rectangle rect, String label,
-                                 Item item, ItemType expectedType, float mx, float my) {
+    private Item renderEquipSlot(SpriteBatch batch, GameAssets assets, Rectangle rect, EquipmentSlot slot,
+                                 Item item, float mx, float my) {
         boolean hov = rect.contains(mx, my);
-        boolean validGearHighlight = heldItem != null && heldItem.getType() == expectedType;
+        boolean validGearHighlight = heldItem != null && heldItem.resolveCategory() != null
+                && heldItem.resolveCategory().getCompatibleSlots().contains(slot);
         boolean validGemHighlight = heldItem != null && heldItem.isGem() && item != null && item.hasSockets();
 
         Color bg = item != null ? rarityCellFill(item.getRarity(), hov) : new Color(0.06f, 0.055f, 0.065f, 0.96f);
@@ -784,20 +797,35 @@ public class InventoryOverlay {
                 ? new Color(0.32f, 0.95f, 0.56f, 1f)
                 : (item != null ? item.getRarity().getTextColor() : new Color(0.38f, 0.33f, 0.25f, 0.92f));
 
-        drawBox(batch, assets, rect.x, rect.y, rect.width, rect.height, bg, hov ? Color.WHITE : border, hov ? 2.0f : 1.5f);
+        drawBox(batch, assets, rect.x, rect.y, rect.width, rect.height, bg, hov ? Color.WHITE : border, hov ? 2.0f : 1.4f);
 
         BitmapFont small = assets.getSmallFont();
-        small.setColor(0.76f, 0.70f, 0.56f, 0.95f);
-        layout.setText(small, label);
-        small.draw(batch, label, rect.x + (rect.width - layout.width) * 0.5f, rect.y + rect.height + 16f);
+        String shortLabel = switch (slot) {
+            case MAIN_HAND -> "MAIN";
+            case OFF_HAND -> "OFF";
+            case HELMET -> "HELM";
+            case BODY_ARMOUR -> "BODY";
+            case GLOVES -> "GLOVE";
+            case BOOTS -> "BOOTS";
+            case AMULET -> "AMUL";
+            case RING_LEFT -> "R(L)";
+            case RING_RIGHT -> "R(R)";
+            case BELT -> "BELT";
+        };
+        if (item == null) {
+            small.setColor(0.56f, 0.52f, 0.44f, 0.80f);
+            layout.setText(small, shortLabel);
+            small.draw(batch, shortLabel, rect.x + (rect.width - layout.width) * 0.5f, rect.y + (rect.height + layout.height) * 0.5f);
+        }
 
         Item hoveredSocketGem = null;
         if (item != null) {
             drawItemIconFit(batch, assets.getItemIcon(item.getIconKey()),
-                    rect.x + 6f, rect.y + 6f, rect.width - 12f, rect.height - 12f);
+                    rect.x + 4f, rect.y + 4f, rect.width - 8f, rect.height - 8f);
 
             if (item.hasSockets()) {
-                hoveredSocketGem = drawSocketsOverlay(batch, assets, rect, item, 26f, mx, my, validGemHighlight);
+                float sockSz = Math.min(22f, Math.min(rect.width, rect.height) * 0.34f);
+                hoveredSocketGem = drawSocketsOverlay(batch, assets, rect, item, sockSz, mx, my, validGemHighlight);
             }
         }
         if (hoveredSocketGem != null) return hoveredSocketGem;
@@ -888,11 +916,26 @@ public class InventoryOverlay {
     }
 
     private void renderTooltip(SpriteBatch batch, GameAssets assets, Item item, float mx, float my) {
-        float w = 330f;
-        float lineH = 20f;
-        boolean hasBaseStats = item.getType() == ItemType.WEAPON || item.getBonusArmor() > 0f;
+        boolean showOriginal = Gdx.input.isKeyPressed(Input.Keys.ALT_LEFT) || Gdx.input.isKeyPressed(Input.Keys.ALT_RIGHT);
+        List<RolledModifier> natImps = item.getNaturalImplicits() != null ? item.getNaturalImplicits() : List.of();
+        RolledModifier corruptImp = item.getCorruptionImplicit();
+        List<String> explicitLines = item.getEffectiveAffixLines(showOriginal);
+
+        float w = 356f;
+        float lineH = 19f;
+        boolean hasBaseStats = item.getMaxDamage() > 0f || item.getBonusArmor() > 0f || item.getBaseArmour() > 0f
+                || item.getBaseEvasion() > 0f || item.getBaseEnergyShield() > 0f || item.getBaseBlockChance() > 0f;
+        boolean hasReqs = item.isEquippable() && (item.getRequiredLevel() > 1 || item.getReqStr() > 0 || item.getReqDex() > 0 || item.getReqInt() > 0);
         boolean hasSockets = item.hasSockets();
-        float h = 88f + (hasBaseStats ? 22f : 0f) + (hasSockets ? 20f : 0f) + item.getAffixes().size() * lineH;
+
+        float h = 92f
+                + (hasBaseStats ? 20f : 0f)
+                + (hasReqs ? 20f : 0f)
+                + (hasSockets ? 20f : 0f)
+                + (!natImps.isEmpty() ? (natImps.size() * lineH + 8f) : 0f)
+                + (corruptImp != null ? (lineH + 10f) : 0f)
+                + explicitLines.size() * lineH;
+
         float x = Math.max(14f, panelRect.x - w - 16f);
         float y = Math.min(Gdx.graphics.getHeight() - h - 14f, Math.max(120f, my - h * 0.5f));
 
@@ -914,33 +957,70 @@ public class InventoryOverlay {
         ui.draw(batch, item.getName(), x + (w - layout.width) * 0.5f, y + h - 10f);
 
         small.setColor(0.80f, 0.78f, 0.74f, 1f);
-        String sub = item.getRarity().getDisplayName() + " " + item.getBaseType()
-                + "  [" + item.getGridWidth() + "x" + item.getGridHeight() + "]";
+        String ilvlTag = item.isEquippable() ? ("  —  ilvl " + item.getItemLevel()) : ("  [" + item.getGridWidth() + "x" + item.getGridHeight() + "]");
+        String sub = item.getBaseType() + ilvlTag;
         layout.setText(small, sub);
         small.draw(batch, sub, x + (w - layout.width) * 0.5f, y + h - 30f);
 
-        float cy = y + h - 62f;
-        if (item.getType() == ItemType.WEAPON) {
+        float cy = y + h - 60f;
+        if (hasBaseStats) {
+            StringBuilder bs = new StringBuilder();
+            if (item.getMaxDamage() > 0f) bs.append(String.format("Phys: %.0f-%.0f  ", item.getMinDamage(), item.getMaxDamage()));
+            float arm = Math.max(item.getBaseArmour(), item.getBonusArmor());
+            if (arm > 0f) bs.append(String.format("Armour: %.0f  ", arm));
+            if (item.getBaseEvasion() > 0f) bs.append(String.format("Evasion: %.0f  ", item.getBaseEvasion()));
+            if (item.getBaseEnergyShield() > 0f) bs.append(String.format("ES: %.0f  ", item.getBaseEnergyShield()));
+            if (item.getBaseBlockChance() > 0f) bs.append(String.format("Block: %.0f%%", item.getBaseBlockChance()));
             small.setColor(0.92f, 0.90f, 0.84f, 1f);
-            small.draw(batch, String.format("Physical Damage: %.0f - %.0f", item.getMinDamage(), item.getMaxDamage()), x + 14f, cy);
-            cy -= 22f;
-        } else if (item.getBonusArmor() > 0f) {
-            small.setColor(0.92f, 0.90f, 0.84f, 1f);
-            small.draw(batch, String.format("Armour: %.0f", item.getBonusArmor()), x + 14f, cy);
-            cy -= 22f;
+            small.draw(batch, bs.toString().trim(), x + 14f, cy);
+            cy -= 20f;
         }
-
+        if (hasReqs) {
+            StringBuilder rq = new StringBuilder("Requires Lv " + item.getRequiredLevel());
+            if (item.getReqStr() > 0) rq.append("  STR ").append(item.getReqStr());
+            if (item.getReqDex() > 0) rq.append("  DEX ").append(item.getReqDex());
+            if (item.getReqInt() > 0) rq.append("  INT ").append(item.getReqInt());
+            small.setColor(0.78f, 0.76f, 0.72f, 0.95f);
+            small.draw(batch, rq.toString(), x + 14f, cy);
+            cy -= 20f;
+        }
         if (hasSockets) {
             small.setColor(0.94f, 0.82f, 0.44f, 1f);
             small.draw(batch, "Sockets: " + item.getSocketString(), x + 14f, cy);
             cy -= 20f;
         }
 
+        // Natural Base Implicits (e.g. "50% increased Effect of Prefix Modifiers")
+        if (!natImps.isEmpty()) {
+            batch.setColor(0.42f, 0.46f, 0.62f, 0.65f);
+            batch.draw(assets.getWhitePixel(), x + 12f, cy + 4f, w - 24f, 1f);
+            cy -= 4f;
+            small.setColor(0.58f, 0.72f, 1.0f, 1f);
+            for (RolledModifier imp : natImps) {
+                small.draw(batch, imp.formatLine(1.0f, false), x + 14f, cy);
+                cy -= lineH;
+            }
+            batch.setColor(0.42f, 0.46f, 0.62f, 0.55f);
+            batch.draw(assets.getWhitePixel(), x + 12f, cy + 8f, w - 24f, 1f);
+            cy -= 4f;
+        }
+
+        // Dedicated Corruption Stone Implicit (does not lock crafting!)
+        if (corruptImp != null) {
+            small.setColor(0.96f, 0.36f, 0.64f, 1f);
+            small.draw(batch, "[Corrupted] " + corruptImp.formatLine(1.0f, false), x + 14f, cy);
+            cy -= lineH;
+            batch.setColor(0.75f, 0.24f, 0.46f, 0.55f);
+            batch.draw(assets.getWhitePixel(), x + 12f, cy + 8f, w - 24f, 1f);
+            cy -= 6f;
+        }
+
+        // Explicit Prefixes & Suffixes (effective amplified values, + base rolls when holding ALT!)
         small.setColor(item.isGem()
                 ? new Color(0.42f, 0.94f, 0.84f, 1f)
-                : (item.getRarity() == ItemRarity.UNIQUE ? new Color(0.95f, 0.62f, 0.34f, 1f) : new Color(0.56f, 0.70f, 1f, 1f)));
-        for (String affix : item.getAffixes()) {
-            small.draw(batch, affix, x + 14f, cy);
+                : (item.getRarity() == ItemRarity.UNIQUE ? new Color(0.95f, 0.62f, 0.34f, 1f) : new Color(0.68f, 0.78f, 1f, 1f)));
+        for (String line : explicitLines) {
+            small.draw(batch, line, x + 14f, cy);
             cy -= lineH;
         }
 
@@ -950,8 +1030,10 @@ public class InventoryOverlay {
             footer = "Right-Click to Craft  |  Left-Click to Move";
         } else if (item.isGem()) {
             footer = "RMB in Grid: Quick-Socket  |  RMB in Gear: Unsocket";
+        } else if (item.hasAmplificationImplicit()) {
+            footer = showOriginal ? "Showing Base Rolls (Amplified Dynamically)" : "Hold [ALT] to view Original Base Rolls";
         } else if (item.isEquippable()) {
-            footer = "Right-Click to Quick-Equip  |  Drop Gems on Sockets";
+            footer = "RMB: Quick-Equip  |  Drop Gems on Sockets";
         } else {
             footer = "Left-Click to Move";
         }

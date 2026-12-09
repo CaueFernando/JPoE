@@ -1,0 +1,130 @@
+# JPoE Corruption Stone Implicit Pool
+# Applying a Corruption Stone rolls 1 dedicated Corruption Implicit without occupying prefix/suffix
+# or natural implicit slots, and NEVER blocks further crafting!
+
+corruptionImplicits:
+  - id: corrupt_max_fire_res
+    name: "Corrupted Ember Ward"
+    stat: MAX_FIRE_RESISTANCE
+    op: FLAT
+    minValue: 1
+    maxValue: 2
+    weight: 700
+    categories: [BODY_ARMOUR, SHIELD, HELMET, AMULET, RING]
+
+  - id: corrupt_all_res
+    name: "Corrupted Prismatic Seal"
+    stat: ALL_ELEMENTAL_RESISTANCES
+    op: FLAT
+    minValue: 8
+    maxValue: 15
+    weight: 900
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD, RING, AMULET, BELT]
+
+  - id: corrupt_phys_to_fire
+    name: "Corrupted Flame Conversion"
+    stat: PHYS_TO_FIRE_CONVERSION
+    op: FLAT
+    minValue: 0.10
+    maxValue: 0.20
+    weight: 750
+    categories: [ONE_HAND_SWORD, TWO_HAND_SWORD, ONE_HAND_AXE, TWO_HAND_AXE, ONE_HAND_MACE, TWO_HAND_MACE, DAGGER, BOW, GLOVES]
+
+  - id: corrupt_attack_speed
+    name: "Corrupted Frenzy"
+    stat: ATTACK_SPEED
+    op: INCREASED
+    minValue: 0.06
+    maxValue: 0.12
+    weight: 850
+    categories: [ONE_HAND_SWORD, TWO_HAND_SWORD, ONE_HAND_AXE, TWO_HAND_AXE, ONE_HAND_MACE, TWO_HAND_MACE, DAGGER, BOW, GLOVES, RING]
+
+  - id: corrupt_cast_speed
+    name: "Corrupted Arcana"
+    stat: CAST_SPEED
+    op: INCREASED
+    minValue: 0.06
+    maxValue: 0.12
+    weight: 800
+    categories: [WAND, STAFF, DAGGER, RING, AMULET, GLOVES, SHIELD]
+
+  - id: corrupt_aura_effect
+    name: "Corrupted Sovereignty"
+    stat: AURA_EFFECT
+    op: INCREASED
+    minValue: 0.08
+    maxValue: 0.16
+    weight: 750
+    categories: [HELMET, BODY_ARMOUR, AMULET, RING, SHIELD, BELT]
+
+  - id: corrupt_aoe
+    name: "Corrupted Expanse"
+    stat: AREA_OF_EFFECT
+    op: INCREASED
+    minValue: 0.10
+    maxValue: 0.20
+    weight: 850
+    categories: [BODY_ARMOUR, HELMET, GLOVES, ONE_HAND_AXE, TWO_HAND_AXE, ONE_HAND_MACE, TWO_HAND_MACE, STAFF, AMULET]
+
+  - id: corrupt_max_life
+    name: "Corrupted Vitality"
+    stat: MAX_LIFE
+    op: FLAT
+    minValue: 30
+    maxValue: 55
+    weight: 950
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD, BELT, RING, AMULET]
+
+  - id: corrupt_max_es
+    name: "Corrupted Aegis"
+    stat: MAX_ENERGY_SHIELD
+    op: FLAT
+    minValue: 25
+    maxValue: 50
+    weight: 850
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD, RING, AMULET]
+
+  - id: corrupt_chaos_res
+    name: "Corrupted Void Ward"
+    stat: CHAOS_RESISTANCE
+    op: FLAT
+    minValue: 10
+    maxValue: 20
+    weight: 800
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD, RING, AMULET, BELT]
+
+  - id: corrupt_crit_multi
+    name: "Corrupted Lethality"
+    stat: CRIT_MULTIPLIER
+    op: FLAT
+    minValue: 0.18
+    maxValue: 0.32
+    weight: 800
+    categories: [ONE_HAND_SWORD, TWO_HAND_SWORD, ONE_HAND_AXE, TWO_HAND_AXE, DAGGER, WAND, STAFF, BOW, AMULET, GLOVES]
+
+  - id: corrupt_extra_proj
+    name: "Corrupted Volley"
+    stat: PROJECTILE_COUNT
+    op: FLAT
+    minValue: 1
+    maxValue: 1
+    weight: 500
+    categories: [BOW, WAND, AMULET, GLOVES]
+
+  - id: corrupt_block
+    name: "Corrupted Bastion"
+    stat: BLOCK_CHANCE
+    op: FLAT
+    minValue: 4
+    maxValue: 8
+    weight: 750
+    categories: [SHIELD, STAFF, BODY_ARMOUR]
+
+  - id: corrupt_move_speed
+    name: "Corrupted Stride"
+    stat: MOVEMENT_SPEED
+    op: INCREASED
+    minValue: 0.06
+    maxValue: 0.12
+    weight: 850
+    categories: [BOOTS, BELT]

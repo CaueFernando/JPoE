@@ -1,0 +1,378 @@
+# JPoE Centralized Tier-Free Affix Pool
+# NO individual tiers: every affix has one canonical roll range regardless of Item Level!
+
+affixes:
+  # ==================== PREFIXES ====================
+  - id: prefix_flat_life
+    name: "Vital"
+    category: PREFIX
+    stat: MAX_LIFE
+    op: FLAT
+    minValue: 45
+    maxValue: 100
+    weight: 1000
+    exclusivityGroup: flat_life
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD, BELT, RING, AMULET]
+
+  - id: prefix_flat_mana
+    name: "Sapphire's"
+    category: PREFIX
+    stat: MAX_MANA
+    op: FLAT
+    minValue: 35
+    maxValue: 85
+    weight: 850
+    exclusivityGroup: flat_mana
+    categories: [HELMET, BODY_ARMOUR, GLOVES, BOOTS, SHIELD, RING, AMULET, WAND, STAFF]
+
+  - id: prefix_flat_es
+    name: "Resplendent"
+    category: PREFIX
+    stat: MAX_ENERGY_SHIELD
+    op: FLAT
+    minValue: 30
+    maxValue: 90
+    weight: 850
+    exclusivityGroup: flat_es
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD, RING, AMULET, BELT]
+
+  - id: prefix_flat_armour
+    name: "Fortified"
+    category: PREFIX
+    stat: ARMOUR
+    op: FLAT
+    minValue: 80
+    maxValue: 200
+    weight: 900
+    exclusivityGroup: flat_armour
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD, BELT]
+
+  - id: prefix_inc_armour
+    name: "Unbreakable"
+    category: PREFIX
+    stat: ARMOUR
+    op: INCREASED
+    minValue: 0.25
+    maxValue: 0.45
+    weight: 850
+    exclusivityGroup: inc_armour
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD]
+
+  - id: prefix_flat_evasion
+    name: "Fleet"
+    category: PREFIX
+    stat: EVASION
+    op: FLAT
+    minValue: 80
+    maxValue: 200
+    weight: 850
+    exclusivityGroup: flat_evasion
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD, RING]
+
+  - id: prefix_inc_evasion
+    name: "Mirage"
+    category: PREFIX
+    stat: EVASION
+    op: INCREASED
+    minValue: 0.25
+    maxValue: 0.45
+    weight: 800
+    exclusivityGroup: inc_evasion
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD]
+
+  - id: prefix_inc_phys
+    name: "Tyrannical"
+    category: PREFIX
+    stat: PHYSICAL_DAMAGE
+    op: INCREASED
+    minValue: 0.30
+    maxValue: 0.65
+    weight: 950
+    exclusivityGroup: inc_phys
+    categories: [ONE_HAND_SWORD, TWO_HAND_SWORD, ONE_HAND_AXE, TWO_HAND_AXE, ONE_HAND_MACE, TWO_HAND_MACE, DAGGER, BOW, STAFF]
+
+  - id: prefix_flat_phys
+    name: "Flaring"
+    category: PREFIX
+    stat: PHYSICAL_DAMAGE
+    op: FLAT
+    minValue: 8
+    maxValue: 16
+    secondaryMin: 18
+    secondaryMax: 32
+    weight: 900
+    exclusivityGroup: flat_phys
+    categories: [ONE_HAND_SWORD, TWO_HAND_SWORD, ONE_HAND_AXE, TWO_HAND_AXE, ONE_HAND_MACE, TWO_HAND_MACE, DAGGER, BOW, RING, AMULET, GLOVES]
+
+  - id: prefix_flat_fire
+    name: "Cremating"
+    category: PREFIX
+    stat: FIRE_DAMAGE
+    op: FLAT
+    minValue: 10
+    maxValue: 20
+    secondaryMin: 22
+    secondaryMax: 42
+    weight: 850
+    exclusivityGroup: flat_fire
+    categories: [ONE_HAND_SWORD, TWO_HAND_SWORD, ONE_HAND_AXE, TWO_HAND_AXE, ONE_HAND_MACE, TWO_HAND_MACE, DAGGER, WAND, STAFF, BOW, RING, AMULET, GLOVES]
+
+  - id: prefix_flat_cold
+    name: "Glaciated"
+    category: PREFIX
+    stat: COLD_DAMAGE
+    op: FLAT
+    minValue: 9
+    maxValue: 18
+    secondaryMin: 20
+    secondaryMax: 38
+    weight: 850
+    exclusivityGroup: flat_cold
+    categories: [ONE_HAND_SWORD, TWO_HAND_SWORD, ONE_HAND_AXE, TWO_HAND_AXE, ONE_HAND_MACE, TWO_HAND_MACE, DAGGER, WAND, STAFF, BOW, RING, AMULET, GLOVES]
+
+  - id: prefix_flat_lightning
+    name: "Electrocuting"
+    category: PREFIX
+    stat: LIGHTNING_DAMAGE
+    op: FLAT
+    minValue: 4
+    maxValue: 10
+    secondaryMin: 28
+    secondaryMax: 56
+    weight: 850
+    exclusivityGroup: flat_lightning
+    categories: [ONE_HAND_SWORD, TWO_HAND_SWORD, ONE_HAND_AXE, TWO_HAND_AXE, ONE_HAND_MACE, TWO_HAND_MACE, DAGGER, WAND, STAFF, BOW, RING, AMULET, GLOVES]
+
+  - id: prefix_flat_chaos
+    name: "Malicious"
+    category: PREFIX
+    stat: CHAOS_DAMAGE
+    op: FLAT
+    minValue: 8
+    maxValue: 16
+    secondaryMin: 18
+    secondaryMax: 34
+    weight: 600
+    exclusivityGroup: flat_chaos
+    categories: [ONE_HAND_SWORD, TWO_HAND_SWORD, DAGGER, WAND, STAFF, BOW, RING, AMULET]
+
+  - id: prefix_spell_damage
+    name: "Runic"
+    category: PREFIX
+    stat: SPELL_DAMAGE
+    op: INCREASED
+    minValue: 0.25
+    maxValue: 0.55
+    weight: 850
+    exclusivityGroup: spell_dmg
+    categories: [WAND, STAFF, DAGGER, SHIELD, AMULET]
+
+  - id: prefix_elem_damage
+    name: "Prismatic"
+    category: PREFIX
+    stat: ELEMENTAL_DAMAGE
+    op: INCREASED
+    minValue: 0.20
+    maxValue: 0.42
+    weight: 800
+    exclusivityGroup: elem_dmg
+    categories: [RING, AMULET, BELT, ONE_HAND_SWORD, TWO_HAND_SWORD, WAND, STAFF, BOW]
+
+  - id: prefix_move_speed
+    name: "Hellion's"
+    category: PREFIX
+    stat: MOVEMENT_SPEED
+    op: INCREASED
+    minValue: 0.15
+    maxValue: 0.30
+    weight: 950
+    exclusivityGroup: move_speed
+    categories: [BOOTS]
+
+  - id: prefix_block_chance
+    name: "Aegis"
+    category: PREFIX
+    stat: BLOCK_CHANCE
+    op: FLAT
+    minValue: 5
+    maxValue: 12
+    weight: 800
+    exclusivityGroup: block_chance
+    categories: [SHIELD, STAFF]
+
+  # ==================== SUFFIXES ====================
+  - id: suffix_fire_res
+    name: "of the Magma"
+    category: SUFFIX
+    stat: FIRE_RESISTANCE
+    op: FLAT
+    minValue: 18
+    maxValue: 35
+    weight: 1000
+    exclusivityGroup: fire_res
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD, RING, AMULET, BELT]
+
+  - id: suffix_cold_res
+    name: "of the Ice"
+    category: SUFFIX
+    stat: COLD_RESISTANCE
+    op: FLAT
+    minValue: 18
+    maxValue: 35
+    weight: 1000
+    exclusivityGroup: cold_res
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD, RING, AMULET, BELT]
+
+  - id: suffix_lightning_res
+    name: "of the Tempest"
+    category: SUFFIX
+    stat: LIGHTNING_RESISTANCE
+    op: FLAT
+    minValue: 18
+    maxValue: 35
+    weight: 1000
+    exclusivityGroup: lightning_res
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD, RING, AMULET, BELT]
+
+  - id: suffix_chaos_res
+    name: "of the Exile"
+    category: SUFFIX
+    stat: CHAOS_RESISTANCE
+    op: FLAT
+    minValue: 14
+    maxValue: 28
+    weight: 650
+    exclusivityGroup: chaos_res
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD, RING, AMULET, BELT]
+
+  - id: suffix_strength
+    name: "of the Titan"
+    category: SUFFIX
+    stat: STRENGTH
+    op: FLAT
+    minValue: 20
+    maxValue: 45
+    weight: 900
+    exclusivityGroup: attr_str
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD, RING, AMULET, BELT, ONE_HAND_AXE, TWO_HAND_AXE, ONE_HAND_MACE, TWO_HAND_MACE]
+
+  - id: suffix_dexterity
+    name: "of the Wind"
+    category: SUFFIX
+    stat: DEXTERITY
+    op: FLAT
+    minValue: 20
+    maxValue: 45
+    weight: 900
+    exclusivityGroup: attr_dex
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD, RING, AMULET, BELT, ONE_HAND_SWORD, TWO_HAND_SWORD, DAGGER, BOW]
+
+  - id: suffix_intelligence
+    name: "of the Genius"
+    category: SUFFIX
+    stat: INTELLIGENCE
+    op: FLAT
+    minValue: 20
+    maxValue: 45
+    weight: 900
+    exclusivityGroup: attr_int
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD, RING, AMULET, BELT, WAND, STAFF, DAGGER]
+
+  - id: suffix_attack_speed
+    name: "of Celebration"
+    category: SUFFIX
+    stat: ATTACK_SPEED
+    op: INCREASED
+    minValue: 0.10
+    maxValue: 0.24
+    weight: 850
+    exclusivityGroup: attack_speed
+    categories: [ONE_HAND_SWORD, TWO_HAND_SWORD, ONE_HAND_AXE, TWO_HAND_AXE, ONE_HAND_MACE, TWO_HAND_MACE, DAGGER, BOW, GLOVES, RING, AMULET]
+
+  - id: suffix_cast_speed
+    name: "of Finesse"
+    category: SUFFIX
+    stat: CAST_SPEED
+    op: INCREASED
+    minValue: 0.10
+    maxValue: 0.22
+    weight: 800
+    exclusivityGroup: cast_speed
+    categories: [WAND, STAFF, DAGGER, RING, AMULET, GLOVES]
+
+  - id: suffix_crit_chance
+    name: "of Incision"
+    category: SUFFIX
+    stat: CRIT_CHANCE
+    op: FLAT
+    minValue: 0.03
+    maxValue: 0.08
+    weight: 800
+    exclusivityGroup: crit_chance
+    categories: [ONE_HAND_SWORD, TWO_HAND_SWORD, ONE_HAND_AXE, TWO_HAND_AXE, DAGGER, WAND, STAFF, BOW, RING, AMULET, HELMET]
+
+  - id: suffix_crit_multi
+    name: "of Destruction"
+    category: SUFFIX
+    stat: CRIT_MULTIPLIER
+    op: FLAT
+    minValue: 0.20
+    maxValue: 0.40
+    weight: 750
+    exclusivityGroup: crit_multi
+    categories: [ONE_HAND_SWORD, TWO_HAND_SWORD, ONE_HAND_AXE, TWO_HAND_AXE, DAGGER, WAND, STAFF, BOW, AMULET, GLOVES]
+
+  - id: suffix_aura_effect
+    name: "of Sovereignty"
+    category: SUFFIX
+    stat: AURA_EFFECT
+    op: INCREASED
+    minValue: 0.12
+    maxValue: 0.24
+    weight: 600
+    exclusivityGroup: aura_effect
+    categories: [RING, AMULET, HELMET, BODY_ARMOUR, SHIELD]
+
+  - id: suffix_life_regen
+    name: "of Regeneration"
+    category: SUFFIX
+    stat: LIFE_REGEN
+    op: FLAT
+    minValue: 4.0
+    maxValue: 14.0
+    weight: 750
+    exclusivityGroup: life_regen
+    categories: [BODY_ARMOUR, HELMET, GLOVES, BOOTS, SHIELD, BELT, RING, AMULET]
+
+  - id: suffix_mana_regen
+    name: "of Euphoria"
+    category: SUFFIX
+    stat: MANA_REGEN
+    op: INCREASED
+    minValue: 0.25
+    maxValue: 0.55
+    weight: 750
+    exclusivityGroup: mana_regen
+    categories: [RING, AMULET, WAND, STAFF, HELMET, SHIELD]
+
+  - id: suffix_life_leech
+    name: "of the Remora"
+    category: SUFFIX
+    stat: LIFE_LEECH
+    op: FLAT
+    minValue: 0.02
+    maxValue: 0.05
+    weight: 650
+    exclusivityGroup: life_leech
+    categories: [ONE_HAND_SWORD, TWO_HAND_SWORD, ONE_HAND_AXE, TWO_HAND_AXE, ONE_HAND_MACE, TWO_HAND_MACE, DAGGER, BOW, RING, AMULET, GLOVES]
+
+  - id: suffix_skill_duration
+    name: "of Persistence"
+    category: SUFFIX
+    stat: SKILL_DURATION
+    op: INCREASED
+    minValue: 0.12
+    maxValue: 0.25
+    weight: 600
+    exclusivityGroup: skill_duration
+    categories: [AMULET, BELT, HELMET, STAFF, WAND]

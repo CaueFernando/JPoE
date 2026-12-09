@@ -39,7 +39,7 @@
   - `Corruption Stone` adding/replacing 1 dedicated `corruptionImplicit` without blocking crafting/sockets/links/affixes; other crafting orbs preserve it.
   - Expanded Inventory paper-doll UI & enhanced tooltips.
 - **Completion Criteria:** YAML registries load & validate; loadout rules, ilvl caps, amplification non-recursion, and Corruption Stone crafting pass automated unit tests (`EquipmentAndCraftingTest`); existing inventory & UI work seamlessly.
-- **Status:** `[IN PROGRESS — Delivery 2]`
+- **Status:** `[COMPLETED — Delivery 2]`
 
 ### Phase 3 — Tag-Driven Skills & Supports + Flat Mana Reservation Auras `[PRIORITY: HIGH | COMPLEXITY: MEDIUM-HIGH]`
 - **Dependencies:** Phase 1 (`ModifierEngine`), Phase 2 (`EquipmentLoadout`).
@@ -49,7 +49,7 @@
   - Generic tag-based support compatibility & modifier injection into `ModifierEngine` (no per-combination Java classes).
   - Flat mana reservation Aura system (NO % reservation, NO reservation efficiency) with `AURA_EFFECT`, `AURA_AREA`, conditional `WITH_ACTIVE_AURA` interactions, clean activation/deactivation, and HUD Energy Shield + Mana Reservation + Aura bar integration.
 - **Completion Criteria:** Tag filtering, support aggregation, flat mana reservation accounting, aura effect scaling, and toggle cleanup pass `SkillTagsAndAuraTest`.
-- **Status:** `[PLANNED — Delivery 3]`
+- **Status:** `[IN PROGRESS — Delivery 3]`
 
 ### Phase 4 — Data-Driven 600+ Node Passive Skill Tree & Zoom/Pan Tree UI `[PRIORITY: HIGH | COMPLEXITY: HIGH]`
 - **Dependencies:** Phase 1 (`ModifierEngine`), Phase 3 (`Aura` & `SkillTag` modifiers).
