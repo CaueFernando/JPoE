@@ -390,7 +390,7 @@ public class TwilightStrandScreen extends ScreenAdapter {
                 if (inventoryOpen) passiveTreeOpen = false;
             } else if (hudRenderer.handleHudSkillClick(mouseScreenX, mouseScreenY, player, game.getAssets())) {
                 // Handled by HUD skill bar / picker
-            } else if (characterSheetOpen && characterSheetOverlay.handleLeftClick(mouseScreenX, mouseScreenY, game.getAssets())) {
+            } else if (characterSheetOpen && characterSheetOverlay.handleLeftClick(mouseScreenX, mouseScreenY, player, game.getAssets())) {
                 if (characterSheetOverlay.consumeCloseRequested()) {
                     characterSheetOpen = false;
                 }

@@ -540,6 +540,7 @@ public class InventoryOverlay {
                 crestRect.y + crestRect.height * 0.35f);
 
         Item hoveredItem = null;
+        boolean hoveredFromGrid = false;
 
         // 2. Symmetrical Path of Exile Paper-Doll Arena WITH Interactive Colored Sockets & Golden Links!
         drawBox(batch, assets, paperDollRect.x, paperDollRect.y, paperDollRect.width, paperDollRect.height,
@@ -589,7 +590,10 @@ public class InventoryOverlay {
 
             boolean hov = heldItem == null
                     && mouseX >= ix && mouseX <= ix + iw && mouseY >= iy && mouseY <= iy + ih;
-            if (hov) hoveredItem = item;
+            if (hov) {
+                hoveredItem = item;
+                hoveredFromGrid = true;
+            }
 
             Color tint = rarityCellFill(item.getRarity(), hov);
             Color border = (activeCraftingOrb == item) ? Color.GOLD : (hov ? Color.WHITE : item.getRarity().getTextColor());
@@ -657,9 +661,9 @@ public class InventoryOverlay {
             batch.setColor(Color.WHITE);
         }
 
-        // 7. Ornate Path of Exile Hover Tooltip (Socketed Gem OR Gear item!)
+        // 7. Ornate Path of Exile Hover Tooltip (with Side-by-Side Equipped Comparison!)
         if (heldItem == null && hoveredItem != null) {
-            renderTooltip(batch, assets, hoveredItem, mouseX, mouseY);
+            renderTooltipWithComparison(batch, assets, player, hoveredItem, hoveredFromGrid, mouseX, mouseY);
         }
 
         batch.setColor(Color.WHITE);
@@ -908,54 +912,114 @@ public class InventoryOverlay {
         };
     }
 
-    private void renderTooltip(SpriteBatch batch, GameAssets assets, Item item, float mx, float my) {
+    private void renderTooltipWithComparison(SpriteBatch batch, GameAssets assets, Player player,
+                                             Item item, boolean hoveredFromGrid, float mx, float my) {
+        float w = 342f;
+        float mainX = Math.max(14f, panelRect.x - w - 16f);
+        Item equippedToCompare = null;
+        EquipmentSlot compareSlot = null;
+
+        if (hoveredFromGrid && item.isEquippable() && item.resolveCategory() != null) {
+            for (EquipmentSlot candidate : item.resolveCategory().getCompatibleSlots()) {
+                Item eq = player.getEquipped(candidate);
+                if (eq != null && eq != item) {
+                    equippedToCompare = eq;
+                    compareSlot = candidate;
+                    break;
+                }
+            }
+        }
+
+        // Draw primary hovered item tooltip
+        float mainH = computeTooltipHeight(item, equippedToCompare != null);
+        float mainY = Math.min(Gdx.graphics.getHeight() - mainH - 14f, Math.max(116f, my - mainH * 0.5f));
+        renderTooltipBox(batch, assets, item, mainX, mainY, w, null, equippedToCompare);
+
+        // Draw side-by-side Equipped Comparison Tooltip directly to the left (if room permits)
+        if (equippedToCompare != null && mainX - w - 12f >= 8f) {
+            float cmpX = mainX - w - 10f;
+            float cmpH = computeTooltipHeight(equippedToCompare, false) + 18f;
+            float cmpY = Math.min(Gdx.graphics.getHeight() - cmpH - 14f, Math.max(116f, mainY + mainH - cmpH));
+            String badge = "CURRENTLY EQUIPPED  (" + compareSlot.name().replace('_', ' ') + ")";
+            renderTooltipBox(batch, assets, equippedToCompare, cmpX, cmpY, w, badge, null);
+        }
+    }
+
+    private float computeTooltipHeight(Item item, boolean includeCompareDelta) {
         boolean showOriginal = Gdx.input.isKeyPressed(Input.Keys.ALT_LEFT) || Gdx.input.isKeyPressed(Input.Keys.ALT_RIGHT);
         List<RolledModifier> natImps = item.getNaturalImplicits() != null ? item.getNaturalImplicits() : List.of();
         RolledModifier corruptImp = item.getCorruptionImplicit();
         List<String> explicitLines = item.getEffectiveAffixLines(showOriginal);
 
-        float w = 356f;
         float lineH = 19f;
         boolean hasBaseStats = item.getMaxDamage() > 0f || item.getBonusArmor() > 0f || item.getBaseArmour() > 0f
                 || item.getBaseEvasion() > 0f || item.getBaseEnergyShield() > 0f || item.getBaseBlockChance() > 0f;
         boolean hasReqs = item.isEquippable() && (item.getRequiredLevel() > 1 || item.getReqStr() > 0 || item.getReqDex() > 0 || item.getReqInt() > 0);
         boolean hasSockets = item.hasSockets();
 
-        float h = 92f
+        return 92f
                 + (hasBaseStats ? 20f : 0f)
+                + (includeCompareDelta ? 20f : 0f)
                 + (hasReqs ? 20f : 0f)
                 + (hasSockets ? 20f : 0f)
                 + (!natImps.isEmpty() ? (natImps.size() * lineH + 8f) : 0f)
                 + (corruptImp != null ? (lineH + 10f) : 0f)
                 + explicitLines.size() * lineH;
+    }
 
-        float x = Math.max(14f, panelRect.x - w - 16f);
-        float y = Math.min(Gdx.graphics.getHeight() - h - 14f, Math.max(120f, my - h * 0.5f));
+    private void renderTooltipBox(SpriteBatch batch, GameAssets assets, Item item,
+                                  float x, float y, float w, String topBanner, Item comparedAgainst) {
+        boolean showOriginal = Gdx.input.isKeyPressed(Input.Keys.ALT_LEFT) || Gdx.input.isKeyPressed(Input.Keys.ALT_RIGHT);
+        List<RolledModifier> natImps = item.getNaturalImplicits() != null ? item.getNaturalImplicits() : List.of();
+        RolledModifier corruptImp = item.getCorruptionImplicit();
+        List<String> explicitLines = item.getEffectiveAffixLines(showOriginal);
+
+        float lineH = 19f;
+        boolean hasBaseStats = item.getMaxDamage() > 0f || item.getBonusArmor() > 0f || item.getBaseArmour() > 0f
+                || item.getBaseEvasion() > 0f || item.getBaseEnergyShield() > 0f || item.getBaseBlockChance() > 0f;
+        boolean hasReqs = item.isEquippable() && (item.getRequiredLevel() > 1 || item.getReqStr() > 0 || item.getReqDex() > 0 || item.getReqInt() > 0);
+        boolean hasSockets = item.hasSockets();
+
+        String deltaSummary = buildComparisonDelta(item, comparedAgainst);
+        boolean hasDelta = deltaSummary != null && !deltaSummary.isEmpty();
+
+        float bannerH = (topBanner != null) ? 18f : 0f;
+        float h = computeTooltipHeight(item, hasDelta) + bannerH;
 
         Color rarityCol = item.getRarity().getTextColor();
-        drawBox(batch, assets, x, y, w, h, new Color(0.035f, 0.035f, 0.045f, 0.97f), rarityCol, 1.8f);
-
-        Color hdrBg = item.getRarity().getBackgroundColor();
-        batch.setColor(hdrBg.r, hdrBg.g, hdrBg.b, 0.95f);
-        batch.draw(assets.getWhitePixel(), x + 2f, y + h - 46f, w - 4f, 44f);
-        batch.setColor(rarityCol);
-        batch.draw(assets.getWhitePixel(), x + 2f, y + h - 47f, w - 4f, 1.4f);
-        batch.setColor(Color.WHITE);
+        Color borderCol = (topBanner != null) ? new Color(0.76f, 0.64f, 0.36f, 1f) : rarityCol;
+        drawBox(batch, assets, x, y, w, h, new Color(0.035f, 0.035f, 0.045f, 0.97f), borderCol, 1.8f);
 
         BitmapFont ui = assets.getUiFont();
         BitmapFont small = assets.getSmallFont();
 
+        if (topBanner != null) {
+            batch.setColor(0.22f, 0.17f, 0.08f, 0.98f);
+            batch.draw(assets.getWhitePixel(), x + 2f, y + h - bannerH - 1f, w - 4f, bannerH);
+            small.setColor(0.96f, 0.84f, 0.48f, 1f);
+            layout.setText(small, topBanner);
+            small.draw(batch, topBanner, x + (w - layout.width) * 0.5f, y + h - 4f);
+        }
+
+        float hdrTop = y + h - bannerH;
+        Color hdrBg = item.getRarity().getBackgroundColor();
+        batch.setColor(hdrBg.r, hdrBg.g, hdrBg.b, 0.95f);
+        batch.draw(assets.getWhitePixel(), x + 2f, hdrTop - 46f, w - 4f, 44f);
+        batch.setColor(rarityCol);
+        batch.draw(assets.getWhitePixel(), x + 2f, hdrTop - 47f, w - 4f, 1.4f);
+        batch.setColor(Color.WHITE);
+
         ui.setColor(rarityCol);
         layout.setText(ui, item.getName());
-        ui.draw(batch, item.getName(), x + (w - layout.width) * 0.5f, y + h - 10f);
+        ui.draw(batch, item.getName(), x + (w - layout.width) * 0.5f, hdrTop - 10f);
 
         small.setColor(0.80f, 0.78f, 0.74f, 1f);
         String ilvlTag = item.isEquippable() ? ("  —  ilvl " + item.getItemLevel()) : ("  [" + item.getGridWidth() + "x" + item.getGridHeight() + "]");
         String sub = item.getBaseType() + ilvlTag;
         layout.setText(small, sub);
-        small.draw(batch, sub, x + (w - layout.width) * 0.5f, y + h - 30f);
+        small.draw(batch, sub, x + (w - layout.width) * 0.5f, hdrTop - 30f);
 
-        float cy = y + h - 60f;
+        float cy = hdrTop - 60f;
         if (hasBaseStats) {
             StringBuilder bs = new StringBuilder();
             if (item.getMaxDamage() > 0f) bs.append(String.format("Phys: %.0f-%.0f  ", item.getMinDamage(), item.getMaxDamage()));
@@ -966,6 +1030,12 @@ public class InventoryOverlay {
             if (item.getBaseBlockChance() > 0f) bs.append(String.format("Block: %.0f%%", item.getBaseBlockChance()));
             small.setColor(0.92f, 0.90f, 0.84f, 1f);
             small.draw(batch, bs.toString().trim(), x + 14f, cy);
+            cy -= 20f;
+        }
+        if (hasDelta) {
+            boolean positive = !deltaSummary.startsWith("vs Equipped: -");
+            small.setColor(positive ? new Color(0.36f, 0.96f, 0.54f, 1f) : new Color(0.98f, 0.42f, 0.36f, 1f));
+            small.draw(batch, deltaSummary, x + 14f, cy);
             cy -= 20f;
         }
         if (hasReqs) {
@@ -1019,7 +1089,9 @@ public class InventoryOverlay {
 
         small.setColor(0.68f, 0.66f, 0.58f, 0.92f);
         String footer;
-        if (item.isCraftingOrb()) {
+        if (topBanner != null) {
+            footer = "Equipped Gear Comparison";
+        } else if (item.isCraftingOrb()) {
             footer = "Right-Click to Craft  |  Left-Click to Move";
         } else if (item.isGem()) {
             footer = "RMB in Grid: Quick-Socket  |  RMB in Gear: Unsocket";
@@ -1031,6 +1103,31 @@ public class InventoryOverlay {
             footer = "Left-Click to Move";
         }
         small.draw(batch, footer, x + 14f, y + 18f);
+    }
+
+    private String buildComparisonDelta(Item candidate, Item equipped) {
+        if (candidate == null || equipped == null) return "";
+        List<String> parts = new ArrayList<>();
+        float candDmg = (candidate.getMinDamage() + candidate.getMaxDamage()) * 0.5f;
+        float eqDmg = (equipped.getMinDamage() + equipped.getMaxDamage()) * 0.5f;
+        if (candDmg > 0f || eqDmg > 0f) {
+            float d = candDmg - eqDmg;
+            if (Math.abs(d) >= 0.5f) parts.add(String.format("%s%.1f Avg Dmg", d >= 0 ? "+" : "", d));
+        }
+        float candArm = Math.max(candidate.getBaseArmour(), candidate.getBonusArmor());
+        float eqArm = Math.max(equipped.getBaseArmour(), equipped.getBonusArmor());
+        if (Math.abs(candArm - eqArm) >= 1f) {
+            float d = candArm - eqArm;
+            parts.add(String.format("%s%.0f Arm", d >= 0 ? "+" : "", d));
+        }
+        float candEs = candidate.getBaseEnergyShield();
+        float eqEs = equipped.getBaseEnergyShield();
+        if (Math.abs(candEs - eqEs) >= 1f) {
+            float d = candEs - eqEs;
+            parts.add(String.format("%s%.0f ES", d >= 0 ? "+" : "", d));
+        }
+        if (parts.isEmpty()) return "";
+        return "vs Equipped: " + String.join("  |  ", parts);
     }
 
     private void drawDoubleFrame(SpriteBatch batch, GameAssets assets, float x, float y, float w, float h, Color border) {

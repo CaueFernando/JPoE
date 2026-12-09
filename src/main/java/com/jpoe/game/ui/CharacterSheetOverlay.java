@@ -6,32 +6,39 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Rectangle;
+import com.jpoe.domain.AuraDefinition;
 import com.jpoe.domain.SkillSheetStats;
 import com.jpoe.domain.SkillType;
 import com.jpoe.domain.SupportGemType;
 import com.jpoe.game.assets.GameAssets;
 import com.jpoe.game.entity.Player;
 import com.jpoe.service.CombatService;
+import com.jpoe.service.SkillAndAuraRegistry;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Authentic Path of Exile Character Sheet [C] rendered on the left side of the screen
- * (can stay open side-by-side with [I] Inventory to watch DPS, Fire/Elem, Crit, AoE & Defence update live!).
+ * (can stay open side-by-side with [I] Inventory to watch DPS, Fire/Elem, Crit, AoE, Auras & Defence update live!).
  */
 public class CharacterSheetOverlay {
 
-    private static final float PANEL_W = 430f;
-    private static final float PANEL_H = 562f;
+    private static final float PANEL_W = 440f;
+    private static final float PANEL_H = 590f;
 
     private final GlyphLayout layout = new GlyphLayout();
     private final Rectangle panelRect = new Rectangle();
     private final Rectangle crestRect = new Rectangle();
     private final Rectangle closeBtnRect = new Rectangle();
+    private final Rectangle statsModeTab = new Rectangle();
+    private final Rectangle aurasModeTab = new Rectangle();
     private final List<Rectangle> skillTabRects = new ArrayList<>();
     private final List<SkillType> displayedSkills = new ArrayList<>();
+    private final List<Rectangle> auraCardRects = new ArrayList<>();
+    private final List<AuraDefinition> displayedAuras = new ArrayList<>();
 
+    private boolean aurasTabActive = false;
     private SkillType selectedSkill = SkillType.HEAVY_STRIKE;
     private boolean closeRequested = false;
 
@@ -61,6 +68,11 @@ public class CharacterSheetOverlay {
                 (30f / 396f) * crestW,
                 (30f / 84f) * crestH);
 
+        float modeY = py + PANEL_H - 96f;
+        float halfTabW = (PANEL_W - 38f) * 0.5f;
+        statsModeTab.set(px + 16f, modeY, halfTabW, 24f);
+        aurasModeTab.set(px + 22f + halfTabW, modeY, halfTabW, 24f);
+
         displayedSkills.clear();
         if (player != null) {
             for (SkillType st : player.getSocketedActiveSkills()) {
@@ -78,9 +90,20 @@ public class CharacterSheetOverlay {
         int n = Math.max(1, displayedSkills.size());
         float gap = 4f;
         float tabW = (PANEL_W - 32f - gap * (n - 1)) / n;
-        float tabY = py + PANEL_H - 118f;
+        float tabY = py + PANEL_H - 140f;
         for (int i = 0; i < n; i++) {
             skillTabRects.add(new Rectangle(px + 16f + i * (tabW + gap), tabY, tabW, 38f));
+        }
+
+        displayedAuras.clear();
+        displayedAuras.addAll(SkillAndAuraRegistry.getDefault().getAllAuras());
+        auraCardRects.clear();
+        float auraStartTop = py + PANEL_H - 144f;
+        float cardH = 48f;
+        float cardGap = 6f;
+        for (int i = 0; i < displayedAuras.size(); i++) {
+            float cy = auraStartTop - (i + 1) * cardH - i * cardGap;
+            auraCardRects.add(new Rectangle(px + 16f, cy, PANEL_W - 32f, cardH));
         }
     }
 
@@ -90,12 +113,43 @@ public class CharacterSheetOverlay {
     }
 
     public boolean handleLeftClick(float sx, float sy, GameAssets assets) {
+        return handleLeftClick(sx, sy, null, assets);
+    }
+
+    public boolean handleLeftClick(float sx, float sy, Player player, GameAssets assets) {
+        computeLayout(player);
         if (closeBtnRect.contains(sx, sy)) {
             closeRequested = true;
             assets.getSounds().play(assets.getSounds().getLootPickup(), 0.4f);
             return true;
         }
         if (!panelRect.contains(sx, sy)) return false;
+
+        if (statsModeTab.contains(sx, sy)) {
+            aurasTabActive = false;
+            assets.getSounds().play(assets.getSounds().getLootPickup(), 0.4f);
+            return true;
+        }
+        if (aurasModeTab.contains(sx, sy)) {
+            aurasTabActive = true;
+            assets.getSounds().play(assets.getSounds().getLootPickup(), 0.4f);
+            return true;
+        }
+
+        if (aurasTabActive) {
+            if (player != null) {
+                for (int i = 0; i < auraCardRects.size() && i < displayedAuras.size(); i++) {
+                    if (auraCardRects.get(i).contains(sx, sy)) {
+                        String auraId = displayedAuras.get(i).getId();
+                        boolean changed = player.toggleAura(auraId);
+                        assets.getSounds().play(changed ? assets.getSounds().getGemSocket() : assets.getSounds().getLootPickup(),
+                                changed ? 0.65f : 0.35f);
+                        return true;
+                    }
+                }
+            }
+            return true;
+        }
 
         for (int i = 0; i < skillTabRects.size() && i < displayedSkills.size(); i++) {
             if (skillTabRects.get(i).contains(sx, sy)) {
@@ -137,11 +191,24 @@ public class CharacterSheetOverlay {
                 crestRect.x + (crestRect.width - layout.width) * 0.5f,
                 crestRect.y + crestRect.height * 0.36f);
 
-        // Subtitle: Class, Level, Attributes
+        // Subtitle: Class, Level, Attributes & Combat Stance (Dual Wield / Shield / 2H)
+        String stance = player.isDualWielding() ? "  [DUAL WIELD]"
+                : (player.isHoldingShield() ? "  [SHIELD]" : (player.getEquipment().isTwoHanded() ? "  [2H]" : ""));
         small.setColor(0.86f, 0.82f, 0.72f, 1f);
-        small.draw(batch, String.format("Lv %d Marauder   |   STR %d   DEX %d   INT %d",
-                player.getLevel(), player.getStrength(), player.getDexterity(), player.getIntelligence()),
-                panelRect.x + 20f, panelRect.y + panelRect.height - 62f);
+        small.draw(batch, String.format("Lv %d Marauder%s   |   STR %d  DEX %d  INT %d",
+                player.getLevel(), stance, player.getStrength(), player.getDexterity(), player.getIntelligence()),
+                panelRect.x + 18f, panelRect.y + panelRect.height - 54f);
+
+        // Mode Switcher Tabs: [STATS] vs [AURAS (Flat Mana)]
+        drawModeTab(batch, assets, small, statsModeTab, "OFFENCE & DEFENCE", !aurasTabActive, statsModeTab.contains(mouseX, mouseY));
+        String auraTabLbl = "AURAS (" + player.getActiveAuraIds().size() + " Active)";
+        drawModeTab(batch, assets, small, aurasModeTab, auraTabLbl, aurasTabActive, aurasModeTab.contains(mouseX, mouseY));
+
+        if (aurasTabActive) {
+            renderAurasTab(batch, assets, ui, small, player, mouseX, mouseY);
+            batch.setColor(Color.WHITE);
+            return;
+        }
 
         // 1. Dynamic Skill Selector Tabs for ALL currently socketed Active Skill Gems!
         for (int i = 0; i < displayedSkills.size() && i < skillTabRects.size(); i++) {
@@ -185,8 +252,8 @@ public class CharacterSheetOverlay {
         SkillSheetStats stats = combatService.computeSkillStats(player, selectedSkill);
 
         // 2. OFFENCE SECTION (Selected Skill)
-        float offTop = panelRect.y + panelRect.height - 128f;
-        float offH = 240f;
+        float offTop = panelRect.y + panelRect.height - 148f;
+        float offH = 236f;
         float offY = offTop - offH;
         drawBox(batch, assets, panelRect.x + 16f, offY, PANEL_W - 32f, offH,
                 new Color(0.05f, 0.048f, 0.058f, 0.96f), new Color(0.48f, 0.38f, 0.24f, 0.92f), 1.4f);
@@ -306,6 +373,58 @@ public class CharacterSheetOverlay {
                 keystones.isEmpty() ? new Color(0.54f, 0.52f, 0.50f, 1f) : new Color(0.36f, 0.96f, 0.82f, 1f));
 
         batch.setColor(Color.WHITE);
+    }
+
+    private void drawModeTab(SpriteBatch batch, GameAssets assets, BitmapFont small, Rectangle r,
+                             String label, boolean active, boolean hovered) {
+        Color bg = active ? new Color(0.24f, 0.17f, 0.08f, 0.98f)
+                : (hovered ? new Color(0.14f, 0.12f, 0.12f, 0.96f) : new Color(0.06f, 0.055f, 0.065f, 0.95f));
+        Color border = active ? new Color(0.96f, 0.80f, 0.38f, 1f) : new Color(0.46f, 0.38f, 0.24f, 0.90f);
+        drawBox(batch, assets, r.x, r.y, r.width, r.height, bg, border, active ? 1.8f : 1.2f);
+        small.setColor(active ? new Color(1f, 0.92f, 0.62f, 1f) : new Color(0.80f, 0.76f, 0.68f, 1f));
+        layout.setText(small, label);
+        small.draw(batch, label, r.x + (r.width - layout.width) * 0.5f, r.y + (r.height + layout.height) * 0.5f);
+    }
+
+    private void renderAurasTab(SpriteBatch batch, GameAssets assets, BitmapFont ui, BitmapFont small,
+                                Player player, float mouseX, float mouseY) {
+        // Mana Reservation Summary Header (strictly flat mana reservation!)
+        float sumY = panelRect.y + panelRect.height - 136f;
+        drawBox(batch, assets, panelRect.x + 16f, sumY, PANEL_W - 32f, 34f,
+                new Color(0.05f, 0.06f, 0.10f, 0.96f), new Color(0.38f, 0.56f, 0.88f, 0.92f), 1.3f);
+        small.setColor(0.70f, 0.88f, 1f, 1f);
+        small.draw(batch, String.format("Unreserved Mana: %.0f / %.0f   |   Reserved: %.0f   |   Aura Eff: x%.2f",
+                player.getAvailableMaxMana(), player.getMaxMana(), player.getReservedMana(), player.getAuraEffectMultiplier()),
+                panelRect.x + 24f, sumY + 22f);
+
+        for (int i = 0; i < displayedAuras.size() && i < auraCardRects.size(); i++) {
+            AuraDefinition aura = displayedAuras.get(i);
+            Rectangle r = auraCardRects.get(i);
+            boolean active = player.isAuraActive(aura.getId());
+            boolean canAfford = active || player.getAvailableMaxMana() >= aura.getFlatManaReservation();
+            boolean hov = r.contains(mouseX, mouseY);
+
+            Color bg = active ? new Color(0.10f, 0.22f, 0.20f, 0.97f)
+                    : (hov ? new Color(0.12f, 0.11f, 0.14f, 0.96f) : new Color(0.055f, 0.052f, 0.065f, 0.95f));
+            Color border = active ? new Color(0.36f, 0.96f, 0.78f, 1f)
+                    : (canAfford ? new Color(0.46f, 0.39f, 0.26f, 0.90f) : new Color(0.32f, 0.22f, 0.22f, 0.78f));
+            drawBox(batch, assets, r.x, r.y, r.width, r.height, bg, border, active ? 1.8f : 1.2f);
+
+            ui.setColor(active ? new Color(0.42f, 1f, 0.84f, 1f)
+                    : (canAfford ? new Color(0.94f, 0.86f, 0.66f, 1f) : new Color(0.56f, 0.50f, 0.48f, 1f)));
+            ui.draw(batch, aura.getName(), r.x + 12f, r.y + r.height - 8f);
+
+            String statusTag = active ? "ACTIVE  (Click to Disable)"
+                    : (canAfford ? String.format("Reserve %.0f Mana", aura.getFlatManaReservation())
+                    : String.format("Need %.0f Mana", aura.getFlatManaReservation()));
+            small.setColor(active ? new Color(0.36f, 0.98f, 0.76f, 1f)
+                    : (canAfford ? new Color(0.52f, 0.78f, 1f, 1f) : new Color(0.92f, 0.38f, 0.34f, 1f)));
+            drawRightText(batch, small, statusTag, r.x + r.width - 10f, r.y + r.height - 9f);
+
+            small.setColor(0.78f, 0.76f, 0.70f, 0.95f);
+            String desc = aura.getDescription() != null ? aura.getDescription() : ("Flat Reserve: " + Math.round(aura.getFlatManaReservation()) + " Mana");
+            small.draw(batch, desc, r.x + 12f, r.y + 16f);
+        }
     }
 
     private void drawStatRow(SpriteBatch batch, BitmapFont font, float lx, float rx, float y,

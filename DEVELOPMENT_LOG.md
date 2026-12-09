@@ -74,3 +74,10 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Implemented authentic Path of Exile Dual-Wield combat rules in `Player` & `CombatService`: live alternating Main/Off-Hand damage rolls for single-weapon attacks (`Heavy Strike`, `Basic Attack`, `Leap Slam`, `Ground Slam`), simultaneous 60% Main + 60% Off-Hand (= 120% combined weapon base damage) strikes for `Cleave`, plus `+10% MORE Attack Speed` and `+15% Block Chance`.
 - **Tests:** `mvn -o test` -> **19/19 passing** (new `dualWieldCombatMechanicsAndHandAlternation` test in `EquipmentAndCraftingTest`).
 - **Manual Validation Needed:** Visual verification in 3D mode equipping two 1H Swords/Axes/Daggers (both hands holding weapons) and 1H + Shield.
+
+## Delivery 7 — Side-by-Side Equipment Comparison Tooltips & Live Flat-Mana Aura Toggle Panel
+- **Implemented:**
+  - Added side-by-side Equipped Gear Comparison Tooltips in `InventoryOverlay` whenever hovering an equippable item in the 12x5 inventory grid, complete with green/red stat deltas (`Avg Dmg`, `Arm`, `ES`) and a `CURRENTLY EQUIPPED` panel.
+  - Added `OFFENCE & DEFENCE` / `AURAS` switcher tabs to `CharacterSheetOverlay` with interactive cards for all 8 flat-mana-reservation Auras (`data/auras.yml`), showing unreserved/reserved mana, Aura Effect multiplier, combat stance (`[DUAL WIELD]`, `[SHIELD]`, `[2H]`), and live activation/deactivation.
+- **Tests:** `mvn -o test` -> **19/19 passing**.
+- **Manual Validation Needed:** Visual inspection of side-by-side tooltips in `[I]` and live Aura toggling in `[C]`.
