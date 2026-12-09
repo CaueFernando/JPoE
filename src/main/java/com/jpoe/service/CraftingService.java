@@ -314,8 +314,12 @@ public class CraftingService {
         ItemCategory cat = target.resolveCategory();
         int maxS = target.getMaxSockets() > 0 ? target.getMaxSockets() : (cat != null ? cat.getMaxSockets() : 0);
         if (maxS <= 1 || target.hasAnySocketedGem()) return Optional.empty();
+        int cur = target.getSockets() != null ? target.getSockets().size() : 0;
         int newCount = 1 + rng.nextInt(maxS);
-        target.setSockets(rollInitialSockets(newCount, target.getRarity(), rng));
+        if (newCount == cur && maxS > 1) {
+            newCount = (newCount % maxS) + 1;
+        }
+        target.setSockets(buildExactSocketList(newCount, rng));
         return Optional.of(target);
     }
 
@@ -419,8 +423,19 @@ public class CraftingService {
 
     private List<ItemSocket> rollInitialSockets(int maxSockets, ItemRarity rarity, Random rng) {
         if (maxSockets <= 0) return new ArrayList<>();
-        int count = Math.min(maxSockets, rarity == ItemRarity.RARE ? Math.min(4, maxSockets) : Math.min(3, maxSockets));
-        count = Math.max(1, count);
+        int count;
+        if (rarity == ItemRarity.UNIQUE) {
+            count = Math.min(maxSockets, Math.max(2, maxSockets - (rng.nextDouble() < 0.45 ? 0 : 1)));
+        } else if (rarity == ItemRarity.RARE) {
+            count = Math.min(maxSockets, 2 + rng.nextInt(Math.max(1, maxSockets - 1)));
+        } else {
+            count = 1 + rng.nextInt(Math.min(maxSockets, Math.max(1, maxSockets - 1)));
+        }
+        return buildExactSocketList(Math.max(1, Math.min(maxSockets, count)), rng);
+    }
+
+    private List<ItemSocket> buildExactSocketList(int count, Random rng) {
+        if (count <= 0) return new ArrayList<>();
         GemColor[] cols = GemColor.values();
         List<ItemSocket> list = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {

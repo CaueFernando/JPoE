@@ -312,4 +312,47 @@ class EquipmentAndCraftingTest {
         var cleaveStats = combatService.computeSkillStats(player, SkillType.CLEAVE);
         assertTrue(cleaveStats.estimatedDps() > 0f);
     }
+
+    @Test
+    void helmetGlovesBootsMaxFourSocketsAndBodyArmourMaxSixSockets() {
+        var helmets = registry.getBasesByCategory(ItemCategory.HELMET);
+        var gloves = registry.getBasesByCategory(ItemCategory.GLOVES);
+        var boots = registry.getBasesByCategory(ItemCategory.BOOTS);
+        var chests = registry.getBasesByCategory(ItemCategory.BODY_ARMOUR);
+
+        assertEquals(10, helmets.size(), "Expected 10 Helmet bases");
+        assertEquals(10, gloves.size(), "Expected 10 Gloves bases");
+        assertEquals(10, boots.size(), "Expected 10 Boots bases");
+        assertFalse(chests.isEmpty());
+
+        for (var b : helmets) assertEquals(4, b.getMaxSockets(), "Helmet maxSockets must be 4: " + b.getId());
+        for (var b : gloves) assertEquals(4, b.getMaxSockets(), "Gloves maxSockets must be 4: " + b.getId());
+        for (var b : boots) assertEquals(4, b.getMaxSockets(), "Boots maxSockets must be 4: " + b.getId());
+        for (var b : chests) assertEquals(6, b.getMaxSockets(), "Body Armour maxSockets must be 6: " + b.getId());
+
+        Random rng = new Random(2026L);
+        Item jeweller = lootService.createCurrency("Jeweller's Orb", "Reforges sockets");
+
+        // Verify Helmet/Gloves/Boots reach 4 sockets and NEVER exceed 4!
+        Item helm = craftingService.createFromBase("iron_hat", ItemRarity.RARE, 20, rng);
+        boolean helmHit4 = false;
+        for (int i = 0; i < 40; i++) {
+            craftingService.applyCurrency(jeweller, helm, rng);
+            int s = helm.getSockets().size();
+            assertTrue(s >= 1 && s <= 4, "Helmet socket count out of 1..4 range: " + s);
+            if (s == 4) helmHit4 = true;
+        }
+        assertTrue(helmHit4, "Helmet should be able to roll 4 sockets via Jeweller's Orb");
+
+        // Verify Body Armour reaches 6 sockets and NEVER exceeds 6!
+        Item chest = craftingService.createFromBase("astral_plate", ItemRarity.RARE, 80, rng);
+        boolean chestHit6 = false;
+        for (int i = 0; i < 60; i++) {
+            craftingService.applyCurrency(jeweller, chest, rng);
+            int s = chest.getSockets().size();
+            assertTrue(s >= 1 && s <= 6, "Body Armour socket count out of 1..6 range: " + s);
+            if (s == 6) chestHit6 = true;
+        }
+        assertTrue(chestHit6, "Body Armour should be able to roll 6 sockets via Jeweller's Orb");
+    }
 }

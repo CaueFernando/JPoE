@@ -257,6 +257,7 @@ public class GameAssets implements Disposable {
         if (cached != null) return cached;
 
         String[] candidates = {
+                "assets/textures/icons/armour/" + iconKey + ".png",
                 "assets/textures/icons/accessories/" + iconKey + ".png",
                 "assets/textures/icons/" + iconKey + ".png"
         };

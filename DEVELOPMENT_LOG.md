@@ -104,3 +104,11 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Updated `ROADMAP.md` and `DECISIONS.md` (ADR-007 & ADR-008).
 - **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **21/21 passing** across 7 test suites, repackaged executable JAR cleanly.
 - **Manual Validation Needed:** Visual verification of all new in-game UIs (Dual Wield 3D models, side-by-side tooltips, Auras tab, Character Roster on TitleScreen, Magic/Rare elites & `[M]` Waypoint); future UI work queued for interactive LAN Host/Join lobby browser.
+
+## Content & Socket Rules Update — 30 New Boots, Gloves & Helmets + Confirmed 4/6 Socket Caps & 6-Socket UI
+- **Implemented:**
+  - Sliced all 30 new armour pieces from `models/boots/boots.jpeg`, `models/gloves/gloves.jpeg`, and `models/helmets/helmets.jpeg` into crisp transparent PNGs under `src/main/resources/assets/textures/icons/armour/` and wired `assets/textures/icons/armour/` into `GameAssets.resolveDynamicIcon`.
+  - Registered all **30 armour bases** (10 Helmets, 10 Gloves, 10 Boots covering Armour, Evasion, Energy Shield, Armour/Evasion, and Evasion/Energy Shield) in `src/main/resources/data/item_bases.yml` with `maxSockets: 4`, and set all `BODY_ARMOUR` bases to `maxSockets: 6`.
+  - Fixed `CraftingService.applyJewellersOrb` and `rollInitialSockets` so Helmets/Gloves/Boots genuinely roll up to **4 sockets** and Body Armours roll up to **6 sockets**, and upgraded `InventoryOverlay.computeSocketRects` to render authentic Path of Exile 5-socket and 6-socket zig-zag layouts.
+  - Integrated Helmet, Gloves, Boots, and Jeweller's Orb drops across normal mobs, Shipwreck Cache, and Hillock in `LootService`.
+- **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **22/22 passing** (new `helmetGlovesBootsMaxFourSocketsAndBodyArmourMaxSixSockets` test in `EquipmentAndCraftingTest`).

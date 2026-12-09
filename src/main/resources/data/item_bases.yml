@@ -2,7 +2,7 @@
 # Supports special base implicits such as Prefix/Suffix Amplification (e.g. Astral Plate, Celestial Ring).
 
 bases:
-  # ==================== BODY ARMOURS ====================
+  # ==================== BODY ARMOURS (UP TO 6 SOCKETS) ====================
   - id: reinforced_leather
     name: Reinforced Leather
     category: BODY_ARMOUR
@@ -12,7 +12,7 @@ bases:
     requiredLevel: 1
     baseArmour: 14
     baseEvasion: 22
-    maxSockets: 4
+    maxSockets: 6
 
   - id: chain_hauberk
     name: Chain Hauberk
@@ -25,7 +25,7 @@ bases:
     reqInt: 18
     baseArmour: 38
     baseEnergyShield: 18
-    maxSockets: 4
+    maxSockets: 6
 
   - id: war_plate
     name: War Plate
@@ -81,59 +81,138 @@ bases:
         value: 0.05
         name: "5% increased Movement Speed"
 
-  # ==================== HELMETS ====================
+  # ==================== HELMETS (10 BASES, UP TO 4 SOCKETS) ====================
   - id: iron_hat
-    name: Iron Hat
+    name: Iron Kettle Hat
     category: HELMET
-    iconKey: armor_plate
+    iconKey: helm_iron_kettle
     gridWidth: 2
     gridHeight: 2
     requiredLevel: 1
-    baseArmour: 16
+    baseArmour: 22
+    maxSockets: 4
+
+  - id: iron_sallet_bascinet
+    name: Iron Sallet Bascinet
+    category: HELMET
+    iconKey: helm_bascinet
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 24
+    reqStr: 44
+    baseArmour: 74
     maxSockets: 4
 
   - id: royal_burgonet
-    name: Royal Burgonet
+    name: Crusader Great Helm
     category: HELMET
-    iconKey: armor_plate
+    iconKey: helm_great_helm
     gridWidth: 2
     gridHeight: 2
     requiredLevel: 50
     reqStr: 84
-    baseArmour: 120
+    baseArmour: 142
+    maxSockets: 4
+
+  - id: hunters_leather_cap
+    name: Hunter's Leather Cap
+    category: HELMET
+    iconKey: helm_leather_cap
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 1
+    baseEvasion: 24
+    maxSockets: 4
+
+  - id: studded_leather_helm
+    name: Studded Leather Helm
+    category: HELMET
+    iconKey: helm_studded_leather
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 26
+    reqDex: 46
+    baseEvasion: 82
+    maxSockets: 4
+
+  - id: coarse_cloth_cowl
+    name: Coarse Cloth Cowl
+    category: HELMET
+    iconKey: helm_coarse_hood
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 1
+    baseEnergyShield: 18
     maxSockets: 4
 
   - id: hubris_circlet
-    name: Hubris Circlet
+    name: Embroidered Circlet Hood
     category: HELMET
-    iconKey: armor_elven
+    iconKey: helm_embroidered_circlet
     gridWidth: 2
     gridHeight: 2
     requiredLevel: 52
     reqInt: 84
-    baseEnergyShield: 76
+    baseEnergyShield: 84
     maxSockets: 4
 
-  # ==================== GLOVES ====================
+  - id: silk_headwrap
+    name: Silk Headwrap
+    category: HELMET
+    iconKey: helm_silk_headwrap
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 22
+    reqInt: 42
+    baseEnergyShield: 46
+    maxSockets: 4
+
+  - id: chainmail_coif
+    name: Chainmail Coif
+    category: HELMET
+    iconKey: helm_chainmail_coif
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 30
+    reqStr: 34
+    reqDex: 34
+    baseArmour: 56
+    baseEvasion: 56
+    maxSockets: 4
+
+  - id: bone_reinforced_helmet
+    name: Bone-Reinforced Helmet
+    category: HELMET
+    iconKey: helm_bone_hide
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 36
+    reqDex: 38
+    reqInt: 38
+    baseEvasion: 62
+    baseEnergyShield: 36
+    maxSockets: 4
+
+  # ==================== GLOVES (10 BASES, UP TO 4 SOCKETS) ====================
   - id: iron_gauntlets
-    name: Iron Gauntlets
+    name: Heavy Iron Gauntlets
     category: GLOVES
-    iconKey: armor_leather
+    iconKey: glove_iron_gauntlets
     gridWidth: 2
     gridHeight: 2
     requiredLevel: 1
-    baseArmour: 12
+    baseArmour: 18
     maxSockets: 4
 
   - id: titan_gauntlets
-    name: Titan Gauntlets
+    name: Plated Gauntlets
     category: GLOVES
-    iconKey: armor_plate
+    iconKey: glove_plated_gauntlets
     gridWidth: 2
     gridHeight: 2
     requiredLevel: 48
     reqStr: 78
-    baseArmour: 92
+    baseArmour: 108
     maxSockets: 4
     implicits:
       - stat: MELEE_DAMAGE
@@ -141,26 +220,225 @@ bases:
         value: 0.14
         name: "14% increased Melee Damage"
 
-  # ==================== BOOTS ====================
-  - id: iron_greaves
-    name: Iron Greaves
-    category: BOOTS
-    iconKey: armor_leather
+  - id: rawhide_gloves
+    name: Rawhide Gloves
+    category: GLOVES
+    iconKey: glove_rawhide
     gridWidth: 2
     gridHeight: 2
     requiredLevel: 1
-    baseArmour: 12
+    baseEvasion: 20
+    maxSockets: 4
+
+  - id: studded_leather_gloves
+    name: Studded Leather Gloves
+    category: GLOVES
+    iconKey: glove_studded_leather
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 24
+    reqDex: 44
+    baseEvasion: 68
+    maxSockets: 4
+
+  - id: wrapped_brawler_mitts
+    name: Wrapped Brawler Mitts
+    category: GLOVES
+    iconKey: glove_brawler_mitts
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 16
+    reqStr: 22
+    reqDex: 22
+    baseArmour: 28
+    baseEvasion: 28
+    maxSockets: 4
+    implicits:
+      - stat: ATTACK_SPEED
+        op: INCREASED
+        value: 0.06
+        name: "6% increased Attack Speed"
+
+  - id: woolen_cloth_mitts
+    name: Woolen Cloth Mitts
+    category: GLOVES
+    iconKey: glove_woolen_mitts
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 1
+    baseEnergyShield: 14
+    maxSockets: 4
+
+  - id: embroidered_cloth_gloves
+    name: Embroidered Cloth Gloves
+    category: GLOVES
+    iconKey: glove_embroidered_cloth
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 44
+    reqInt: 72
+    baseEnergyShield: 62
+    maxSockets: 4
+    implicits:
+      - stat: SPELL_DAMAGE
+        op: INCREASED
+        value: 0.14
+        name: "14% increased Spell Damage"
+
+  - id: silk_handwraps
+    name: Silk Handwraps
+    category: GLOVES
+    iconKey: glove_silk_handwraps
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 20
+    reqInt: 38
+    baseEnergyShield: 36
+    maxSockets: 4
+
+  - id: chainmail_gauntlets
+    name: Chainmail & Leather Gauntlets
+    category: GLOVES
+    iconKey: glove_chainmail_leather
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 32
+    reqStr: 36
+    reqDex: 36
+    baseArmour: 48
+    baseEvasion: 48
+    maxSockets: 4
+
+  - id: bone_studded_gloves
+    name: Bone-Studded Gloves
+    category: GLOVES
+    iconKey: glove_bone_studded
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 36
+    reqDex: 38
+    reqInt: 38
+    baseEvasion: 52
+    baseEnergyShield: 32
+    maxSockets: 4
+
+  # ==================== BOOTS (10 BASES, UP TO 4 SOCKETS) ====================
+  - id: iron_greaves
+    name: Heavy Iron Greaves
+    category: BOOTS
+    iconKey: boot_iron_greaves
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 1
+    baseArmour: 18
+    maxSockets: 4
+
+  - id: plated_greaves
+    name: Plated Greaves
+    category: BOOTS
+    iconKey: boot_plated_greaves
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 46
+    reqStr: 76
+    baseArmour: 104
+    maxSockets: 4
+
+  - id: rawhide_boots
+    name: Rawhide Boots
+    category: BOOTS
+    iconKey: boot_rawhide
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 1
+    baseEvasion: 20
+    maxSockets: 4
+
+  - id: studded_leather_boots
+    name: Studded Leather Boots
+    category: BOOTS
+    iconKey: boot_studded_leather
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 24
+    reqDex: 44
+    baseEvasion: 68
+    maxSockets: 4
+
+  - id: wrapped_marching_boots
+    name: Wrapped Marching Boots
+    category: BOOTS
+    iconKey: boot_wrapped_marching
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 16
+    reqStr: 22
+    reqDex: 22
+    baseArmour: 28
+    baseEvasion: 28
+    maxSockets: 4
+    implicits:
+      - stat: MOVEMENT_SPEED
+        op: INCREASED
+        value: 0.08
+        name: "8% increased Movement Speed"
+
+  - id: woolen_cloth_boots
+    name: Coarse Woolen Boots
+    category: BOOTS
+    iconKey: boot_woolen_cloth
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 1
+    baseEnergyShield: 14
     maxSockets: 4
 
   - id: sorcerer_boots
-    name: Sorcerer Boots
+    name: Embroidered Linen Boots
     category: BOOTS
-    iconKey: armor_elven
+    iconKey: boot_embroidered_linen
     gridWidth: 2
     gridHeight: 2
     requiredLevel: 48
     reqInt: 74
-    baseEnergyShield: 54
+    baseEnergyShield: 64
+    maxSockets: 4
+
+  - id: silk_wrapped_slippers
+    name: Silk Wrapped Slippers
+    category: BOOTS
+    iconKey: boot_silk_slippers
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 20
+    reqInt: 38
+    baseEnergyShield: 36
+    maxSockets: 4
+
+  - id: chainmail_leather_boots
+    name: Chainmail & Leather Boots
+    category: BOOTS
+    iconKey: boot_chainmail_leather
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 32
+    reqStr: 36
+    reqDex: 36
+    baseArmour: 48
+    baseEvasion: 48
+    maxSockets: 4
+
+  - id: bone_reinforced_boots
+    name: Bone-Reinforced Boots
+    category: BOOTS
+    iconKey: boot_bone_hide
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 36
+    reqDex: 38
+    reqInt: 38
+    baseEvasion: 52
+    baseEnergyShield: 32
     maxSockets: 4
 
   # ==================== ACCESSORIES (10 RINGS, 10 AMULETS, 10 BELTS) ====================

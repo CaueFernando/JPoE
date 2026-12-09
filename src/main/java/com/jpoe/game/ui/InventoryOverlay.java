@@ -172,31 +172,48 @@ public class InventoryOverlay {
         slotRects.get(EquipmentSlot.BOOTS).set(centerX + u + hGap, beltY, 2f * u, 2f * u);
     }
 
-    /** Computes PoE zig-zag socket rectangles inside an item slot (size 24px for equipped, 12px for grid). */
+    /** Computes authentic PoE zig-zag socket rectangles for 1..6 sockets (4 max on Helm/Gloves/Boots, 6 max on Body Armour/2H). */
     private List<Rectangle> computeSocketRects(Rectangle itemRect, int count, float size) {
         List<Rectangle> rects = new ArrayList<>(count);
         if (count <= 0) return rects;
+        float effSize = (count >= 5) ? Math.min(size, Math.min(itemRect.width * 0.34f, itemRect.height * 0.25f)) : size;
         float cx = itemRect.x + itemRect.width * 0.5f;
         float cy = itemRect.y + itemRect.height * 0.5f;
-        float dx = Math.min(size * 0.85f, itemRect.width * 0.24f);
-        float dy = Math.min(size * 0.90f, itemRect.height * 0.22f);
+        float dx = Math.min(effSize * 0.85f, itemRect.width * 0.24f);
+        float dy2 = Math.min(effSize * 0.90f, itemRect.height * 0.22f);
+        float dy3 = Math.min(effSize * 1.18f, itemRect.height * 0.30f);
 
         if (count == 1) {
-            rects.add(new Rectangle(cx - size * 0.5f, cy - size * 0.5f, size, size));
+            rects.add(new Rectangle(cx - effSize * 0.5f, cy - effSize * 0.5f, effSize, effSize));
         } else if (count == 2) {
-            rects.add(new Rectangle(cx - size * 0.5f, cy + dy - size * 0.5f, size, size));
-            rects.add(new Rectangle(cx - size * 0.5f, cy - dy - size * 0.5f, size, size));
+            rects.add(new Rectangle(cx - effSize * 0.5f, cy + dy2 - effSize * 0.5f, effSize, effSize));
+            rects.add(new Rectangle(cx - effSize * 0.5f, cy - dy2 - effSize * 0.5f, effSize, effSize));
         } else if (count == 3) {
-            // Classic PoE 3-socket zig-zag (0 top-left -> 1 top-right -> 2 bottom-right)
-            rects.add(new Rectangle(cx - dx - size * 0.5f, cy + dy - size * 0.5f, size, size));
-            rects.add(new Rectangle(cx + dx - size * 0.5f, cy + dy - size * 0.5f, size, size));
-            rects.add(new Rectangle(cx + dx - size * 0.5f, cy - dy - size * 0.5f, size, size));
+            // Classic PoE 3-socket zig-zag (0 TL -> 1 TR -> 2 BR)
+            rects.add(new Rectangle(cx - dx - effSize * 0.5f, cy + dy2 - effSize * 0.5f, effSize, effSize));
+            rects.add(new Rectangle(cx + dx - effSize * 0.5f, cy + dy2 - effSize * 0.5f, effSize, effSize));
+            rects.add(new Rectangle(cx + dx - effSize * 0.5f, cy - dy2 - effSize * 0.5f, effSize, effSize));
+        } else if (count == 4) {
+            // Classic PoE 4-socket zig-zag (0 TL -> 1 TR -> 2 BR -> 3 BL)
+            rects.add(new Rectangle(cx - dx - effSize * 0.5f, cy + dy2 - effSize * 0.5f, effSize, effSize));
+            rects.add(new Rectangle(cx + dx - effSize * 0.5f, cy + dy2 - effSize * 0.5f, effSize, effSize));
+            rects.add(new Rectangle(cx + dx - effSize * 0.5f, cy - dy2 - effSize * 0.5f, effSize, effSize));
+            rects.add(new Rectangle(cx - dx - effSize * 0.5f, cy - dy2 - effSize * 0.5f, effSize, effSize));
+        } else if (count == 5) {
+            // Classic PoE 5-socket zig-zag (0 TL -> 1 TR -> 2 MR -> 3 ML -> 4 BL)
+            rects.add(new Rectangle(cx - dx - effSize * 0.5f, cy + dy3 - effSize * 0.5f, effSize, effSize));
+            rects.add(new Rectangle(cx + dx - effSize * 0.5f, cy + dy3 - effSize * 0.5f, effSize, effSize));
+            rects.add(new Rectangle(cx + dx - effSize * 0.5f, cy - effSize * 0.5f, effSize, effSize));
+            rects.add(new Rectangle(cx - dx - effSize * 0.5f, cy - effSize * 0.5f, effSize, effSize));
+            rects.add(new Rectangle(cx - dx - effSize * 0.5f, cy - dy3 - effSize * 0.5f, effSize, effSize));
         } else {
-            // Classic PoE 4-socket zig-zag (0 top-left -> 1 top-right -> 2 bottom-right -> 3 bottom-left)
-            rects.add(new Rectangle(cx - dx - size * 0.5f, cy + dy - size * 0.5f, size, size));
-            rects.add(new Rectangle(cx + dx - size * 0.5f, cy + dy - size * 0.5f, size, size));
-            rects.add(new Rectangle(cx + dx - size * 0.5f, cy - dy - size * 0.5f, size, size));
-            rects.add(new Rectangle(cx - dx - size * 0.5f, cy - dy - size * 0.5f, size, size));
+            // Classic PoE 6-socket zig-zag (0 TL -> 1 TR -> 2 MR -> 3 ML -> 4 BL -> 5 BR)
+            rects.add(new Rectangle(cx - dx - effSize * 0.5f, cy + dy3 - effSize * 0.5f, effSize, effSize));
+            rects.add(new Rectangle(cx + dx - effSize * 0.5f, cy + dy3 - effSize * 0.5f, effSize, effSize));
+            rects.add(new Rectangle(cx + dx - effSize * 0.5f, cy - effSize * 0.5f, effSize, effSize));
+            rects.add(new Rectangle(cx - dx - effSize * 0.5f, cy - effSize * 0.5f, effSize, effSize));
+            rects.add(new Rectangle(cx - dx - effSize * 0.5f, cy - dy3 - effSize * 0.5f, effSize, effSize));
+            rects.add(new Rectangle(cx + dx - effSize * 0.5f, cy - dy3 - effSize * 0.5f, effSize, effSize));
         }
         return rects;
     }

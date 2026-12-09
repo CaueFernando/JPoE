@@ -59,7 +59,7 @@ public class LootService {
     private List<ItemSocket> rollGearSockets(ItemType type, ItemRarity rarity) {
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         int count = (type == ItemType.ARMOR)
-                ? (rarity == ItemRarity.RARE ? 4 : 3)
+                ? (rarity == ItemRarity.RARE ? (4 + rng.nextInt(3)) : (2 + rng.nextInt(3)))
                 : (rarity == ItemRarity.RARE ? 3 : (rng.nextDouble() < 0.55 ? 3 : 2));
 
         List<ItemSocket> sockets = new ArrayList<>(count);
@@ -105,10 +105,12 @@ public class LootService {
                 .name("Exile's Weathered Vest")
                 .baseType("Reinforced Leather")
                 .type(ItemType.ARMOR)
+                .category(com.jpoe.domain.ItemCategory.BODY_ARMOUR)
                 .rarity(ItemRarity.NORMAL)
                 .iconKey("armor_leather")
                 .gridWidth(2)
                 .gridHeight(3)
+                .maxSockets(6)
                 .bonusArmor(10f)
                 .bonusLife(12f)
                 .sockets(sockets)
@@ -293,7 +295,19 @@ public class LootService {
         } else if (roll < 0.56) {
             drops.add(rollWeapon(rng.nextDouble() < 0.65 ? ItemRarity.MAGIC : ItemRarity.NORMAL));
         } else if (roll < 0.68) {
-            drops.add(rollArmor(rng.nextDouble() < 0.65 ? ItemRarity.MAGIC : ItemRarity.NORMAL));
+            // Drop Body Armour (up to 6 sockets) OR one of the 30 new Helmets, Gloves & Boots (up to 4 sockets)!
+            int slotPick = rng.nextInt(4);
+            ItemRarity ir = rng.nextDouble() < 0.65 ? ItemRarity.MAGIC : ItemRarity.NORMAL;
+            if (slotPick == 0) {
+                drops.add(rollArmor(ir));
+            } else {
+                com.jpoe.domain.ItemCategory armCat = switch (slotPick) {
+                    case 1 -> com.jpoe.domain.ItemCategory.HELMET;
+                    case 2 -> com.jpoe.domain.ItemCategory.GLOVES;
+                    default -> com.jpoe.domain.ItemCategory.BOOTS;
+                };
+                drops.add(rollDataArmorPiece(armCat, ir, isSpitter ? 8 : 5));
+            }
         } else if (roll < 0.78) {
             int accPick = rng.nextInt(3);
             com.jpoe.domain.ItemCategory accCat = accPick == 0 ? com.jpoe.domain.ItemCategory.RING
@@ -301,12 +315,37 @@ public class LootService {
             drops.add(rollDataAccessory(accCat, rng.nextDouble() < 0.70 ? ItemRarity.MAGIC : ItemRarity.RARE, isSpitter ? 8 : 5));
         } else if (roll < 0.84) {
             drops.add(createCurrency("Orb of Transmutation", "Upgrades a Normal item to Magic"));
-        } else if (roll < 0.90) {
+        } else if (roll < 0.89) {
             drops.add(createCurrency("Chromatic Orb", "Re-rolls socket colours on empty Gear"));
-        } else if (roll < 0.95) {
+        } else if (roll < 0.94) {
+            drops.add(createCurrency("Jeweller's Orb", "Reforges socket count (up to 4 on Helm/Gloves/Boots, 6 on Body Armour)"));
+        } else if (roll < 0.98) {
             drops.add(createCurrency("Orb of Fusing", "Links all sockets on Gear"));
         }
         return drops;
+    }
+
+    /** Rolls a Helmet, Gloves, or Boots piece from the 30 data-driven bases in data/item_bases.yml (up to 4 sockets). */
+    public Item rollDataArmorPiece(com.jpoe.domain.ItemCategory category, ItemRarity rarity, int itemLevel) {
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        List<com.jpoe.domain.ItemBaseDefinition> pool = itemDataRegistry.getBasesByCategory(category);
+        if (pool == null || pool.isEmpty()) {
+            return rollArmor(rarity);
+        }
+        // Prefer level-appropriate bases when itemLevel is low so early drops are equippable right away!
+        List<com.jpoe.domain.ItemBaseDefinition> lowPool = pool.stream()
+                .filter(b -> b.getRequiredLevel() <= Math.max(1, itemLevel + 4))
+                .toList();
+        List<com.jpoe.domain.ItemBaseDefinition> pickPool = lowPool.isEmpty() ? pool : lowPool;
+        var base = pickPool.get(rng.nextInt(pickPool.size()));
+        Item item = craftingService.createFromBase(base.getId(), rarity, Math.max(1, itemLevel), rng);
+        if (itemLevel <= 12) {
+            item.setRequiredLevel(1);
+            item.setReqStr(Math.min(item.getReqStr(), 18));
+            item.setReqDex(Math.min(item.getReqDex(), 14));
+            item.setReqInt(Math.min(item.getReqInt(), 14));
+        }
+        return item;
     }
 
     public List<Item> rollShipwreckCacheLoot() {
@@ -314,9 +353,12 @@ public class LootService {
         drops.add(createSkillGem(SkillType.LEAP_SLAM));
         drops.add(createSkillGem(SkillType.CHAIN_LIGHTNING));
         drops.add(createSupportGem(SupportGemType.INCREASED_AREA));
+        drops.add(rollDataArmorPiece(com.jpoe.domain.ItemCategory.HELMET, ItemRarity.MAGIC, 6));
+        drops.add(rollDataArmorPiece(com.jpoe.domain.ItemCategory.BOOTS, ItemRarity.MAGIC, 6));
         drops.add(rollDataAccessory(com.jpoe.domain.ItemCategory.RING, ItemRarity.RARE, 10));
         drops.add(rollDataAccessory(com.jpoe.domain.ItemCategory.AMULET, ItemRarity.MAGIC, 10));
         drops.add(rollDataAccessory(com.jpoe.domain.ItemCategory.BELT, ItemRarity.MAGIC, 10));
+        drops.add(createCurrency("Jeweller's Orb", "Reforges socket count (up to 4 on Helm/Gloves/Boots, 6 on Body Armour)"));
         drops.add(createCurrency("Orb of Alchemy", "Upgrades a Normal item to Rare"));
         return drops;
     }
@@ -334,6 +376,10 @@ public class LootService {
         } else {
             drops.add(rollArmor(ItemRarity.RARE));
         }
+        // Drop Rare Helmet, Gloves & Boots showcasing the new 30 armour bases (up to 4 sockets)!
+        drops.add(rollDataArmorPiece(com.jpoe.domain.ItemCategory.HELMET, ItemRarity.RARE, 10));
+        drops.add(rollDataArmorPiece(com.jpoe.domain.ItemCategory.GLOVES, ItemRarity.RARE, 10));
+        drops.add(rollDataArmorPiece(com.jpoe.domain.ItemCategory.BOOTS, ItemRarity.RARE, 10));
         // Guaranteed Unique Accessory (Ring, Amulet, or Belt) from data/unique_items.yml!
         Item uniqueAcc = rollRandomUniqueAccessory();
         if (uniqueAcc != null) {
@@ -345,6 +391,7 @@ public class LootService {
         drops.add(rollRandomSupportGem());
         drops.add(createCurrency("Chaos Orb", "Reforges a Rare item with new random modifiers"));
         drops.add(createCorruptionStone());
+        drops.add(createCurrency("Jeweller's Orb", "Reforges socket count (up to 4 on Helm/Gloves/Boots, 6 on Body Armour)"));
         drops.add(createCurrency("Orb of Fusing", "Links all sockets on Gear"));
         drops.add(createCurrency("Chromatic Orb", "Re-rolls socket colours on empty Gear"));
         return drops;
