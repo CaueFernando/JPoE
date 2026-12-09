@@ -87,7 +87,7 @@ public class LootService {
                     .type(ItemType.WEAPON)
                     .category(com.jpoe.domain.ItemCategory.DAGGER)
                     .rarity(ItemRarity.NORMAL)
-                    .iconKey("sword")
+                    .iconKey("dagger_iron_dirk")
                     .gridWidth(1)
                     .gridHeight(3)
                     .minDamage(8f)
@@ -108,7 +108,7 @@ public class LootService {
                     .type(ItemType.WEAPON)
                     .category(com.jpoe.domain.ItemCategory.WAND)
                     .rarity(ItemRarity.NORMAL)
-                    .iconKey("club")
+                    .iconKey("wand_quartz_twig")
                     .gridWidth(1)
                     .gridHeight(3)
                     .minDamage(7f)
@@ -130,7 +130,7 @@ public class LootService {
                 .baseType("Driftwood Club")
                 .type(ItemType.WEAPON)
                 .rarity(ItemRarity.NORMAL)
-                .iconKey("club")
+                .iconKey("club_gnarled_driftwood")
                 .gridWidth(1)
                 .gridHeight(3)
                 .minDamage(9f)
@@ -369,8 +369,20 @@ public class LootService {
             drops.add(rollRandomEssenceStone());
         } else if (roll < 0.42) {
             drops.add(createCurrency("Scroll of Wisdom", "Identifies items in Wraeclast"));
-        } else if (roll < 0.56) {
-            drops.add(rollWeapon(rng.nextDouble() < 0.65 ? ItemRarity.MAGIC : ItemRarity.NORMAL));
+        } else if (roll < 0.58) {
+            // 60% procedural data-driven Wand/Shield/Club/Dagger from the 32 new bases, 40% classic Axe/Sword!
+            ItemRarity wr = rng.nextDouble() < 0.18 ? ItemRarity.RARE : (rng.nextDouble() < 0.65 ? ItemRarity.MAGIC : ItemRarity.NORMAL);
+            if (rng.nextDouble() < 0.60) {
+                com.jpoe.domain.ItemCategory[] cats = {
+                        com.jpoe.domain.ItemCategory.WAND,
+                        com.jpoe.domain.ItemCategory.SHIELD,
+                        com.jpoe.domain.ItemCategory.ONE_HAND_MACE,
+                        com.jpoe.domain.ItemCategory.DAGGER
+                };
+                drops.add(rollDataWeaponOrShield(cats[rng.nextInt(cats.length)], wr, isSpitter ? 8 : 5));
+            } else {
+                drops.add(rollWeapon(wr));
+            }
         } else if (roll < 0.68) {
             // Drop Body Armour (up to 6 sockets) OR one of the 30 new Helmets, Gloves & Boots (up to 4 sockets)!
             int slotPick = rng.nextInt(4);
@@ -400,6 +412,28 @@ public class LootService {
             drops.add(createCurrency("Orb of Fusing", "Links all sockets on Gear"));
         }
         return drops;
+    }
+
+    /** Rolls a procedural Normal/Magic/Rare Wand, Shield, Club, or Dagger from data/item_bases.yml! */
+    public Item rollDataWeaponOrShield(com.jpoe.domain.ItemCategory category, ItemRarity rarity, int itemLevel) {
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        List<com.jpoe.domain.ItemBaseDefinition> pool = itemDataRegistry.getBasesByCategory(category);
+        if (pool == null || pool.isEmpty()) {
+            return rollWeapon(rarity);
+        }
+        List<com.jpoe.domain.ItemBaseDefinition> lowPool = pool.stream()
+                .filter(b -> b.getRequiredLevel() <= Math.max(1, itemLevel + 8))
+                .toList();
+        List<com.jpoe.domain.ItemBaseDefinition> pickPool = lowPool.isEmpty() ? pool : lowPool;
+        var base = pickPool.get(rng.nextInt(pickPool.size()));
+        Item item = craftingService.createFromBase(base.getId(), rarity, Math.max(1, itemLevel), rng);
+        if (itemLevel <= 12) {
+            item.setRequiredLevel(1);
+            item.setReqStr(Math.min(item.getReqStr(), 18));
+            item.setReqDex(Math.min(item.getReqDex(), 18));
+            item.setReqInt(Math.min(item.getReqInt(), 18));
+        }
+        return item;
     }
 
     /** Rolls a Helmet, Gloves, or Boots piece from the 30 data-driven bases in data/item_bases.yml (up to 4 sockets). */
@@ -432,6 +466,8 @@ public class LootService {
         drops.add(createEssenceStone("focus_prism"));
         drops.add(rollDataArmorPiece(com.jpoe.domain.ItemCategory.HELMET, ItemRarity.MAGIC, 6));
         drops.add(rollDataArmorPiece(com.jpoe.domain.ItemCategory.BOOTS, ItemRarity.MAGIC, 6));
+        drops.add(rollDataWeaponOrShield(com.jpoe.domain.ItemCategory.SHIELD, ItemRarity.MAGIC, 8));
+        drops.add(rollDataWeaponOrShield(com.jpoe.domain.ItemCategory.WAND, ItemRarity.MAGIC, 8));
         drops.add(rollDataAccessory(com.jpoe.domain.ItemCategory.RING, ItemRarity.RARE, 10));
         drops.add(rollDataAccessory(com.jpoe.domain.ItemCategory.AMULET, ItemRarity.MAGIC, 10));
         drops.add(rollDataAccessory(com.jpoe.domain.ItemCategory.BELT, ItemRarity.MAGIC, 10));
@@ -457,6 +493,13 @@ public class LootService {
         drops.add(rollDataArmorPiece(com.jpoe.domain.ItemCategory.HELMET, ItemRarity.RARE, 10));
         drops.add(rollDataArmorPiece(com.jpoe.domain.ItemCategory.GLOVES, ItemRarity.RARE, 10));
         drops.add(rollDataArmorPiece(com.jpoe.domain.ItemCategory.BOOTS, ItemRarity.RARE, 10));
+        drops.add(rollDataWeaponOrShield(com.jpoe.domain.ItemCategory.SHIELD, ItemRarity.RARE, 12));
+        com.jpoe.domain.ItemCategory[] hillockWepCats = {
+                com.jpoe.domain.ItemCategory.WAND,
+                com.jpoe.domain.ItemCategory.DAGGER,
+                com.jpoe.domain.ItemCategory.ONE_HAND_MACE
+        };
+        drops.add(rollDataWeaponOrShield(hillockWepCats[rng.nextInt(hillockWepCats.length)], ItemRarity.RARE, 12));
         // Guaranteed Unique Accessory (Ring, Amulet, or Belt) from data/unique_items.yml!
         Item uniqueAcc = rollRandomUniqueAccessory();
         if (uniqueAcc != null) {

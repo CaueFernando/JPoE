@@ -51,7 +51,8 @@ public class CraftingService {
             throw new IllegalArgumentException("Unknown item baseId: " + baseId);
         }
         int ilvl = Math.max(1, itemLevel);
-        List<ItemSocket> sockets = rollInitialSockets(base.getMaxSockets(), rarity, rng);
+        List<ItemSocket> sockets = rollInitialSockets(base.getMaxSockets(), rarity, rng,
+                base.getReqStr(), base.getReqDex(), base.getReqInt());
 
         Item item = Item.builder()
                 .id(UUID.randomUUID().toString().substring(0, 8))
@@ -414,8 +415,30 @@ public class CraftingService {
     }
 
     private void updateRareName(Item item, Random rng) {
-        String[] p1 = {"Bramble", "Viper", "Blood", "Rift", "Gloom", "Woe", "Grim", "Dread", "Storm", "Ash", "Astral", "Celestial"};
-        String[] p2 = {"Edge", "Carapace", "Band", "Crest", "Guard", "Fang", "Ward", "Signet", "Aegis", "Crown"};
+        String[] p1 = {
+                "Bramble", "Viper", "Blood", "Rift", "Gloom", "Woe", "Grim", "Dread",
+                "Storm", "Ash", "Astral", "Celestial", "Blight", "Soul", "Vengeance", "Foe", "Pandemonium", "Rune"
+        };
+        ItemCategory cat = item.resolveCategory();
+        String[] p2 = (cat == null)
+                ? new String[]{"Edge", "Ward", "Band", "Crest", "Guard"}
+                : switch (cat) {
+                    case WAND -> new String[]{"Spire", "Calling", "Bane", "Song", "Spark", "Cry", "Torment", "Whisper"};
+                    case DAGGER -> new String[]{"Fang", "Stinger", "Needle", "Razor", "Shiv", "Bite", "Spike", "Thorn"};
+                    case ONE_HAND_MACE, TWO_HAND_MACE -> new String[]{"Maul", "Breaker", "Smasher", "Crusher", "Bludgeon", "Knell", "Star", "Pounder"};
+                    case SHIELD -> new String[]{"Bastion", "Ward", "Aegis", "Bulwark", "Guard", "Tower", "Keeper", "Barrier"};
+                    case ONE_HAND_SWORD, TWO_HAND_SWORD -> new String[]{"Edge", "Blade", "Slicer", "Brand", "Sever", "Bite", "Reaver"};
+                    case ONE_HAND_AXE, TWO_HAND_AXE -> new String[]{"Cleaver", "Reaver", "Render", "Scourge", "Hew", "Bane", "Butcher"};
+                    case STAFF -> new String[]{"Spire", "Pillar", "Bough", "Cane", "Branch", "Gnarl"};
+                    case BOW -> new String[]{"Volley", "Horn", "String", "Arch", "Breeze", "Quill"};
+                    case HELMET -> new String[]{"Crown", "Brow", "Crest", "Visor", "Mask", "Helm", "Veil"};
+                    case BODY_ARMOUR -> new String[]{"Carapace", "Shell", "Shroud", "Mantle", "Coat", "Plate", "Hide"};
+                    case GLOVES -> new String[]{"Grasp", "Fist", "Claw", "Touch", "Knuckle", "Grip", "Mitts"};
+                    case BOOTS -> new String[]{"Treads", "Stride", "Track", "Greaves", "Walk", "Steps", "Spur"};
+                    case RING -> new String[]{"Band", "Coil", "Loop", "Circle", "Gyre", "Knot", "Hold"};
+                    case AMULET -> new String[]{"Talisman", "Locket", "Pendant", "Choker", "Beads", "Charm", "Torc"};
+                    case BELT -> new String[]{"Girdle", "Buckle", "Clasp", "Strap", "Bind", "Tether", "Shackle"};
+                };
         item.setName(p1[rng.nextInt(p1.length)] + " " + p2[rng.nextInt(p2.length)]);
     }
 
@@ -424,6 +447,10 @@ public class CraftingService {
     }
 
     private List<ItemSocket> rollInitialSockets(int maxSockets, ItemRarity rarity, Random rng) {
+        return rollInitialSockets(maxSockets, rarity, rng, 1, 0, 0);
+    }
+
+    private List<ItemSocket> rollInitialSockets(int maxSockets, ItemRarity rarity, Random rng, int reqStr, int reqDex, int reqInt) {
         if (maxSockets <= 0) return new ArrayList<>();
         int count;
         if (rarity == ItemRarity.UNIQUE) {
@@ -433,15 +460,23 @@ public class CraftingService {
         } else {
             count = 1 + rng.nextInt(Math.min(maxSockets, Math.max(1, maxSockets - 1)));
         }
-        return buildExactSocketList(Math.max(1, Math.min(maxSockets, count)), rng);
+        return buildWeightedSocketList(Math.max(1, Math.min(maxSockets, count)), rng, reqStr, reqDex, reqInt);
     }
 
     private List<ItemSocket> buildExactSocketList(int count, Random rng) {
+        return buildWeightedSocketList(count, rng, 1, 0, 0);
+    }
+
+    private List<ItemSocket> buildWeightedSocketList(int count, Random rng, int reqStr, int reqDex, int reqInt) {
         if (count <= 0) return new ArrayList<>();
-        GemColor[] cols = GemColor.values();
+        int wR = 12 + Math.max(0, reqStr);
+        int wG = 12 + Math.max(0, reqDex);
+        int wB = 12 + Math.max(0, reqInt);
+        int total = wR + wG + wB;
         List<ItemSocket> list = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            GemColor c = (i == 0) ? GemColor.RED : cols[rng.nextInt(cols.length)];
+            int roll = rng.nextInt(total);
+            GemColor c = roll < wR ? GemColor.RED : (roll < wR + wG ? GemColor.GREEN : GemColor.BLUE);
             boolean linked = (i < count - 1) && (i == 0 || rng.nextDouble() < 0.72);
             list.add(new ItemSocket(c, null, linked));
         }

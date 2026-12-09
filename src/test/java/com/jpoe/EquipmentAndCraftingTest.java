@@ -395,4 +395,44 @@ class EquipmentAndCraftingTest {
         assertNull(leftover, "Merging 400 into 599 should leave zero leftover");
         assertEquals(999, firstPlaced.item().getStackCount());
     }
+
+    @Test
+    void thirtyTwoNewWandsShieldsClubsAndDaggersLoadWithIconsAndProceduralRarities() {
+        var wands = registry.getBasesByCategory(ItemCategory.WAND);
+        var shields = registry.getBasesByCategory(ItemCategory.SHIELD);
+        var clubs = registry.getBasesByCategory(ItemCategory.ONE_HAND_MACE);
+        var daggers = registry.getBasesByCategory(ItemCategory.DAGGER);
+
+        assertEquals(10, wands.size(), "Expected 10 Wand bases");
+        assertEquals(10, shields.size(), "Expected 10 Shield bases");
+        assertEquals(6, clubs.size(), "Expected 6 Club/1H Mace bases");
+        assertEquals(6, daggers.size(), "Expected 6 Dagger bases");
+
+        Random rng = new Random(77L);
+        List<com.jpoe.domain.ItemBaseDefinition> all32 = new ArrayList<>();
+        all32.addAll(wands);
+        all32.addAll(shields);
+        all32.addAll(clubs);
+        all32.addAll(daggers);
+
+        for (var base : all32) {
+            String resPath = "assets/textures/icons/weapons/" + base.getIconKey() + ".png";
+            assertNotNull(getClass().getClassLoader().getResource(resPath),
+                    "Missing sliced weapon/shield icon PNG: " + resPath);
+
+            Item normal = craftingService.createFromBase(base.getId(), ItemRarity.NORMAL, 20, rng);
+            assertEquals(ItemRarity.NORMAL, normal.getRarity());
+            assertTrue(normal.getExplicitModifiers().isEmpty());
+
+            Item magic = craftingService.createFromBase(base.getId(), ItemRarity.MAGIC, 30, rng);
+            assertEquals(ItemRarity.MAGIC, magic.getRarity());
+            assertTrue(magic.getExplicitModifiers().size() >= 1 && magic.getExplicitModifiers().size() <= 2);
+
+            Item rare = craftingService.createFromBase(base.getId(), ItemRarity.RARE, 65, rng);
+            assertEquals(ItemRarity.RARE, rare.getRarity());
+            assertTrue(rare.getExplicitModifiers().size() >= 3 && rare.getExplicitModifiers().size() <= 8,
+                    "ilvl 65 Rare should roll 3..8 affixes");
+            assertTrue(rare.getName().contains(" "), "Rare should generate a 2-word thematic name");
+        }
+    }
 }

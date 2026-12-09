@@ -940,10 +940,11 @@ bases:
     baseCritChance: 0.05
     maxSockets: 6
 
+  # ==================== CLUBS / ONE-HANDED MACES (6 BASES) ====================
   - id: driftwood_club
     name: Driftwood Club
     category: ONE_HAND_MACE
-    iconKey: club
+    iconKey: club_gnarled_driftwood
     gridWidth: 1
     gridHeight: 3
     requiredLevel: 1
@@ -952,6 +953,106 @@ bases:
     baseAttackSpeed: 1.30
     baseCritChance: 0.05
     maxSockets: 3
+    implicits:
+      - stat: AREA_OF_EFFECT
+        op: INCREASED
+        value: 0.10
+        name: "10% increased Area of Effect"
+
+  - id: tribal_knot_club
+    name: Tribal Club
+    category: ONE_HAND_MACE
+    iconKey: club_tribal_knot
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 10
+    reqStr: 24
+    baseMinDamage: 15
+    baseMaxDamage: 26
+    baseAttackSpeed: 1.28
+    baseCritChance: 0.05
+    maxSockets: 3
+    implicits:
+      - stat: MELEE_DAMAGE
+        op: INCREASED
+        value: 0.12
+        name: "12% increased Melee Damage"
+
+  - id: studded_spiked_club
+    name: Spiked Club
+    category: ONE_HAND_MACE
+    iconKey: club_studded_spiked
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 22
+    reqStr: 46
+    baseMinDamage: 22
+    baseMaxDamage: 38
+    baseAttackSpeed: 1.32
+    baseCritChance: 0.055
+    maxSockets: 3
+    implicits:
+      - stat: PHYSICAL_DAMAGE
+        op: INCREASED
+        value: 0.14
+        name: "14% increased Physical Damage"
+
+  - id: iron_banded_club
+    name: Stone Hammer
+    category: ONE_HAND_MACE
+    iconKey: club_iron_banded
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 36
+    reqStr: 72
+    baseMinDamage: 30
+    baseMaxDamage: 50
+    baseAttackSpeed: 1.26
+    baseCritChance: 0.05
+    maxSockets: 3
+    implicits:
+      - stat: AREA_OF_EFFECT
+        op: INCREASED
+        value: 0.15
+        name: "15% increased Area of Effect"
+
+  - id: barbed_nail_club
+    name: Barbed Club
+    category: ONE_HAND_MACE
+    iconKey: club_barbed_nail
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 48
+    reqStr: 96
+    baseMinDamage: 38
+    baseMaxDamage: 64
+    baseAttackSpeed: 1.34
+    baseCritChance: 0.06
+    maxSockets: 3
+    implicits:
+      - stat: MELEE_DAMAGE
+        op: INCREASED
+        value: 0.18
+        name: "18% increased Melee Damage"
+
+  - id: war_bludgeon
+    name: Nightmare Mace
+    category: ONE_HAND_MACE
+    iconKey: club_war_bludgeon
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 62
+    reqStr: 124
+    baseMinDamage: 46
+    baseMaxDamage: 78
+    baseAttackSpeed: 1.30
+    baseCritChance: 0.055
+    maxSockets: 3
+    implicits:
+      - stat: PHYSICAL_DAMAGE
+        op: INCREASED
+        value: 0.20
+        name: "20% increased Physical Damage"
 
   - id: piledriver
     name: Piledriver
@@ -967,10 +1068,11 @@ bases:
     baseCritChance: 0.05
     maxSockets: 6
 
+  # ==================== DAGGERS (6 BASES) ====================
   - id: glass_shank
     name: Glass Shank
     category: DAGGER
-    iconKey: cleaver
+    iconKey: dagger_iron_dirk
     gridWidth: 1
     gridHeight: 3
     requiredLevel: 1
@@ -987,10 +1089,111 @@ bases:
         value: 0.30
         name: "30% increased Global Critical Strike Chance"
 
+  - id: curved_kris
+    name: Golden Kris
+    category: DAGGER
+    iconKey: dagger_curved_kris
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 12
+    reqDex: 24
+    reqInt: 18
+    baseMinDamage: 13
+    baseMaxDamage: 26
+    baseAttackSpeed: 1.50
+    baseCritChance: 0.085
+    maxSockets: 3
+    implicits:
+      - stat: CRIT_CHANCE
+        op: INCREASED
+        value: 0.40
+        name: "40% increased Global Critical Strike Chance"
+
+  - id: bone_stiletto
+    name: Carving Knife
+    category: DAGGER
+    iconKey: dagger_bone_stiletto
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 24
+    reqDex: 44
+    reqInt: 26
+    baseMinDamage: 18
+    baseMaxDamage: 34
+    baseAttackSpeed: 1.60
+    baseCritChance: 0.075
+    maxSockets: 3
+    implicits:
+      - stat: CRIT_CHANCE
+        op: INCREASED
+        value: 0.30
+        name: "30% increased Global Critical Strike Chance"
+
+  - id: serrated_bowie
+    name: Boot Knife
+    category: DAGGER
+    iconKey: dagger_serrated_bowie
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 36
+    reqDex: 66
+    reqInt: 38
+    baseMinDamage: 24
+    baseMaxDamage: 46
+    baseAttackSpeed: 1.52
+    baseCritChance: 0.08
+    maxSockets: 3
+    implicits:
+      - stat: CRIT_MULTIPLIER
+        op: FLAT
+        value: 0.25
+        name: "+25% to Global Critical Strike Multiplier"
+
+  - id: needle_poignard
+    name: Poignard
+    category: DAGGER
+    iconKey: dagger_needle_poignard
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 50
+    reqDex: 88
+    reqInt: 50
+    baseMinDamage: 30
+    baseMaxDamage: 56
+    baseAttackSpeed: 1.58
+    baseCritChance: 0.082
+    maxSockets: 3
+    implicits:
+      - stat: CRIT_CHANCE
+        op: INCREASED
+        value: 0.35
+        name: "35% increased Global Critical Strike Chance"
+
+  - id: fang_carver
+    name: Ambusher
+    category: DAGGER
+    iconKey: dagger_fang_carver
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 64
+    reqDex: 112
+    reqInt: 64
+    baseMinDamage: 36
+    baseMaxDamage: 68
+    baseAttackSpeed: 1.62
+    baseCritChance: 0.085
+    maxSockets: 3
+    implicits:
+      - stat: CRIT_CHANCE
+        op: INCREASED
+        value: 0.40
+        name: "40% increased Global Critical Strike Chance"
+
+  # ==================== WANDS (10 BASES) ====================
   - id: driftwood_wand
     name: Driftwood Wand
     category: WAND
-    iconKey: club
+    iconKey: wand_quartz_twig
     gridWidth: 1
     gridHeight: 3
     requiredLevel: 1
@@ -1005,6 +1208,178 @@ bases:
         op: INCREASED
         value: 0.16
         name: "16% increased Spell Damage"
+
+  - id: carved_amber_wand
+    name: Carved Wand
+    category: WAND
+    iconKey: wand_amber_spiral
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 8
+    reqInt: 26
+    baseMinDamage: 10
+    baseMaxDamage: 19
+    baseAttackSpeed: 1.42
+    baseCritChance: 0.072
+    maxSockets: 3
+    implicits:
+      - stat: SPELL_DAMAGE
+        op: INCREASED
+        value: 0.20
+        name: "20% increased Spell Damage"
+
+  - id: ironbound_prism_wand
+    name: Quartz Wand
+    category: WAND
+    iconKey: wand_ironbound_prism
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 16
+    reqInt: 40
+    baseMinDamage: 13
+    baseMaxDamage: 24
+    baseAttackSpeed: 1.38
+    baseCritChance: 0.075
+    maxSockets: 3
+    implicits:
+      - stat: SPELL_DAMAGE
+        op: INCREASED
+        value: 0.24
+        name: "24% increased Spell Damage"
+
+  - id: obsidian_tip_wand
+    name: Spiraled Wand
+    category: WAND
+    iconKey: wand_obsidian_tip
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 24
+    reqInt: 54
+    baseMinDamage: 16
+    baseMaxDamage: 30
+    baseAttackSpeed: 1.44
+    baseCritChance: 0.075
+    maxSockets: 3
+    implicits:
+      - stat: SPELL_DAMAGE
+        op: INCREASED
+        value: 0.26
+        name: "26% increased Spell Damage"
+
+  - id: amethyst_rune_wand
+    name: Pagan Wand
+    category: WAND
+    iconKey: wand_amethyst_rune
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 32
+    reqInt: 68
+    baseMinDamage: 19
+    baseMaxDamage: 36
+    baseAttackSpeed: 1.48
+    baseCritChance: 0.078
+    maxSockets: 3
+    implicits:
+      - stat: CAST_SPEED
+        op: INCREASED
+        value: 0.10
+        name: "10% increased Cast Speed"
+
+  - id: bone_fang_wand
+    name: Faun's Horn
+    category: WAND
+    iconKey: wand_bone_fang
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 40
+    reqInt: 82
+    baseMinDamage: 22
+    baseMaxDamage: 42
+    baseAttackSpeed: 1.42
+    baseCritChance: 0.078
+    maxSockets: 3
+    implicits:
+      - stat: SPELL_DAMAGE
+        op: INCREASED
+        value: 0.30
+        name: "30% increased Spell Damage"
+
+  - id: caged_orb_wand
+    name: Engraved Wand
+    category: WAND
+    iconKey: wand_caged_orb
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 46
+    reqInt: 94
+    baseMinDamage: 25
+    baseMaxDamage: 47
+    baseAttackSpeed: 1.45
+    baseCritChance: 0.08
+    maxSockets: 3
+    implicits:
+      - stat: SPELL_DAMAGE
+        op: INCREASED
+        value: 0.34
+        name: "34% increased Spell Damage"
+
+  - id: marrow_citrine_wand
+    name: Sage Wand
+    category: WAND
+    iconKey: wand_marrow_citrine
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 52
+    reqInt: 106
+    baseMinDamage: 28
+    baseMaxDamage: 52
+    baseAttackSpeed: 1.46
+    baseCritChance: 0.08
+    maxSockets: 3
+    implicits:
+      - stat: SPELL_DAMAGE
+        op: INCREASED
+        value: 0.36
+        name: "36% increased Spell Damage"
+
+  - id: jade_branch_wand
+    name: Tornado Wand
+    category: WAND
+    iconKey: wand_jade_branch
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 58
+    reqInt: 118
+    baseMinDamage: 31
+    baseMaxDamage: 58
+    baseAttackSpeed: 1.50
+    baseCritChance: 0.082
+    maxSockets: 3
+    implicits:
+      - stat: SPELL_DAMAGE
+        op: INCREASED
+        value: 0.38
+        name: "38% increased Spell Damage"
+
+  - id: engraved_crystal_wand
+    name: Opal Wand
+    category: WAND
+    iconKey: wand_engraved_crystal
+    gridWidth: 1
+    gridHeight: 3
+    requiredLevel: 66
+    reqInt: 132
+    baseMinDamage: 35
+    baseMaxDamage: 66
+    baseAttackSpeed: 1.52
+    baseCritChance: 0.085
+    baseFocus: 44
+    maxSockets: 3
+    implicits:
+      - stat: SPELL_DAMAGE
+        op: INCREASED
+        value: 0.42
+        name: "42% increased Spell Damage"
 
   - id: gnarled_branch
     name: Gnarled Branch
@@ -1041,11 +1416,11 @@ bases:
     baseCritChance: 0.06
     maxSockets: 6
 
-  # ==================== SHIELDS ====================
+  # ==================== SHIELDS (10 BASES) ====================
   - id: splintered_tower_shield
     name: Splintered Tower Shield
     category: SHIELD
-    iconKey: armor_plate
+    iconKey: shield_splintered_plank
     gridWidth: 2
     gridHeight: 3
     requiredLevel: 1
@@ -1059,10 +1434,149 @@ bases:
         value: 20
         name: "+20 to Maximum Life"
 
+  - id: oak_buckler
+    name: Goathide Buckler
+    category: SHIELD
+    iconKey: shield_oak_buckler
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 1
+    reqDex: 16
+    baseEvasion: 34
+    baseBlockChance: 25
+    maxSockets: 3
+    implicits:
+      - stat: MOVEMENT_SPEED
+        op: INCREASED
+        value: 0.03
+        name: "3% increased Movement Speed"
+
+  - id: banded_heater_shield
+    name: Plank Kite Shield
+    category: SHIELD
+    iconKey: shield_banded_heater
+    gridWidth: 2
+    gridHeight: 3
+    requiredLevel: 8
+    reqStr: 16
+    reqInt: 16
+    baseArmour: 36
+    baseEnergyShield: 14
+    baseBlockChance: 24
+    maxSockets: 3
+    implicits:
+      - stat: ALL_ELEMENTAL_RESISTANCES
+        op: FLAT
+        value: 8
+        name: "+8% to all Elemental Resistances"
+
+  - id: crossed_targe
+    name: Rotted Round Shield
+    category: SHIELD
+    iconKey: shield_crossed_targe
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 14
+    reqStr: 22
+    reqDex: 22
+    baseArmour: 42
+    baseEvasion: 42
+    baseBlockChance: 25
+    maxSockets: 3
+
+  - id: crest_kite_shield
+    name: Branded Kite Shield
+    category: SHIELD
+    iconKey: shield_crest_kite
+    gridWidth: 2
+    gridHeight: 3
+    requiredLevel: 24
+    reqStr: 34
+    reqInt: 34
+    baseArmour: 64
+    baseEnergyShield: 24
+    baseBlockChance: 26
+    maxSockets: 3
+    implicits:
+      - stat: ALL_ELEMENTAL_RESISTANCES
+        op: FLAT
+        value: 12
+        name: "+12% to all Elemental Resistances"
+
+  - id: oval_pavise_shield
+    name: Cedar Tower Shield
+    category: SHIELD
+    iconKey: shield_oval_pavise
+    gridWidth: 2
+    gridHeight: 3
+    requiredLevel: 32
+    reqStr: 66
+    baseArmour: 118
+    baseBlockChance: 26
+    maxSockets: 3
+    implicits:
+      - stat: MAX_LIFE
+        op: FLAT
+        value: 35
+        name: "+35 to Maximum Life"
+
+  - id: riveted_iron_buckler
+    name: War Buckler
+    category: SHIELD
+    iconKey: shield_riveted_iron
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 40
+    reqDex: 82
+    baseEvasion: 130
+    baseBlockChance: 27
+    maxSockets: 3
+    implicits:
+      - stat: MOVEMENT_SPEED
+        op: INCREASED
+        value: 0.05
+        name: "5% increased Movement Speed"
+
+  - id: ringed_round_shield
+    name: Spiked Bundle
+    category: SHIELD
+    iconKey: shield_ringed_round
+    gridWidth: 2
+    gridHeight: 2
+    requiredLevel: 48
+    reqStr: 58
+    reqDex: 58
+    baseArmour: 98
+    baseEvasion: 98
+    baseBlockChance: 27
+    maxSockets: 3
+    implicits:
+      - stat: MELEE_DAMAGE
+        op: INCREASED
+        value: 0.10
+        name: "10% increased Melee Damage"
+
+  - id: plank_tower_shield
+    name: Colossal Tower Shield
+    category: SHIELD
+    iconKey: shield_plank_tower
+    gridWidth: 2
+    gridHeight: 3
+    requiredLevel: 58
+    reqStr: 116
+    baseArmour: 220
+    baseBlockChance: 28
+    maxSockets: 3
+    implicits:
+      - stat: MAX_LIFE
+        op: FLAT
+        value: 50
+        name: "+50 to Maximum Life"
+
   - id: titanium_spirit_shield
     name: Titanium Spirit Shield
     category: SHIELD
-    iconKey: armor_elven
+    iconKey: shield_steel_buckler
     gridWidth: 2
     gridHeight: 2
     requiredLevel: 54

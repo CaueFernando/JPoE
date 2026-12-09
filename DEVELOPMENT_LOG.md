@@ -164,3 +164,12 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Updated `ModelRegistry3D.findExternalModel` (subfolders + weapon grip pivot preservation), `CharacterClass.PEDREIRO` (`modelKey = "pedreiro"`), and `models/README.txt`.
 - **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **29/29 passing**.
 - **Manual Validation Needed:** Visual inspection in-game of Secreto's Sword & Shield animations, Macumbeira's 1H/2H Magic animations, and hand grip orientation of the 6 newly converted 3D weapon `.glb` models.
+
+## Procedural Equipment Expansion — 32 New PoE-Style Wands, Shields, Clubs & Daggers + Thematic Rare Naming
+- **Implemented:**
+  - Sliced and tightly trimmed all **32 new weapon & shield icons** from the 4 uploaded sheets into `src/main/resources/assets/textures/icons/weapons/` (`10 Wands`, `10 Shields`, `6 Clubs`, `6 Daggers`) and wired `assets/textures/icons/weapons/` into `GameAssets.resolveDynamicIcon`.
+  - Registered all **32 progressive bases** (Lv 1–66) in `src/main/resources/data/item_bases.yml` (totaling **105 data-driven bases**), with category-authentic base stats and natural implicits (Spell Damage/Cast Speed on Wands, Block/Armour/Evasion/ES/Res/Life on Shields, Physical/Melee/AoE on Clubs, High Crit Chance/Multi on Daggers).
+  - Upgraded `CraftingService` with **category-specific Rare naming** (distinct suffix pools for Wands, Daggers, Maces, Shields, Swords, Axes, Armour, Rings, Amulets, Belts) and attribute-weighted initial socket color rolling (`STR -> R`, `DEX -> G`, `INT -> B`).
+  - Integrated procedural Normal/Magic/Rare drops of all 32 new bases into `LootService` (normal mobs, Shipwreck Cache, Hillock, scaled elites) and updated starter weapons for Pedreiro, Secreto, and Macumbeira to showcase the new art.
+  - Added `thirtyTwoNewWandsShieldsClubsAndDaggersLoadWithIconsAndProceduralRarities` in `EquipmentAndCraftingTest`.
+- **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **30/30 passing**.
