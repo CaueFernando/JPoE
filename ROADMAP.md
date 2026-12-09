@@ -70,16 +70,14 @@
 - **Completion Criteria:** Save/load round-trip preserves full item & character fidelity in `PersistenceAndProgressionTest`; Magic/Rare monsters spawn and scale loot properly.
 - **Status:** `[COMPLETED — Delivery 5]`
 
-### Future Backlog (Post-Session)
+### Future Backlog & Post-Core Evolution
 - **Phase 6 — Shared Authoritative Client-Server Engine & LAN Co-op (Up to 4 Players, Configurable)** `[PRIORITY: HIGH | COMPLEXITY: HIGH]`
   - **Dependencies:** Phases 1–5 (headless deterministic services & atomic character persistence).
-  - **Architecture:** Single authoritative `GameSessionServer` running embedded locally in Single-Player and as Host in LAN Co-op (zero online auth, zero cloud dependencies). Clients transmit only input intents/commands and receive compact state snapshots (positions, animations, skill casts, projectiles, VFX events, Life/Mana/ES, aura buffs) — never graphical assets.
-  - **Scope:**
-    - Single-Player launch (embedded local server), Host LAN match, UDP LAN discovery broadcast, Direct IP connect.
-    - Configurable max party size (`jpoe.network.max-players: 4`).
-    - Shared areas/instances, party difficulty & reward scaling by player count, configurable loot allocation modes (`FREE_FOR_ALL`, `SHORT_ALLOCATION`, `PERMANENT_ALLOCATION`).
-    - Proximity Aura sharing between nearby party members using `AURA_AREA` and host `ModifierEngine`.
-    - Player-to-player atomic item trading + graceful disconnect/reconnect + anti-duplication atomic persistence so the same character plays seamlessly across Single-Player and LAN sessions.
-- **Phase 7 — Lioneye's Watch Town Hub & NPC Vendors / Stash Tabs**: Town scene past the Iron Gate with Stash, Gem Vendor, and Area Waypoint selector.
-- **Phase 8 — Additional Playable Classes (Ranger, Witch, Duelist)**: Distinct starting positions on the 600+ node Passive Tree and starting gear/skills.
-- **Phase 9 — Dedicated 3D Weapon/Shield Visual Attachments & Status Ailments**: Ignite, Chill/Freeze, Shock, Poison/Bleed DoT systems wired into `ModifierEngine` duration & elemental/chaos scaling.
+  - **Status:** `[CORE AUTHORITATIVE ENGINE & TCP/DISCOVERY LAYER COMPLETED — Delivery 10]`
+  - **Completed:** `GameSessionServer` (shared SP/LAN authoritative core, configurable `maxPlayers: 4`, `LootAllocationMode` `FREE_FOR_ALL`/`SHORT_ALLOCATION`/`PERMANENT_ALLOCATION`, proximity Aura sharing via `AURA_AREA`/`AURA_EFFECT`, atomic player-to-player trade with rollback & anti-duplication, atomic disconnect persistence), `LanHostServer` (zero-dependency TCP compact snapshot & beacon server), `LanSessionAndMultiplayerTest` (passing).
+  - **Remaining for Interactive LAN UI:** Title Screen Host/Join LAN browser modal + remote co-op player 3D actor interpolation in `TwilightStrand3DScreen`.
+- **Phase 7 — Lioneye's Watch Town Hub & NPC Vendors / Stash Tabs**: Town scene past the Iron Gate with Stash, Gem Vendor, and Area Waypoint selector (Area Waypoint `[M]` + 4 progressive areas + live Magic/Rare elites completed in Delivery 9!).
+- **Phase 8 — Additional Playable Classes (Ranger, Witch, Duelist)**: Distinct starting positions on the 649-node Passive Tree and starting gear/skills.
+- **Phase 9 — Dedicated 3D Weapon/Shield Visual Attachments & Status Ailments**:
+  - **3D Dual Wield & Weapon/Shield Attachments:** `[COMPLETED — Delivery 6]` (`rightHandBone` + `leftHandBone`, all 10 3D weapon/shield models, alternating dual-wield swings & simultaneous 60%+60% dual-wield Cleave!).
+  - **Remaining:** Status Ailment DoT systems (Ignite, Chill/Freeze, Shock, Poison/Bleed) wired into `ModifierEngine` duration & elemental/chaos scaling.

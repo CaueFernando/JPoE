@@ -101,6 +101,13 @@ public class InventoryGrid {
         }
     }
 
+    public boolean contains(Item item) {
+        for (PlacedItem p : items) {
+            if (p.item() == item) return true;
+        }
+        return false;
+    }
+
     public boolean remove(Item item) {
         PlacedItem target = null;
         for (PlacedItem p : items) {

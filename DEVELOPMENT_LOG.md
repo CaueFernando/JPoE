@@ -95,3 +95,12 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Wired `ProgressionService.rollMonsterRarity` and `scaleEnemy` live into `TwilightStrand3DScreen.spawnEnemy`, adding glowing 3D aura rings beneath Magic (blue) and Rare (gold) elites, unlocking the next area automatically on Boss kill, and dropping area-level/rarity-scaled items (`LootService.rollScaledMonsterLoot`) including Corruption Stones, higher-ilvl bases, and Unique Accessories.
 - **Tests:** `mvn -o test` -> **19/19 passing**.
 - **Manual Validation Needed:** Visual verification of glowing Magic/Rare aura rings, scaled loot drops, and `[M]` Waypoint area travel in-game.
+
+## Delivery 10 — Authoritative Offline Single-Player & LAN Co-op Engine (`com.jpoe.network`)
+- **Implemented:**
+  - Built `com.jpoe.network.*` (`SessionMode`, `LootAllocationMode`, `PlayerSnapshot`, `GameSessionServer`, `LanHostServer`) with zero cloud/auth dependencies and zero graphical payload transmission.
+  - Supports configurable max party size (`jpoe.network.max-players: 4`), join/disconnect/reconnect with atomic character persistence, proximity Aura sharing scaled by `AURA_AREA` & `AURA_EFFECT`, authoritative loot allocation (`FREE_FOR_ALL`, `SHORT_ALLOCATION`, `PERMANENT_ALLOCATION`) with anti-duplication claim lock, atomic player-to-player item trades with full inventory rollback, LAN discovery beacon encoding/parsing, and live TCP `PING`/`SNAPSHOT` host server.
+  - Added `LanSessionAndMultiplayerTest` (2 comprehensive integration tests covering 4-player cap, proximity auras, loot allocation, disconnect persistence, atomic trade, LAN beacons, and real localhost TCP socket snapshot exchange).
+  - Updated `ROADMAP.md` and `DECISIONS.md` (ADR-007 & ADR-008).
+- **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **21/21 passing** across 7 test suites, repackaged executable JAR cleanly.
+- **Manual Validation Needed:** Visual verification of all new in-game UIs (Dual Wield 3D models, side-by-side tooltips, Auras tab, Character Roster on TitleScreen, Magic/Rare elites & `[M]` Waypoint); future UI work queued for interactive LAN Host/Join lobby browser.

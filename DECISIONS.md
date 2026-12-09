@@ -54,3 +54,17 @@ This document records significant architectural decisions so any developer or AI
   - Aura modifiers are designed as transferable `AuraContribution` sets keyed by source player ID and `AURA_AREA` radius so nearby party members can receive shared auras cleanly without refactoring `ModifierEngine`.
   - Character persistence uses atomic save files with unique item UUIDs so the same character can move safely between Single-Player and LAN sessions without duplication on disconnect/reconnect.
 - **Consequences:** All 5 foundational deliveries in this session are immediately LAN-ready by construction, enabling incremental migration to an embedded/LAN server layer in Phase 6 without refactoring core RPG systems.
+
+## ADR-007: Dual-Wield Combat Mechanics & Dual-Hand 3D Bone Attachment
+- **Status:** Accepted
+- **Context:** Equipping two one-handed weapons previously applied loadout bonuses (+10% MORE Attack Speed, +15% Block Chance), but `EntityActor3D` only tracked `rightHandBone` and `CombatService` always averaged weapon damage without alternating swings or Cleave's simultaneous dual-strike behavior.
+- **Decision:**
+  - `EntityActor3D` detects both `rightHandBone` (`mixamorig:RightHand`) and `leftHandBone` (`mixamorig:LeftHand`), attaching Main-Hand weapons to the right palm and mirrored Off-Hand weapons or Shields (`attachShieldToLeftHand`) to the left hand across all 10 procedural/external 3D weapon & shield models.
+  - `Player.getWeaponDamageRangeForSkill(skill, advanceHand)` implements authentic Path of Exile Dual Wield rules: single-weapon melee attacks (`Heavy Strike`, `Basic Attack`, `Leap Slam`, `Ground Slam`) alternate Main Hand ↔ Off-Hand on live swings while showing exact average DPS on the Character Sheet; `Cleave` strikes simultaneously with **60% Main + 60% Off-Hand** (= 120% combined weapon base damage).
+- **Consequences:** Dual Wielding feels visually and mechanically distinct from 2H and 1H+Shield builds, with deterministic test coverage in `EquipmentAndCraftingTest`.
+
+## ADR-008: Zero-Dependency Authoritative LAN Session Core (`com.jpoe.network`)
+- **Status:** Accepted
+- **Context:** JPoE must remain 100% offline-capable with zero cloud or auth dependencies while supporting cooperative LAN play (up to 4 players, configurable).
+- **Decision:** Implement `GameSessionServer` + `LanHostServer` using only JDK standard networking (`java.net.ServerSocket`/`Socket`) and compact graphics-free `PlayerSnapshot` & UDP beacon strings (`JPOE_LAN_V1|...`). Centralize party membership caps, `LootAllocationMode`, proximity Aura sharing (`BASE_AURA_SHARE_RADIUS * auraAreaMultiplier`), atomic player-to-player item trades with full grid rollback, and atomic character saves on disconnect inside `GameSessionServer`.
+- **Consequences:** Both embedded Single-Player and LAN Host reuse identical authoritative state rules with verified anti-duplication guarantees (`LanSessionAndMultiplayerTest`).
