@@ -1,0 +1,2441 @@
+schemaVersion: 2
+characterId: samanta_e3ede1
+name: Samanta
+characterClass: MACUMBEIRA
+level: 8
+xp: 507
+xpToNextLevel: 1721
+unspentPassivePoints: 5
+currentAreaId: twilight_strand
+unlockedAreas:
+- twilight_strand
+- the_coast
+allocatedPassives:
+- macumbeira_start
+- mac_spell_1
+- mac_mana_1
+- mac_focus_1
+- mac_notable
+- hwy_out_28
+activeAuras: [
+  ]
+hotbar:
+  LMB: FIREBOLT
+  RMB: FROSTBOLT
+  Q: SPARKS
+skillCodex:
+  unlockedSkills:
+  - FIREBOLT
+  - FROSTBOLT
+  - SPARKS
+  unlockedSupports:
+  - FASTER_CASTING
+  - ADDED_FIRE_DAMAGE
+  - INCREASED_AREA
+  activeSlots:
+  - skill: FIREBOLT
+    supports: &id001 [
+      ]
+  - skill: FROSTBOLT
+    supports: *id001
+  - skill: SPARKS
+    supports: *id001
+  - supports: *id001
+  - supports: *id001
+  - supports: *id001
+equipped:
+  MAIN_HAND:
+    id: 785b5edc
+    name: Sapphire's Quartz Wand of Destruction
+    baseType: Quartz Wand
+    baseId: ironbound_prism_wand
+    type: WEAPON
+    category: WAND
+    rarity: MAGIC
+    itemLevel: 8
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 18
+    iconKey: wand_ironbound_prism
+    gridWidth: 1
+    gridHeight: 3
+    minDamage: 13.0
+    maxDamage: 24.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 14.0
+    maxSockets: 3
+    naturalImplicits:
+    - affixId: ironbound_prism_wand_imp_0
+      name: 24% increased Spell Damage
+      category: IMPLICIT
+      stat: SPELL_DAMAGE
+      op: INCREASED
+      baseValue: 0.24
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    explicitModifiers:
+    - affixId: suffix_crit_multi
+      name: of Destruction
+      category: SUFFIX
+      stat: CRIT_MULTIPLIER
+      op: FLAT
+      baseValue: 0.25
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: crit_multi
+    - affixId: prefix_flat_mana
+      name: Sapphire's
+      category: PREFIX
+      stat: MAX_MANA
+      op: FLAT
+      baseValue: 37.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: flat_mana
+    sockets:
+    - color: BLUE
+      linkedToNext: true
+      gem:
+        id: a393be01
+        name: Azure Sapphire
+        baseType: Essence Stone (Intelligence)
+        type: ESSENCE_STONE
+        rarity: SKILL_GEM
+        itemLevel: 1
+        requiredLevel: 1
+        reqStr: 0
+        reqDex: 0
+        reqInt: 0
+        iconKey: gem_blue
+        gridWidth: 1
+        gridHeight: 1
+        minDamage: 0.0
+        maxDamage: 0.0
+        baseArmour: 0.0
+        baseEvasion: 0.0
+        baseEnergyShield: 0.0
+        baseBlockChance: 0.0
+        baseFocus: 0.0
+        maxSockets: 4
+        essenceStoneId: azure_sapphire
+        gemColor: BLUE
+        affixes:
+        - Channels thaumaturgic currents into wards or spells.
+    - color: BLUE
+      linkedToNext: false
+    affixes:
+    - +25% to Critical Strike Multiplier
+    - +37 to Maximum Mana
+  OFF_HAND:
+    id: 289176dd
+    name: Blood Barrier
+    baseType: Rotted Round Shield
+    baseId: crossed_targe
+    type: ARMOR
+    category: SHIELD
+    rarity: RARE
+    itemLevel: 12
+    requiredLevel: 1
+    reqStr: 18
+    reqDex: 18
+    reqInt: 0
+    iconKey: shield_crossed_targe
+    gridWidth: 2
+    gridHeight: 2
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 42.0
+    baseEvasion: 42.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 25.0
+    baseFocus: 13.0
+    maxSockets: 3
+    explicitModifiers:
+    - affixId: suffix_chaos_res
+      name: of the Exile
+      category: SUFFIX
+      stat: CHAOS_RESISTANCE
+      op: FLAT
+      baseValue: 18.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: chaos_res
+    - affixId: suffix_dexterity
+      name: of the Wind
+      category: SUFFIX
+      stat: DEXTERITY
+      op: FLAT
+      baseValue: 28.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: attr_dex
+    - affixId: prefix_spell_damage
+      name: Runic
+      category: PREFIX
+      stat: SPELL_DAMAGE
+      op: INCREASED
+      baseValue: 0.44
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: spell_dmg
+    - affixId: prefix_flat_mana
+      name: Sapphire's
+      category: PREFIX
+      stat: MAX_MANA
+      op: FLAT
+      baseValue: 51.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: flat_mana
+    sockets:
+    - color: GREEN
+      linkedToNext: true
+    - color: RED
+      linkedToNext: false
+    affixes:
+    - +18% to Chaos Resistance
+    - +28 to Dexterity
+    - 44% increased Spell Damage
+    - +51 to Maximum Mana
+  HELMET:
+    id: 93291ede
+    name: Celestial Visor
+    baseType: Coarse Cloth Cowl
+    baseId: coarse_cloth_cowl
+    type: ARMOR
+    category: HELMET
+    rarity: RARE
+    itemLevel: 10
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: helm_coarse_hood
+    gridWidth: 2
+    gridHeight: 2
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 18.0
+    baseBlockChance: 0.0
+    baseFocus: 8.0
+    maxSockets: 4
+    explicitModifiers:
+    - affixId: suffix_life_regen
+      name: of Regeneration
+      category: SUFFIX
+      stat: LIFE_REGEN
+      op: FLAT
+      baseValue: 13.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: life_regen
+    - affixId: suffix_strength
+      name: of the Titan
+      category: SUFFIX
+      stat: STRENGTH
+      op: FLAT
+      baseValue: 27.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: attr_str
+    - affixId: prefix_inc_evasion
+      name: Mirage
+      category: PREFIX
+      stat: EVASION
+      op: INCREASED
+      baseValue: 0.43
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: inc_evasion
+    sockets:
+    - color: GREEN
+      linkedToNext: true
+    - color: RED
+      linkedToNext: true
+    - color: BLUE
+      linkedToNext: false
+    affixes:
+    - +13,0 Life Regenerated per second
+    - +27 to Strength
+    - 43% increased Evasion Rating
+  BODY_ARMOUR:
+    id: c700d17f
+    name: Viper Mantle
+    baseType: Elven Brigandine
+    type: ARMOR
+    category: BODY_ARMOUR
+    rarity: RARE
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: armor_elven
+    gridWidth: 2
+    gridHeight: 3
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    sockets:
+    - color: RED
+      linkedToNext: true
+    - color: RED
+      linkedToNext: true
+    - color: RED
+      linkedToNext: true
+    - color: GREEN
+      linkedToNext: true
+    - color: GREEN
+      linkedToNext: true
+    - color: RED
+      linkedToNext: false
+    affixes:
+    - +24 to Maximum Life
+    - +22 to Maximum Mana
+    - +35 Armour
+    - +22% Fire / +31% Cold / +15% Light Res
+  GLOVES:
+    id: d84df624
+    name: Vengeance Knuckle
+    baseType: Heavy Iron Gauntlets
+    baseId: iron_gauntlets
+    type: ARMOR
+    category: GLOVES
+    rarity: RARE
+    itemLevel: 10
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: glove_iron_gauntlets
+    gridWidth: 2
+    gridHeight: 2
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 18.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 5.0
+    maxSockets: 4
+    explicitModifiers:
+    - affixId: prefix_flat_evasion
+      name: Fleet
+      category: PREFIX
+      stat: EVASION
+      op: FLAT
+      baseValue: 118.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: flat_evasion
+    - affixId: suffix_strength
+      name: of the Titan
+      category: SUFFIX
+      stat: STRENGTH
+      op: FLAT
+      baseValue: 26.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: attr_str
+    - affixId: prefix_inc_armour
+      name: Unbreakable
+      category: PREFIX
+      stat: ARMOUR
+      op: INCREASED
+      baseValue: 0.31
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: inc_armour
+    - affixId: suffix_crit_multi
+      name: of Destruction
+      category: SUFFIX
+      stat: CRIT_MULTIPLIER
+      op: FLAT
+      baseValue: 0.35
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: crit_multi
+    sockets:
+    - color: BLUE
+      linkedToNext: true
+    - color: RED
+      linkedToNext: true
+    - color: RED
+      linkedToNext: true
+    - color: BLUE
+      linkedToNext: false
+    affixes:
+    - +118 to Evasion Rating
+    - +26 to Strength
+    - 31% increased Armour
+    - +35% to Critical Strike Multiplier
+  BOOTS:
+    id: '84350971'
+    name: Viper Greaves
+    baseType: Coarse Woolen Boots
+    baseId: woolen_cloth_boots
+    type: ARMOR
+    category: BOOTS
+    rarity: RARE
+    itemLevel: 10
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: boot_woolen_cloth
+    gridWidth: 2
+    gridHeight: 2
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 14.0
+    baseBlockChance: 0.0
+    baseFocus: 5.0
+    maxSockets: 4
+    explicitModifiers:
+    - affixId: prefix_flat_es
+      name: Resplendent
+      category: PREFIX
+      stat: MAX_ENERGY_SHIELD
+      op: FLAT
+      baseValue: 49.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: flat_es
+    - affixId: prefix_inc_armour
+      name: Unbreakable
+      category: PREFIX
+      stat: ARMOUR
+      op: INCREASED
+      baseValue: 0.37
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: inc_armour
+    - affixId: suffix_cold_res
+      name: of the Ice
+      category: SUFFIX
+      stat: COLD_RESISTANCE
+      op: FLAT
+      baseValue: 34.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: cold_res
+    - affixId: suffix_life_regen
+      name: of Regeneration
+      category: SUFFIX
+      stat: LIFE_REGEN
+      op: FLAT
+      baseValue: 5.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: life_regen
+    sockets:
+    - color: RED
+      linkedToNext: true
+    - color: GREEN
+      linkedToNext: false
+    - color: GREEN
+      linkedToNext: true
+    - color: RED
+      linkedToNext: false
+    affixes:
+    - +49 to Maximum Energy Shield
+    - 37% increased Armour
+    - +34% to Cold Resistance
+    - +5,0 Life Regenerated per second
+  AMULET:
+    id: 9c4cf53f
+    name: Winterfiend's Visage
+    baseType: Silver Locket
+    baseId: silver_locket_amulet
+    type: RING
+    category: AMULET
+    rarity: UNIQUE
+    itemLevel: 68
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: uamulet_frost_demon
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 17.0
+    maxSockets: 0
+    naturalImplicits:
+    - affixId: silver_locket_amulet_imp_0
+      name: +32 to Maximum Energy Shield
+      category: IMPLICIT
+      stat: MAX_ENERGY_SHIELD
+      op: FLAT
+      baseValue: 32.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    explicitModifiers:
+    - affixId: frost_demon_amulet_mod_0
+      name: frost_demon_amulet
+      category: UNIQUE_EXPLICIT
+      stat: COLD_DAMAGE
+      op: INCREASED
+      baseValue: 0.45
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    - affixId: frost_demon_amulet_mod_1
+      name: frost_demon_amulet
+      category: UNIQUE_EXPLICIT
+      stat: LIGHTNING_TO_COLD_CONVERSION
+      op: FLAT
+      baseValue: 0.4
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    - affixId: frost_demon_amulet_mod_2
+      name: frost_demon_amulet
+      category: UNIQUE_EXPLICIT
+      stat: CAST_SPEED
+      op: INCREASED
+      baseValue: 0.18
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    - affixId: frost_demon_amulet_mod_3
+      name: frost_demon_amulet
+      category: UNIQUE_EXPLICIT
+      stat: MAX_COLD_RESISTANCE
+      op: FLAT
+      baseValue: 2.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    affixes:
+    - 45% increased Cold Damage
+    - +0 to LIGHTNING TO COLD CONVERSION
+    - 18% increased Cast Speed
+    - +2% to Maximum Cold Resistance
+    - '"Its icy stare freezes even lightning mid-flight."'
+  RING_LEFT:
+    id: dea3c5b3
+    name: Astral Circle
+    baseType: Celestial Ring
+    baseId: celestial_ring
+    type: RING
+    category: RING
+    rarity: RARE
+    itemLevel: 10
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: ring_twisted
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 22.0
+    maxSockets: 0
+    naturalImplicits:
+    - affixId: celestial_ring_imp_0
+      name: 50% increased Effect of Suffix Modifiers
+      category: IMPLICIT
+      stat: SUFFIX_MODIFIER_EFFECT
+      op: FLAT
+      baseValue: 0.5
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    explicitModifiers:
+    - affixId: suffix_crit_chance
+      name: of Incision
+      category: SUFFIX
+      stat: CRIT_CHANCE
+      op: FLAT
+      baseValue: 0.05
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: crit_chance
+    - affixId: suffix_strength
+      name: of the Titan
+      category: SUFFIX
+      stat: STRENGTH
+      op: FLAT
+      baseValue: 39.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: attr_str
+    - affixId: prefix_flat_life
+      name: Vital
+      category: PREFIX
+      stat: MAX_LIFE
+      op: FLAT
+      baseValue: 87.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: flat_life
+    affixes:
+    - +8% to Critical Strike Chance
+    - +59 to Strength
+    - +87 to Maximum Life
+  RING_RIGHT:
+    id: d4f1d893
+    name: Blood Circle
+    baseType: Sapphire Ring
+    baseId: sapphire_ring
+    type: RING
+    category: RING
+    rarity: RARE
+    itemLevel: 10
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: ring_silver
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 8.0
+    maxSockets: 0
+    naturalImplicits:
+    - affixId: sapphire_ring_imp_0
+      name: +24% to Cold Resistance
+      category: IMPLICIT
+      stat: COLD_RESISTANCE
+      op: FLAT
+      baseValue: 24.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    explicitModifiers:
+    - affixId: prefix_flat_fire
+      name: Cremating
+      category: PREFIX
+      stat: FIRE_DAMAGE
+      op: FLAT
+      baseValue: 22.5
+      baseMin: 11.0
+      baseMax: 34.0
+      condition: ALWAYS
+      exclusivityGroup: flat_fire
+    - affixId: prefix_elem_damage
+      name: Prismatic
+      category: PREFIX
+      stat: ELEMENTAL_DAMAGE
+      op: INCREASED
+      baseValue: 0.3
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: elem_dmg
+    - affixId: suffix_crit_chance
+      name: of Incision
+      category: SUFFIX
+      stat: CRIT_CHANCE
+      op: FLAT
+      baseValue: 0.05
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: crit_chance
+    - affixId: suffix_mana_regen
+      name: of Euphoria
+      category: SUFFIX
+      stat: MANA_REGEN
+      op: INCREASED
+      baseValue: 0.39
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: mana_regen
+    affixes:
+    - Adds 11 to 34 Fire Damage
+    - 30% increased Elemental Damage
+    - +5% to Critical Strike Chance
+    - 39% increased Mana Regeneration Rate
+  BELT:
+    id: a0fadbc1
+    name: Prismatic Heavy Rivet Belt of Regeneration
+    baseType: Heavy Rivet Belt
+    baseId: heavy_belt
+    type: ARMOR
+    category: BELT
+    rarity: MAGIC
+    itemLevel: 10
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: belt_heavy_rivet
+    gridWidth: 2
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 9.0
+    maxSockets: 0
+    naturalImplicits:
+    - affixId: heavy_belt_imp_0
+      name: +30 to Strength
+      category: IMPLICIT
+      stat: STRENGTH
+      op: FLAT
+      baseValue: 30.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    explicitModifiers:
+    - affixId: prefix_elem_damage
+      name: Prismatic
+      category: PREFIX
+      stat: ELEMENTAL_DAMAGE
+      op: INCREASED
+      baseValue: 0.21
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: elem_dmg
+    - affixId: suffix_life_regen
+      name: of Regeneration
+      category: SUFFIX
+      stat: LIFE_REGEN
+      op: FLAT
+      baseValue: 13.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: life_regen
+    affixes:
+    - 21% increased Elemental Damage
+    - +13,0 Life Regenerated per second
+inventory:
+- col: 0
+  row: 0
+  item:
+    id: fd82f085
+    name: Crimson Ruby
+    baseType: Essence Stone (Strength)
+    type: ESSENCE_STONE
+    rarity: SKILL_GEM
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: gem_red
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    essenceStoneId: crimson_ruby
+    gemColor: RED
+    affixes:
+    - A blood-warm crystal pulsed with raw physical might.
+- col: 0
+  row: 1
+  item:
+    id: 3bcf3b25
+    name: Verdant Emerald
+    baseType: Essence Stone (Dexterity)
+    type: ESSENCE_STONE
+    rarity: SKILL_GEM
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: gem_green
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    essenceStoneId: verdant_emerald
+    gemColor: GREEN
+    affixes:
+    - Hums with wind-quickened reflexes.
+- col: 0
+  row: 3
+  item:
+    id: 9578b97c
+    name: Orb of Transmutation
+    baseType: Currency
+    type: CURRENCY
+    rarity: CURRENCY
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: orb_trans
+    gridWidth: 1
+    gridHeight: 1
+    stackCount: 1
+    maxStackSize: 999
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    affixes:
+    - Upgrades a Normal item to Magic
+    - Right-Click to apply onto Gear
+- col: 0
+  row: 4
+  item:
+    id: b764ed1e
+    name: Chromatic Orb
+    baseType: Currency
+    type: CURRENCY
+    rarity: CURRENCY
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: orb_chrom
+    gridWidth: 1
+    gridHeight: 1
+    stackCount: 3
+    maxStackSize: 999
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    affixes:
+    - Re-rolls socket colours on empty Gear
+    - Right-Click to apply onto Gear
+- col: 1
+  row: 0
+  item:
+    id: 6c0258fa
+    name: Orb of Fusing
+    baseType: Currency
+    type: CURRENCY
+    rarity: CURRENCY
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: orb_fusing
+    gridWidth: 1
+    gridHeight: 1
+    stackCount: 7
+    maxStackSize: 999
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    affixes:
+    - Links all sockets on Gear
+    - Right-Click to apply onto Gear
+- col: 1
+  row: 1
+  item:
+    id: 5d180c3a
+    name: Corruption Stone
+    baseType: Currency
+    type: CURRENCY
+    rarity: CURRENCY
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: orb_chaos
+    gridWidth: 1
+    gridHeight: 1
+    stackCount: 9
+    maxStackSize: 999
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    affixes:
+    - Adds or replaces 1 dedicated Corruption Implicit (never locks crafting!)
+    - Right-Click to apply onto Gear
+- col: 1
+  row: 2
+  item:
+    id: f8e071d5
+    name: Volcanic Ember
+    baseType: Essence Stone (Strength)
+    type: ESSENCE_STONE
+    rarity: SKILL_GEM
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: support_red
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    essenceStoneId: volcanic_ember
+    gemColor: RED
+    affixes:
+    - Smoldering slag forged beneath Wraeclast's volcanic ridges.
+- col: 2
+  row: 0
+  item:
+    id: '00199273'
+    name: Rusted Hatchet
+    baseType: Rusted Hatchet
+    type: WEAPON
+    category: ONE_HAND_AXE
+    rarity: MAGIC
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: axe
+    gridWidth: 1
+    gridHeight: 3
+    minDamage: 13.0
+    maxDamage: 22.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 10.0
+    maxSockets: 4
+    sockets:
+    - color: RED
+      linkedToNext: true
+    - color: RED
+      linkedToNext: true
+    - color: GREEN
+      linkedToNext: false
+    affixes:
+    - +8% increased Attack Speed
+    - Adds 2 to 5 Fire Damage
+- col: 1
+  row: 3
+  item:
+    id: dff876ce
+    name: Exalted Orb
+    baseType: Currency
+    type: CURRENCY
+    rarity: CURRENCY
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: orb_alch
+    gridWidth: 1
+    gridHeight: 1
+    stackCount: 2
+    maxStackSize: 999
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    affixes:
+    - Adds a new modifier to Rare gear
+    - Right-Click to apply onto Gear
+- col: 1
+  row: 4
+  item:
+    id: 16a94825
+    name: Flaring Flint Arrowhead Amulet of Focus
+    baseType: Flint Arrowhead Amulet
+    baseId: flint_arrowhead_amulet
+    type: RING
+    category: AMULET
+    rarity: MAGIC
+    itemLevel: 2
+    requiredLevel: 14
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: amulet_flint_arrow
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 13.0
+    maxSockets: 0
+    naturalImplicits:
+    - affixId: flint_arrowhead_amulet_imp_0
+      name: 18% increased Projectile Speed
+      category: IMPLICIT
+      stat: PROJECTILE_SPEED
+      op: INCREASED
+      baseValue: 0.18
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    explicitModifiers:
+    - affixId: suffix_focus
+      name: of Focus
+      category: SUFFIX
+      stat: FOCUS
+      op: FLAT
+      baseValue: 20.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: flat_focus
+    - affixId: prefix_flat_phys
+      name: Flaring
+      category: PREFIX
+      stat: PHYSICAL_DAMAGE
+      op: FLAT
+      baseValue: 22.5
+      baseMin: 15.0
+      baseMax: 30.0
+      condition: ALWAYS
+      exclusivityGroup: flat_phys
+    affixes:
+    - +20 to FOCUS
+    - Adds 15 to 30 Physical Damage
+- col: 2
+  row: 4
+  item:
+    id: '57784661'
+    name: Chaos Orb
+    baseType: Currency
+    type: CURRENCY
+    rarity: CURRENCY
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: orb_chaos
+    gridWidth: 1
+    gridHeight: 1
+    stackCount: 3
+    maxStackSize: 999
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    affixes:
+    - Reforges a Rare item with new random modifiers
+    - Right-Click to apply onto Gear
+- col: 2
+  row: 3
+  item:
+    id: 20325f38
+    name: Glacial Jade
+    baseType: Essence Stone (Dexterity)
+    type: ESSENCE_STONE
+    rarity: SKILL_GEM
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: support_green
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    essenceStoneId: glacial_jade
+    gemColor: GREEN
+    affixes:
+    - Biting winter frost suspended inside flawless jade.
+- col: 0
+  row: 2
+  item:
+    id: eb512b2a
+    name: Divine Orb
+    baseType: Currency
+    type: CURRENCY
+    rarity: CURRENCY
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: orb_alch
+    gridWidth: 1
+    gridHeight: 1
+    stackCount: 1
+    maxStackSize: 999
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    affixes:
+    - Rerolls modifier values within ranges
+    - Right-Click to apply onto Gear
+- col: 3
+  row: 0
+  item:
+    id: d5ffe4b2
+    name: Runic Silver Locket of the Tempest
+    baseType: Silver Locket
+    baseId: silver_locket_amulet
+    type: RING
+    category: AMULET
+    rarity: MAGIC
+    itemLevel: 2
+    requiredLevel: 24
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: amulet_silver_locket
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 17.0
+    maxSockets: 0
+    naturalImplicits:
+    - affixId: silver_locket_amulet_imp_0
+      name: +32 to Maximum Energy Shield
+      category: IMPLICIT
+      stat: MAX_ENERGY_SHIELD
+      op: FLAT
+      baseValue: 32.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    explicitModifiers:
+    - affixId: prefix_spell_damage
+      name: Runic
+      category: PREFIX
+      stat: SPELL_DAMAGE
+      op: INCREASED
+      baseValue: 0.48
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: spell_dmg
+    - affixId: suffix_lightning_res
+      name: of the Tempest
+      category: SUFFIX
+      stat: LIGHTNING_RESISTANCE
+      op: FLAT
+      baseValue: 22.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: lightning_res
+    affixes:
+    - 48% increased Spell Damage
+    - +22% to Lightning Resistance
+- col: 3
+  row: 2
+  item:
+    id: 4ce21dc8
+    name: Jeweller's Orb
+    baseType: Currency
+    type: CURRENCY
+    rarity: CURRENCY
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: orb_fusing
+    gridWidth: 1
+    gridHeight: 1
+    stackCount: 3
+    maxStackSize: 999
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    affixes:
+    - Reforges socket count (up to 4 on Helm/Gloves/Boots, 6 on Body Armour)
+    - Right-Click to apply onto Gear
+- col: 3
+  row: 3
+  item:
+    id: df8af376
+    name: Orb of Alchemy
+    baseType: Currency
+    type: CURRENCY
+    rarity: CURRENCY
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: orb_alch
+    gridWidth: 1
+    gridHeight: 1
+    stackCount: 2
+    maxStackSize: 999
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    affixes:
+    - Upgrades a Normal item to Rare
+    - Right-Click to apply onto Gear
+- col: 3
+  row: 4
+  item:
+    id: 7f45e364
+    name: Verdant Emerald
+    baseType: Essence Stone (Dexterity)
+    type: ESSENCE_STONE
+    rarity: SKILL_GEM
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: gem_green
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    essenceStoneId: verdant_emerald
+    gemColor: GREEN
+    affixes:
+    - Hums with wind-quickened reflexes.
+- col: 4
+  row: 2
+  item:
+    id: 473e6f97
+    name: Electrocuting Silver Locket of the Remora
+    baseType: Silver Locket
+    baseId: silver_locket_amulet
+    type: RING
+    category: AMULET
+    rarity: MAGIC
+    itemLevel: 10
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: amulet_silver_locket
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 17.0
+    maxSockets: 0
+    naturalImplicits:
+    - affixId: silver_locket_amulet_imp_0
+      name: +32 to Maximum Energy Shield
+      category: IMPLICIT
+      stat: MAX_ENERGY_SHIELD
+      op: FLAT
+      baseValue: 32.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    explicitModifiers:
+    - affixId: prefix_flat_lightning
+      name: Electrocuting
+      category: PREFIX
+      stat: LIGHTNING_DAMAGE
+      op: FLAT
+      baseValue: 30.5
+      baseMin: 5.0
+      baseMax: 56.0
+      condition: ALWAYS
+      exclusivityGroup: flat_lightning
+    - affixId: suffix_life_leech
+      name: of the Remora
+      category: SUFFIX
+      stat: LIFE_LEECH
+      op: FLAT
+      baseValue: 0.03
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: life_leech
+    affixes:
+    - Adds 5 to 56 Lightning Damage
+    - +3% to Damage Leeched as Life
+- col: 5
+  row: 0
+  item:
+    id: ac8ec3b4
+    name: Varinha do Terreiro
+    baseType: Driftwood Wand
+    type: WEAPON
+    category: WAND
+    rarity: NORMAL
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: wand_quartz_twig
+    gridWidth: 1
+    gridHeight: 3
+    minDamage: 7.0
+    maxDamage: 12.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 12.0
+    maxSockets: 4
+    sockets:
+    - color: BLUE
+      linkedToNext: true
+    - color: BLUE
+      linkedToNext: false
+    affixes:
+    - +18 to Maximum Mana
+    - +12 to Maximum Focus
+- col: 4
+  row: 0
+  item:
+    id: bc3040d7
+    name: Storm Topaz
+    baseType: Essence Stone (Intelligence)
+    type: ESSENCE_STONE
+    rarity: SKILL_GEM
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: support_blue
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    essenceStoneId: storm_topaz
+    gemColor: BLUE
+    affixes:
+    - Crackles with bottled twilight thunder.
+- col: 4
+  row: 1
+  item:
+    id: cf0026f2
+    name: Dread Torc
+    baseType: Onyx Amulet
+    baseId: onyx_amulet
+    type: RING
+    category: AMULET
+    rarity: RARE
+    itemLevel: 3
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: amulet_riverstone
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 12.0
+    maxSockets: 0
+    naturalImplicits:
+    - affixId: onyx_amulet_imp_0
+      name: +14 to Strength
+      category: IMPLICIT
+      stat: STRENGTH
+      op: FLAT
+      baseValue: 14.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    - affixId: onyx_amulet_imp_1
+      name: +14 to Dexterity
+      category: IMPLICIT
+      stat: DEXTERITY
+      op: FLAT
+      baseValue: 14.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    - affixId: onyx_amulet_imp_2
+      name: +14 to Intelligence
+      category: IMPLICIT
+      stat: INTELLIGENCE
+      op: FLAT
+      baseValue: 14.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    explicitModifiers:
+    - affixId: suffix_dexterity
+      name: of the Wind
+      category: SUFFIX
+      stat: DEXTERITY
+      op: FLAT
+      baseValue: 22.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: attr_dex
+    - affixId: prefix_flat_cold
+      name: Glaciated
+      category: PREFIX
+      stat: COLD_DAMAGE
+      op: FLAT
+      baseValue: 27.5
+      baseMin: 18.0
+      baseMax: 37.0
+      condition: ALWAYS
+      exclusivityGroup: flat_cold
+    - affixId: suffix_attack_speed
+      name: of Celebration
+      category: SUFFIX
+      stat: ATTACK_SPEED
+      op: INCREASED
+      baseValue: 0.21
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: attack_speed
+    - affixId: prefix_flat_mana
+      name: Sapphire's
+      category: PREFIX
+      stat: MAX_MANA
+      op: FLAT
+      baseValue: 77.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: flat_mana
+    affixes:
+    - +22 to Dexterity
+    - Adds 18 to 37 Cold Damage
+    - 21% increased Attack Speed
+    - +77 to Maximum Mana
+- col: 4
+  row: 4
+  item:
+    id: cb4bfc59
+    name: Warlord Garnet
+    baseType: Essence Stone (Strength)
+    type: ESSENCE_STONE
+    rarity: SKILL_GEM
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: support_red
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    essenceStoneId: warlord_garnet
+    gemColor: RED
+    affixes:
+    - Sharpens edges and knits torn flesh alike.
+- col: 6
+  row: 0
+  item:
+    id: c8ac6294
+    name: Karui Spirit Tusk
+    baseType: Beast Fang Talisman
+    baseId: beast_fang_amulet
+    type: RING
+    category: AMULET
+    rarity: UNIQUE
+    itemLevel: 48
+    requiredLevel: 16
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: uamulet_runic_tusk
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 12.0
+    maxSockets: 0
+    naturalImplicits:
+    - affixId: beast_fang_amulet_imp_0
+      name: +3% to Critical Strike Chance
+      category: IMPLICIT
+      stat: CRIT_CHANCE
+      op: FLAT
+      baseValue: 0.03
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    explicitModifiers:
+    - affixId: runic_tusk_amulet_mod_0
+      name: runic_tusk_amulet
+      category: UNIQUE_EXPLICIT
+      stat: ATTACK_SPEED
+      op: INCREASED
+      baseValue: 0.18
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    - affixId: runic_tusk_amulet_mod_1
+      name: runic_tusk_amulet
+      category: UNIQUE_EXPLICIT
+      stat: MOVEMENT_SPEED
+      op: INCREASED
+      baseValue: 0.12
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    - affixId: runic_tusk_amulet_mod_2
+      name: runic_tusk_amulet
+      category: UNIQUE_EXPLICIT
+      stat: AREA_OF_EFFECT
+      op: INCREASED
+      baseValue: 0.2
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    - affixId: runic_tusk_amulet_mod_3
+      name: runic_tusk_amulet
+      category: UNIQUE_EXPLICIT
+      stat: STRENGTH
+      op: FLAT
+      baseValue: 32.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    affixes:
+    - 18% increased Attack Speed
+    - 12% increased Movement Speed
+    - 20% increased Area of Effect
+    - +32 to Strength
+    - '"Carved by shamans of Ngamakanui before the exile."'
+- col: 3
+  row: 1
+  item:
+    id: f47b9e74
+    name: Sapphire's Onyx Amulet
+    baseType: Onyx Amulet
+    baseId: onyx_amulet
+    type: RING
+    category: AMULET
+    rarity: MAGIC
+    itemLevel: 5
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: amulet_riverstone
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 12.0
+    maxSockets: 0
+    naturalImplicits:
+    - affixId: onyx_amulet_imp_0
+      name: +14 to Strength
+      category: IMPLICIT
+      stat: STRENGTH
+      op: FLAT
+      baseValue: 14.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    - affixId: onyx_amulet_imp_1
+      name: +14 to Dexterity
+      category: IMPLICIT
+      stat: DEXTERITY
+      op: FLAT
+      baseValue: 14.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    - affixId: onyx_amulet_imp_2
+      name: +14 to Intelligence
+      category: IMPLICIT
+      stat: INTELLIGENCE
+      op: FLAT
+      baseValue: 14.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    explicitModifiers:
+    - affixId: prefix_flat_mana
+      name: Sapphire's
+      category: PREFIX
+      stat: MAX_MANA
+      op: FLAT
+      baseValue: 67.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: flat_mana
+    affixes:
+    - +67 to Maximum Mana
+- col: 4
+  row: 3
+  item:
+    id: e558bfb3
+    name: Azure Sapphire
+    baseType: Essence Stone (Intelligence)
+    type: ESSENCE_STONE
+    rarity: SKILL_GEM
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: gem_blue
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    essenceStoneId: azure_sapphire
+    gemColor: BLUE
+    affixes:
+    - Channels thaumaturgic currents into wards or spells.
+- col: 5
+  row: 3
+  item:
+    id: f93f80b5
+    name: Fortified Chainmail Coif of the Tempest
+    baseType: Chainmail Coif
+    baseId: chainmail_coif
+    type: ARMOR
+    category: HELMET
+    rarity: MAGIC
+    itemLevel: 2
+    requiredLevel: 30
+    reqStr: 34
+    reqDex: 34
+    reqInt: 0
+    iconKey: helm_chainmail_coif
+    gridWidth: 2
+    gridHeight: 2
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 56.0
+    baseEvasion: 56.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 20.0
+    maxSockets: 4
+    explicitModifiers:
+    - affixId: suffix_lightning_res
+      name: of the Tempest
+      category: SUFFIX
+      stat: LIGHTNING_RESISTANCE
+      op: FLAT
+      baseValue: 30.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: lightning_res
+    - affixId: prefix_flat_armour
+      name: Fortified
+      category: PREFIX
+      stat: ARMOUR
+      op: FLAT
+      baseValue: 141.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: flat_armour
+    sockets:
+    - color: RED
+      linkedToNext: true
+    - color: GREEN
+      linkedToNext: true
+    - color: RED
+      linkedToNext: false
+    affixes:
+    - +30% to Lightning Resistance
+    - +141 to Armour
+- col: 6
+  row: 1
+  item:
+    id: a37e1e3a
+    name: Focus Prism
+    baseType: Essence Stone (Intelligence)
+    type: ESSENCE_STONE
+    rarity: SKILL_GEM
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: support_blue
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    essenceStoneId: focus_prism
+    gemColor: BLUE
+    affixes:
+    - Expands the exile's mental Focus budget for additional Codex Supports.
+- col: 7
+  row: 0
+  item:
+    id: 7c463ac6
+    name: Celestial Shackle
+    baseType: Heavy Rivet Belt
+    baseId: heavy_belt
+    type: ARMOR
+    category: BELT
+    rarity: RARE
+    itemLevel: 12
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: belt_heavy_rivet
+    gridWidth: 2
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 9.0
+    maxSockets: 0
+    naturalImplicits:
+    - affixId: heavy_belt_imp_0
+      name: +30 to Strength
+      category: IMPLICIT
+      stat: STRENGTH
+      op: FLAT
+      baseValue: 30.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    explicitModifiers:
+    - affixId: suffix_life_regen
+      name: of Regeneration
+      category: SUFFIX
+      stat: LIFE_REGEN
+      op: FLAT
+      baseValue: 8.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: life_regen
+    - affixId: suffix_strength
+      name: of the Titan
+      category: SUFFIX
+      stat: STRENGTH
+      op: FLAT
+      baseValue: 36.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: attr_str
+    - affixId: prefix_flat_life
+      name: Vital
+      category: PREFIX
+      stat: MAX_LIFE
+      op: FLAT
+      baseValue: 68.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: flat_life
+    affixes:
+    - +8,0 Life Regenerated per second
+    - +36 to Strength
+    - +68 to Maximum Life
+- col: 7
+  row: 3
+  item:
+    id: 9989dff7
+    name: Aether Amethyst
+    baseType: Essence Stone (Intelligence)
+    type: ESSENCE_STONE
+    rarity: SKILL_GEM
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: gem_blue
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    essenceStoneId: aether_amethyst
+    gemColor: BLUE
+    affixes:
+    - Resonates harmoniously with sustained auras and invocations.
+- col: 11
+  row: 0
+  item:
+    id: 3ddcb2a2
+    name: Blight Star
+    baseType: Tribal Club
+    baseId: tribal_knot_club
+    type: WEAPON
+    category: ONE_HAND_MACE
+    rarity: RARE
+    itemLevel: 12
+    requiredLevel: 1
+    reqStr: 18
+    reqDex: 0
+    reqInt: 0
+    iconKey: club_tribal_knot
+    gridWidth: 1
+    gridHeight: 3
+    minDamage: 15.0
+    maxDamage: 26.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 12.0
+    maxSockets: 3
+    naturalImplicits:
+    - affixId: tribal_knot_club_imp_0
+      name: 12% increased Melee Damage
+      category: IMPLICIT
+      stat: MELEE_DAMAGE
+      op: INCREASED
+      baseValue: 0.12
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    explicitModifiers:
+    - affixId: suffix_attack_speed
+      name: of Celebration
+      category: SUFFIX
+      stat: ATTACK_SPEED
+      op: INCREASED
+      baseValue: 0.21
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: attack_speed
+    - affixId: prefix_inc_phys
+      name: Tyrannical
+      category: PREFIX
+      stat: PHYSICAL_DAMAGE
+      op: INCREASED
+      baseValue: 0.39
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: inc_phys
+    - affixId: prefix_flat_cold
+      name: Glaciated
+      category: PREFIX
+      stat: COLD_DAMAGE
+      op: FLAT
+      baseValue: 23.5
+      baseMin: 14.0
+      baseMax: 33.0
+      condition: ALWAYS
+      exclusivityGroup: flat_cold
+    - affixId: suffix_life_leech
+      name: of the Remora
+      category: SUFFIX
+      stat: LIFE_LEECH
+      op: FLAT
+      baseValue: 0.04
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: life_leech
+    sockets:
+    - color: RED
+      linkedToNext: true
+    - color: BLUE
+      linkedToNext: true
+    - color: GREEN
+      linkedToNext: false
+    affixes:
+    - 21% increased Attack Speed
+    - 39% increased Physical Damage
+    - Adds 14 to 33 Cold Damage
+    - +4% to Damage Leeched as Life
+- col: 6
+  row: 2
+  item:
+    id: b3451dcf
+    name: Grim Torc
+    baseType: Bronze Torc Amulet
+    baseId: bronze_ring_amulet
+    type: RING
+    category: AMULET
+    rarity: RARE
+    itemLevel: 2
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: amulet_bronze_ring
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 19.0
+    maxSockets: 0
+    naturalImplicits:
+    - affixId: bronze_ring_amulet_imp_0
+      name: +15% to All Elemental Resistances
+      category: IMPLICIT
+      stat: ALL_ELEMENTAL_RESISTANCES
+      op: FLAT
+      baseValue: 15.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    explicitModifiers:
+    - affixId: suffix_mana_regen
+      name: of Euphoria
+      category: SUFFIX
+      stat: MANA_REGEN
+      op: INCREASED
+      baseValue: 0.49
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: mana_regen
+    - affixId: suffix_intelligence
+      name: of the Genius
+      category: SUFFIX
+      stat: INTELLIGENCE
+      op: FLAT
+      baseValue: 30.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: attr_int
+    - affixId: prefix_flat_chaos
+      name: Malicious
+      category: PREFIX
+      stat: CHAOS_DAMAGE
+      op: FLAT
+      baseValue: 18.0
+      baseMin: 8.0
+      baseMax: 28.0
+      condition: ALWAYS
+      exclusivityGroup: flat_chaos
+    - affixId: prefix_flat_es
+      name: Resplendent
+      category: PREFIX
+      stat: MAX_ENERGY_SHIELD
+      op: FLAT
+      baseValue: 86.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: flat_es
+    affixes:
+    - 49% increased Mana Regeneration Rate
+    - +30 to Intelligence
+    - Adds 8 to 28 Chaos Damage
+    - +86 to Maximum Energy Shield
+- col: 9
+  row: 0
+  item:
+    id: dbb5f545
+    name: Exile's Weathered Vest
+    baseType: Reinforced Leather
+    type: ARMOR
+    category: BODY_ARMOUR
+    rarity: NORMAL
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: armor_leather
+    gridWidth: 2
+    gridHeight: 3
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 14.0
+    maxSockets: 6
+    sockets:
+    - color: RED
+      linkedToNext: true
+      gem:
+        id: bbc8b968
+        name: Crimson Ruby
+        baseType: Essence Stone (Strength)
+        type: ESSENCE_STONE
+        rarity: SKILL_GEM
+        itemLevel: 1
+        requiredLevel: 1
+        reqStr: 0
+        reqDex: 0
+        reqInt: 0
+        iconKey: gem_red
+        gridWidth: 1
+        gridHeight: 1
+        minDamage: 0.0
+        maxDamage: 0.0
+        baseArmour: 0.0
+        baseEvasion: 0.0
+        baseEnergyShield: 0.0
+        baseBlockChance: 0.0
+        baseFocus: 0.0
+        maxSockets: 4
+        essenceStoneId: crimson_ruby
+        gemColor: RED
+        affixes:
+        - A blood-warm crystal pulsed with raw physical might.
+    - color: GREEN
+      linkedToNext: true
+    - color: BLUE
+      linkedToNext: false
+      gem:
+        id: 59d57c19
+        name: Aether Amethyst
+        baseType: Essence Stone (Intelligence)
+        type: ESSENCE_STONE
+        rarity: SKILL_GEM
+        itemLevel: 1
+        requiredLevel: 1
+        reqStr: 0
+        reqDex: 0
+        reqInt: 0
+        iconKey: gem_blue
+        gridWidth: 1
+        gridHeight: 1
+        minDamage: 0.0
+        maxDamage: 0.0
+        baseArmour: 0.0
+        baseEvasion: 0.0
+        baseEnergyShield: 0.0
+        baseBlockChance: 0.0
+        baseFocus: 0.0
+        maxSockets: 4
+        essenceStoneId: aether_amethyst
+        gemColor: BLUE
+        affixes:
+        - Resonates harmoniously with sustained auras and invocations.
+    affixes:
+    - +12 to Maximum Life
+    - +10 Armour
+- col: 7
+  row: 1
+  item:
+    id: bcbf8434
+    name: Mirage Heavy Iron Greaves of the Magma
+    baseType: Heavy Iron Greaves
+    baseId: iron_greaves
+    type: ARMOR
+    category: BOOTS
+    rarity: MAGIC
+    itemLevel: 6
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: boot_iron_greaves
+    gridWidth: 2
+    gridHeight: 2
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 18.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 5.0
+    maxSockets: 4
+    explicitModifiers:
+    - affixId: suffix_fire_res
+      name: of the Magma
+      category: SUFFIX
+      stat: FIRE_RESISTANCE
+      op: FLAT
+      baseValue: 30.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: fire_res
+    - affixId: prefix_inc_evasion
+      name: Mirage
+      category: PREFIX
+      stat: EVASION
+      op: INCREASED
+      baseValue: 0.37
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: inc_evasion
+    sockets:
+    - color: BLUE
+      linkedToNext: true
+    - color: RED
+      linkedToNext: false
+    affixes:
+    - +30% to Fire Resistance
+    - 37% increased Evasion Rating
+- col: 8
+  row: 3
+  item:
+    id: 0ad001cf
+    name: Vital Hunter's Leather Cap
+    baseType: Hunter's Leather Cap
+    baseId: hunters_leather_cap
+    type: ARMOR
+    category: HELMET
+    rarity: MAGIC
+    itemLevel: 6
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: helm_leather_cap
+    gridWidth: 2
+    gridHeight: 2
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 24.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 8.0
+    maxSockets: 4
+    explicitModifiers:
+    - affixId: prefix_flat_life
+      name: Vital
+      category: PREFIX
+      stat: MAX_LIFE
+      op: FLAT
+      baseValue: 80.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: flat_life
+    sockets:
+    - color: GREEN
+      linkedToNext: true
+    - color: RED
+      linkedToNext: false
+    affixes:
+    - +80 to Maximum Life
+- col: 7
+  row: 4
+  item:
+    id: 68b06464
+    name: Volcanic Ember
+    baseType: Essence Stone (Strength)
+    type: ESSENCE_STONE
+    rarity: SKILL_GEM
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: support_red
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    essenceStoneId: volcanic_ember
+    gemColor: RED
+    affixes:
+    - Smoldering slag forged beneath Wraeclast's volcanic ridges.
+- col: 10
+  row: 3
+  item:
+    id: d272adae
+    name: Verdant Emerald
+    baseType: Essence Stone (Dexterity)
+    type: ESSENCE_STONE
+    rarity: SKILL_GEM
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: gem_green
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    essenceStoneId: verdant_emerald
+    gemColor: GREEN
+    affixes:
+    - Hums with wind-quickened reflexes.
+- col: 10
+  row: 4
+  item:
+    id: d8baa4c4
+    name: Verdant Emerald
+    baseType: Essence Stone (Dexterity)
+    type: ESSENCE_STONE
+    rarity: SKILL_GEM
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: gem_green
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    essenceStoneId: verdant_emerald
+    gemColor: GREEN
+    affixes:
+    - Hums with wind-quickened reflexes.
+- col: 11
+  row: 3
+  item:
+    id: 821b358e
+    name: Crimson Ruby
+    baseType: Essence Stone (Strength)
+    type: ESSENCE_STONE
+    rarity: SKILL_GEM
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: gem_red
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    essenceStoneId: crimson_ruby
+    gemColor: RED
+    affixes:
+    - A blood-warm crystal pulsed with raw physical might.
+- col: 11
+  row: 4
+  item:
+    id: 9c2be705
+    name: Sapphire Ring of the Tempest
+    baseType: Sapphire Ring
+    baseId: sapphire_ring
+    type: RING
+    category: RING
+    rarity: MAGIC
+    itemLevel: 2
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: ring_silver
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 8.0
+    maxSockets: 0
+    naturalImplicits:
+    - affixId: sapphire_ring_imp_0
+      name: +24% to Cold Resistance
+      category: IMPLICIT
+      stat: COLD_RESISTANCE
+      op: FLAT
+      baseValue: 24.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+    explicitModifiers:
+    - affixId: suffix_lightning_res
+      name: of the Tempest
+      category: SUFFIX
+      stat: LIGHTNING_RESISTANCE
+      op: FLAT
+      baseValue: 32.0
+      baseMin: 0.0
+      baseMax: 0.0
+      condition: ALWAYS
+      exclusivityGroup: lightning_res
+    affixes:
+    - +32% to Lightning Resistance
