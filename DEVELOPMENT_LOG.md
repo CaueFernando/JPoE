@@ -43,3 +43,12 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Upgraded `PassiveTreeOverlay` & `TwilightStrand3DScreen` with mouse-wheel zoom (`0.22x`–`2.0x`), right-drag / WASD panning, `CENTER`/`+`/`-` buttons, and viewport culling for smooth rendering of 649 nodes.
 - **Tests:** `mvn -o test` -> **15/15 passing** (`PassiveTreeGraphTest`: 2/2 validating >= 600 reachable nodes, outer Keystone pathing, ModifierEngine integration & respec).
 - **Manual Validation Needed:** Visual inspection of zoom/pan feel, node readability, and label spacing across outer clusters in-game.
+
+## Delivery 5 — Atomic Character Persistence (SP & LAN-Ready), Monster Rarities & Multi-Area Progression
+- **Implemented:**
+  - Added data-driven `src/main/resources/data/areas.yml` (4 progressive areas from Act 1 Monster Level 1 to Endgame Level 64) and `data/monster_mods.yml` (7 Magic/Rare monster modifiers).
+  - Created `MonsterRarity` (`NORMAL`, `MAGIC`, `RARE`, `UNIQUE_BOSS`), `AreaDefinition`, `MonsterModDefinition`, `CharacterClass` (`MARAUDER`), and `ProgressionService` (scales enemy life/damage/speed/XP & loot quantity/ilvl across area level, monster rarity, and configurable LAN party size `jpoe.network.max-players: 4`).
+  - Created `CharacterSaveService` implementing atomic YAML save/load (`./saves/<id>.yml` via temp-file + `ATOMIC_MOVE`) preserving full character build, 649-node passives, active flat-reservation auras, hotbar bindings, all 10 equipment slots (with original base affix rolls, natural implicits, corruption implicits, sockets, links, and nested gems), 10x5 matrix inventory grid coordinates, and anti-duplication item UUID validation.
+  - Updated `Enemy` and `PoeHudRenderer.renderTargetBar` to color Magic/Rare targets and display rolled monster modifiers.
+- **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **17/17 passing** (`JpoeServicesTest`: 3, `ModifierEngineTest`: 4, `EquipmentAndCraftingTest`: 4, `SkillTagsAndAuraTest`: 2, `PassiveTreeGraphTest`: 2, `PersistenceAndProgressionTest`: 2), repackaged executable JAR cleanly.
+- **Manual Validation Needed:** Interactive UI integration for Character Select/Load screen on `TitleScreen` and spawning Magic/Rare variants live in `TwilightStrand3DScreen` (core services & HUD display are ready; UI selector screen queued as next immediate task).

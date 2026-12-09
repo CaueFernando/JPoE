@@ -68,7 +68,7 @@
   - Data-driven `areas.yml` & `monster_mods.yml` supporting Normal, Magic, Rare, and Unique Boss monsters with area-level-driven loot `itemLevel` and difficulty/reward scaling.
   - Title screen character select/create/load flow + tooltip gear comparison.
 - **Completion Criteria:** Save/load round-trip preserves full item & character fidelity in `PersistenceAndProgressionTest`; Magic/Rare monsters spawn and scale loot properly.
-- **Status:** `[IN PROGRESS — Delivery 5]`
+- **Status:** `[COMPLETED — Delivery 5]`
 
 ### Future Backlog (Post-Session)
 - **Phase 6 — Shared Authoritative Client-Server Engine & LAN Co-op (Up to 4 Players, Configurable)** `[PRIORITY: HIGH | COMPLEXITY: HIGH]`

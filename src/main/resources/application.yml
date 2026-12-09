@@ -104,3 +104,11 @@ jpoe:
       phase2-threshold: 0.50
       phase2-heal-fraction: 0.16
       xp-reward: 180
+
+  network:
+    max-players: 4
+    default-port: 27420
+    discovery-port: 27421
+
+  saves:
+    directory: "./saves"

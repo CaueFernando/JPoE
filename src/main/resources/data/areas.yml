@@ -1,0 +1,43 @@
+# JPoE Data-Driven Area Progression & Difficulty Scaling
+# Monster Level controls dropped Item Level (and therefore max Prefix/Suffix capacity!).
+
+areas:
+  - id: twilight_strand
+    name: "The Twilight Strand"
+    act: 1
+    monsterLevel: 1
+    magicChance: 0.18
+    rareChance: 0.06
+    lootQuantityMultiplier: 1.0
+    bossName: "Hillock, The Blacksmith"
+    nextAreaId: the_coast
+
+  - id: the_coast
+    name: "The Stormy Coast"
+    act: 1
+    monsterLevel: 18
+    magicChance: 0.25
+    rareChance: 0.10
+    lootQuantityMultiplier: 1.25
+    bossName: "Fire Fury"
+    nextAreaId: caverns_of_wrath
+
+  - id: caverns_of_wrath
+    name: "Caverns of Wrath"
+    act: 1
+    monsterLevel: 46
+    magicChance: 0.30
+    rareChance: 0.14
+    lootQuantityMultiplier: 1.55
+    bossName: "Merveil, The Siren"
+    nextAreaId: cathedral_sanctum
+
+  - id: cathedral_sanctum
+    name: "Cathedral Sanctum (Endgame)"
+    act: 2
+    monsterLevel: 64
+    magicChance: 0.35
+    rareChance: 0.20
+    lootQuantityMultiplier: 2.0
+    bossName: "Dominus, Ascendant"
+    nextAreaId: ""

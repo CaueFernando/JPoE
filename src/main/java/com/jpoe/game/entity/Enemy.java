@@ -1,14 +1,21 @@
 package com.jpoe.game.entity;
 
 import com.jpoe.config.GameBalanceProperties;
+import com.jpoe.domain.MonsterRarity;
 import lombok.Getter;
 import lombok.Setter;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Getter
 @Setter
 public class Enemy {
 
     private final EnemyType type;
+    private MonsterRarity rarity = MonsterRarity.NORMAL;
+    private String displayNameOverride;
+    private final List<String> monsterModNames = new ArrayList<>();
     private float x;
     private float y;
     private final float homeX;
@@ -16,19 +23,19 @@ public class Enemy {
     private final float radius;
 
     private float life;
-    private final float maxLife;
+    private float maxLife;
     private boolean alive = true;
     private boolean aggroed = false;
     private boolean facingRight = false;
 
     // Combat stats
-    private final float minDamage;
-    private final float maxDamage;
+    private float minDamage;
+    private float maxDamage;
     private float moveSpeed;
     private final float aggroRange;
     private final float attackRange;
     private final float attackCooldown;
-    private final int xpReward;
+    private int xpReward;
 
     // Special script flags
     private boolean guaranteedCleaveGem;

@@ -734,7 +734,16 @@ public class PoeHudRenderer {
         float x = (sw - w) * 0.5f;
         float y = sh - (boss ? 70f : 54f);
 
-        Color border = boss ? new Color(0.88f, 0.54f, 0.22f, 1f) : new Color(0.56f, 0.46f, 0.32f, 0.95f);
+        Color nameCol = switch (target.getRarity()) {
+            case MAGIC -> new Color(0.54f, 0.74f, 1.0f, 1f);
+            case RARE -> new Color(1.0f, 0.90f, 0.44f, 1f);
+            case UNIQUE_BOSS -> new Color(0.98f, 0.66f, 0.30f, 1f);
+            default -> new Color(0.94f, 0.90f, 0.84f, 1f);
+        };
+        Color border = boss ? new Color(0.88f, 0.54f, 0.22f, 1f)
+                : (target.getRarity() == com.jpoe.domain.MonsterRarity.RARE ? new Color(0.95f, 0.82f, 0.32f, 1f)
+                : (target.getRarity() == com.jpoe.domain.MonsterRarity.MAGIC ? new Color(0.45f, 0.65f, 0.98f, 1f)
+                : new Color(0.56f, 0.46f, 0.32f, 0.95f)));
         drawBorderedRect(batch, assets, x - 4f, y - 4f, w + 8f, h + 8f,
                 new Color(0.05f, 0.035f, 0.035f, 0.95f), border, boss ? 2.4f : 1.5f);
 
@@ -749,7 +758,7 @@ public class PoeHudRenderer {
 
         if (boss) {
             drawCenteredText(batch, assets.getHeadingFont(), target.getType().getDisplayName().toUpperCase(),
-                    sw * 0.5f, y + h + 30f, new Color(0.98f, 0.66f, 0.30f, 1f));
+                    sw * 0.5f, y + h + 30f, nameCol);
             String mods = p2
                     ? "UNIQUE BOSS  •  ENRAGED (PHASE II)  •  BRUTAL SHOCKWAVES"
                     : "UNIQUE BOSS  •  BRUTAL STRIKES  •  UNDYING RAGE";
@@ -758,8 +767,14 @@ public class PoeHudRenderer {
                     String.format("%.0f / %.0f", target.getLife(), target.getMaxLife()),
                     sw * 0.5f, y + 18f, Color.WHITE);
         } else {
-            drawCenteredText(batch, assets.getUiFont(), target.getType().getDisplayName(),
-                    sw * 0.5f, y + h + 21f, new Color(0.94f, 0.90f, 0.84f, 1f));
+            String title = (target.getDisplayNameOverride() != null && !target.getDisplayNameOverride().isBlank())
+                    ? target.getDisplayNameOverride()
+                    : target.getType().getDisplayName();
+            drawCenteredText(batch, assets.getUiFont(), title, sw * 0.5f, y + h + 21f, nameCol);
+            if (!target.getMonsterModNames().isEmpty()) {
+                drawCenteredText(batch, assets.getSmallFont(), String.join("  •  ", target.getMonsterModNames()),
+                        sw * 0.5f, y - 10f, nameCol);
+            }
         }
     }
 

@@ -14,6 +14,20 @@ public class GameBalanceProperties {
     private SkillsConfig skills = new SkillsConfig();
     private FlasksConfig flasks = new FlasksConfig();
     private EnemiesConfig enemies = new EnemiesConfig();
+    private NetworkConfig network = new NetworkConfig();
+    private SavesConfig saves = new SavesConfig();
+
+    @Data
+    public static class NetworkConfig {
+        private int maxPlayers = 4;
+        private int defaultPort = 27420;
+        private int discoveryPort = 27421;
+    }
+
+    @Data
+    public static class SavesConfig {
+        private String directory = "./saves";
+    }
 
     @Data
     public static class WindowConfig {

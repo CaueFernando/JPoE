@@ -1,0 +1,51 @@
+# JPoE Magic & Rare Monster Modifiers
+
+monsterMods:
+  - id: extra_life
+    name: "Substantial Extra Life"
+    lifeMultiplier: 1.45
+    damageMultiplier: 1.00
+    speedMultiplier: 1.00
+    xpBonus: 0.25
+
+  - id: brutal
+    name: "Brutal Strikes"
+    lifeMultiplier: 1.05
+    damageMultiplier: 1.32
+    speedMultiplier: 1.00
+    xpBonus: 0.25
+
+  - id: hasted
+    name: "Hasted"
+    lifeMultiplier: 1.00
+    damageMultiplier: 1.08
+    speedMultiplier: 1.30
+    xpBonus: 0.25
+
+  - id: armoured
+    name: "Armoured"
+    lifeMultiplier: 1.30
+    damageMultiplier: 1.05
+    speedMultiplier: 0.96
+    xpBonus: 0.20
+
+  - id: fire_enchanted
+    name: "Fire Enchanted"
+    lifeMultiplier: 1.15
+    damageMultiplier: 1.25
+    speedMultiplier: 1.05
+    xpBonus: 0.30
+
+  - id: storm_touched
+    name: "Storm Touched"
+    lifeMultiplier: 1.12
+    damageMultiplier: 1.22
+    speedMultiplier: 1.18
+    xpBonus: 0.30
+
+  - id: vampiric
+    name: "Vampiric"
+    lifeMultiplier: 1.25
+    damageMultiplier: 1.18
+    speedMultiplier: 1.05
+    xpBonus: 0.30
