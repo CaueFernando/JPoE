@@ -64,7 +64,6 @@ public class TitleScreen extends ScreenAdapter {
     private Rectangle deleteCharBtnRect = new Rectangle();
     private Rectangle startSoloBtnRect = new Rectangle();
     private Rectangle lanLobbyBtnRect = new Rectangle();
-    private Rectangle mode2dBtnRect = new Rectangle();
     private Rectangle exitBtnRect = new Rectangle();
 
     // Character & Mode state
@@ -155,7 +154,9 @@ public class TitleScreen extends ScreenAdapter {
         float mx = Gdx.input.getX();
         float my = sh - Gdx.input.getY();
 
-        handleInput(mx, my);
+        if (handleInput(mx, my)) {
+            return;
+        }
 
         Gdx.gl.glClearColor(0.025f, 0.028f, 0.036f, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
@@ -217,30 +218,30 @@ public class TitleScreen extends ScreenAdapter {
         privacyToggleRect.set(rx, ryTop - 228f, rw, 34f);
         cbTradeRect.set(rx, ryTop - 270f, rw, 28f);
 
-        // Bottom primary action bar
+        // Bottom primary action bar (Solo 3D + LAN Lobby + Exit)
         float btnY = 28f;
-        float mainW = 290f;
-        float lanW = 270f;
-        float smallW = 122f;
-        float gap = 14f;
-        float totalW = mainW + lanW + smallW * 2f + gap * 3f;
+        float mainW = 310f;
+        float lanW = 290f;
+        float exitW = 136f;
+        float gap = 16f;
+        float totalW = mainW + lanW + exitW + gap * 2f;
         float bx = sw * 0.5f - totalW * 0.5f;
         startSoloBtnRect.set(bx, btnY, mainW, 54f);
         lanLobbyBtnRect.set(bx + mainW + gap, btnY, lanW, 54f);
-        mode2dBtnRect.set(bx + mainW + lanW + gap * 2f, btnY + 7f, smallW, 40f);
-        exitBtnRect.set(bx + mainW + lanW + smallW + gap * 3f, btnY + 7f, smallW, 40f);
+        exitBtnRect.set(bx + mainW + lanW + gap * 2f, btnY + 7f, exitW, 40f);
     }
 
-    private void handleInput(float mx, float my) {
+    /** Returns true if a screen transition or app exit occurred so render() aborts before touching disposed Batch. */
+    private boolean handleInput(float mx, float my) {
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
             Gdx.app.exit();
-            return;
+            return true;
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
             launchSolo3D();
-            return;
+            return true;
         }
-        if (!Gdx.input.justTouched()) return;
+        if (!Gdx.input.justTouched()) return false;
 
         // Left: Class selection
         for (int i = 0; i < classRowRects.size(); i++) {
@@ -250,7 +251,7 @@ public class TitleScreen extends ScreenAdapter {
                 if (!CLASSES.get(i).playable()) {
                     showNotice(CLASSES.get(i).name() + " chega em breve! Marauder está pronto para jogar.");
                 }
-                return;
+                return false;
             }
         }
 
@@ -260,14 +261,14 @@ public class TitleScreen extends ScreenAdapter {
                 selectedSavedIndex = i;
                 creatingNew = false;
                 game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
-                return;
+                return false;
             }
         }
         if (newCharBtnRect.contains(mx, my) || nameInputRect.contains(mx, my)) {
             creatingNew = true;
             selectedSavedIndex = -1;
             game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
-            return;
+            return false;
         }
         if (deleteCharBtnRect.contains(mx, my) && !creatingNew && selectedSavedIndex >= 0 && selectedSavedIndex < savedCharacters.size()) {
             var target = savedCharacters.get(selectedSavedIndex);
@@ -275,7 +276,7 @@ public class TitleScreen extends ScreenAdapter {
             game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
             showNotice("Exilado '" + target.name() + "' removido.");
             refreshSavedCharacters();
-            return;
+            return false;
         }
 
         // Right: Mode checkboxes
@@ -284,41 +285,42 @@ public class TitleScreen extends ScreenAdapter {
             ssfMode = false;
             lanTradingEnabled = true;
             game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.4f);
-            return;
+            return false;
         }
         if (cbHardcoreRect.contains(mx, my)) {
             hardcoreMode = !hardcoreMode;
             game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.4f);
-            return;
+            return false;
         }
         if (cbSsfRect.contains(mx, my)) {
             ssfMode = !ssfMode;
             if (ssfMode) lanTradingEnabled = false;
             game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.4f);
-            return;
+            return false;
         }
         if (privacyToggleRect.contains(mx, my)) {
             lanVisible = !lanVisible;
             game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.4f);
-            return;
+            return false;
         }
         if (cbTradeRect.contains(mx, my) && !ssfMode) {
             lanTradingEnabled = !lanTradingEnabled;
             game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.4f);
-            return;
+            return false;
         }
 
         // Bottom actions
         if (startSoloBtnRect.contains(mx, my)) {
             launchSolo3D();
+            return true;
         } else if (lanLobbyBtnRect.contains(mx, my)) {
             launchLanLobby();
-        } else if (mode2dBtnRect.contains(mx, my)) {
-            game.getAssets().getSounds().play(game.getAssets().getSounds().getGateOpen(), 0.5f);
-            game.startTwilightStrand();
+            return true;
         } else if (exitBtnRect.contains(mx, my)) {
             Gdx.app.exit();
+            return true;
         }
+        return false;
     }
 
     private void launchSolo3D() {
@@ -599,13 +601,7 @@ public class TitleScreen extends ScreenAdapter {
                 hLan, new Color(0.12f, 0.24f, 0.36f, 0.96f), new Color(0.08f, 0.14f, 0.22f, 0.94f),
                 new Color(0.56f, 0.86f, 1.0f, 1f));
 
-        // 3. Secondary: 2.5D & SAIR
-        boolean h2d = mode2dBtnRect.contains(mx, my);
-        drawBox(assets, mode2dBtnRect.x, mode2dBtnRect.y, mode2dBtnRect.width, mode2dBtnRect.height,
-                h2d ? new Color(0.20f, 0.18f, 0.16f, 0.95f) : new Color(0.09f, 0.085f, 0.09f, 0.92f),
-                h2d ? new Color(0.92f, 0.82f, 0.56f, 1f) : new Color(0.46f, 0.40f, 0.30f, 0.90f));
-        drawCentered(assets.getSmallFont(), "MODO 2.5D", mode2dBtnRect.x + mode2dBtnRect.width * 0.5f, mode2dBtnRect.y + 25f, Color.WHITE);
-
+        // 3. Secondary: SAIR
         boolean hExit = exitBtnRect.contains(mx, my);
         drawBox(assets, exitBtnRect.x, exitBtnRect.y, exitBtnRect.width, exitBtnRect.height,
                 hExit ? new Color(0.34f, 0.10f, 0.10f, 0.95f) : new Color(0.11f, 0.07f, 0.07f, 0.92f),

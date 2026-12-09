@@ -192,7 +192,9 @@ public class LanLobbyScreen extends ScreenAdapter {
 
         float mx = Gdx.input.getX();
         float my = sh - Gdx.input.getY();
-        handleInput(mx, my);
+        if (handleInput(mx, my)) {
+            return;
+        }
 
         Gdx.gl.glClearColor(0.025f, 0.024f, 0.030f, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
@@ -275,26 +277,28 @@ public class LanLobbyScreen extends ScreenAdapter {
         modalCancelBtnRect.set(modalBoxRect.x + 36f + (mw - 60f) * 0.55f, modalBoxRect.y + 22f, (mw - 60f) * 0.45f, 40f);
     }
 
-    private void handleInput(float mx, float my) {
+    /** Returns true if a screen transition occurred so render() exits cleanly before touching disposed Batch. */
+    private boolean handleInput(float mx, float my) {
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
             if (directIpModalOpen) {
                 directIpModalOpen = false;
+                return false;
             } else {
                 game.returnToTitle();
+                return true;
             }
-            return;
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
             if (directIpModalOpen) {
                 executeDirectIpConnect();
-                return;
+                return false;
             }
             if (chatInputFocused && !chatDraft.isEmpty()) {
                 sendChatDraft();
-                return;
+                return false;
             }
         }
-        if (!Gdx.input.justTouched()) return;
+        if (!Gdx.input.justTouched()) return false;
 
         if (directIpModalOpen) {
             if (modalConnectBtnRect.contains(mx, my)) {
@@ -302,25 +306,25 @@ public class LanLobbyScreen extends ScreenAdapter {
             } else if (modalCancelBtnRect.contains(mx, my) || !modalBoxRect.contains(mx, my)) {
                 directIpModalOpen = false;
             }
-            return;
+            return false;
         }
 
         if (playerCardRect.contains(mx, my) || backBtnRect.contains(mx, my)) {
             game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
             game.returnToTitle();
-            return;
+            return true;
         }
 
         // Chat interactions
         chatInputFocused = chatInputRect.contains(mx, my);
         if (chatSendBtnRect.contains(mx, my)) {
             sendChatDraft();
-            return;
+            return false;
         }
         if (chatClearBtnRect.contains(mx, my)) {
             localChatLog.clear();
             localChatLog.add("Sistema: Chat limpo.");
-            return;
+            return false;
         }
 
         // Room row clicks
@@ -328,7 +332,7 @@ public class LanLobbyScreen extends ScreenAdapter {
             if (roomRowRects.get(i).contains(mx, my)) {
                 selectedRoomIndex = i;
                 game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
-                return;
+                return false;
             }
         }
 
@@ -342,19 +346,20 @@ public class LanLobbyScreen extends ScreenAdapter {
             }
             game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
             showStatus("Distribuição de Loot: " + preferredLootMode.name().replace('_', ' '));
-            return;
+            return false;
         }
 
         // Bottom actions
         if (hostBtnRect.contains(mx, my)) {
-            handleHostButton();
+            return handleHostButton();
         } else if (joinBtnRect.contains(mx, my)) {
-            handleJoinButton();
+            return handleJoinButton();
         } else if (directIpBtnRect.contains(mx, my)) {
             directIpModalOpen = true;
             chatInputFocused = false;
             game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
         }
+        return false;
     }
 
     private void sendChatDraft() {
@@ -380,13 +385,13 @@ public class LanLobbyScreen extends ScreenAdapter {
         while (localChatLog.size() > 14) localChatLog.remove(0);
     }
 
-    private void handleHostButton() {
+    private boolean handleHostButton() {
         if (game.getActiveLanServer() != null) {
             // Already hosting -> launch directly into 3D world as Host!
             game.getAssets().getSounds().play(game.getAssets().getSounds().getGateOpen(), 0.6f);
             game.launchInLanSession3D(loadedCharacter,
                     "LAN HOST :" + game.getActiveLanServer().getPort() + " (" + game.getActiveLanSession().getSessionName() + ")");
-            return;
+            return true;
         }
         try {
             String roomName = game.getActiveCharacterName().toUpperCase();
@@ -399,28 +404,29 @@ public class LanLobbyScreen extends ScreenAdapter {
         } catch (IOException e) {
             showStatus("Erro ao abrir porta LAN: " + e.getMessage());
         }
+        return false;
     }
 
-    private void handleJoinButton() {
+    private boolean handleJoinButton() {
         if (selectedRoomIndex < 0 || selectedRoomIndex >= discoveredRooms.size()) {
             showStatus("Selecione uma sala na tabela ou use CONEXÃO DIRETA IP!");
-            return;
+            return false;
         }
         var room = discoveredRooms.get(selectedRoomIndex);
         if (room.localSelfHost()) {
-            handleHostButton();
-            return;
+            return handleHostButton();
         }
         Optional<LanDiscoveryClient.DiscoveredRoom> verified =
                 discoveryClient.probeDirectIp(room.beacon().hostAddress(), room.beacon().tcpPort(), 1000);
         if (verified.isEmpty()) {
             showStatus("Sala " + room.beacon().sessionName() + " não respondeu em "
                     + room.beacon().hostAddress() + ":" + room.beacon().tcpPort());
-            return;
+            return false;
         }
         game.getAssets().getSounds().play(game.getAssets().getSounds().getGateOpen(), 0.6f);
         game.launchInLanSession3D(loadedCharacter,
                 "LAN CLIENT -> " + room.beacon().sessionName() + " (" + room.beacon().hostAddress() + ":" + room.beacon().tcpPort() + ")");
+        return true;
     }
 
     private void executeDirectIpConnect() {

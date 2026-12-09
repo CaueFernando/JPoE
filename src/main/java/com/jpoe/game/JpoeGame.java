@@ -1,6 +1,7 @@
 package com.jpoe.game;
 
 import com.badlogic.gdx.Game;
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.jpoe.config.GameBalanceProperties;
 import com.jpoe.domain.CharacterClass;
@@ -9,7 +10,6 @@ import com.jpoe.game.entity.Player;
 import com.jpoe.game.screen.LanLobbyScreen;
 import com.jpoe.game.screen.TitleScreen;
 import com.jpoe.game.screen.TwilightStrand3DScreen;
-import com.jpoe.game.screen.TwilightStrandScreen;
 import com.jpoe.network.GameSessionServer;
 import com.jpoe.network.LanHostServer;
 import com.jpoe.network.LootAllocationMode;
@@ -69,11 +69,6 @@ public class JpoeGame extends Game {
         assets = new GameAssets();
         assets.load();
         setScreen(new TitleScreen(this));
-    }
-
-    public void startTwilightStrand() {
-        closeActiveLanServer();
-        switchScreen(new TwilightStrandScreen(this));
     }
 
     public void startTwilightStrand3D() {
@@ -218,11 +213,25 @@ public class JpoeGame extends Game {
         switchScreen(new TitleScreen(this));
     }
 
+    @Override
+    public void render() {
+        try {
+            super.render();
+        } catch (Throwable t) {
+            log.error("Unhandled exception in JPoE render loop", t);
+            throw t;
+        }
+    }
+
     private void switchScreen(Screen next) {
         Screen prev = getScreen();
         setScreen(next);
         if (prev != null) {
-            prev.dispose();
+            if (Gdx.app != null) {
+                Gdx.app.postRunnable(prev::dispose);
+            } else {
+                prev.dispose();
+            }
         }
     }
 
