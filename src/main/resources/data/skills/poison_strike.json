@@ -9,7 +9,7 @@
   "preferredClass": "SECRETO",
   "starterForPreferredClass": false,
   "unlockLevel": 2,
-  "npcPrice": 15,
+  "npcPrice": 65,
   "hotkey": "W",
   "tags": [
     "ATTACK",
@@ -42,5 +42,16 @@
     "spellBaseDamageMin": 0,
     "spellBaseDamageMax": 0,
     "spellDamageType": "CHAOS"
-  }
+  },
+  "allowedWeapons": [
+    "DAGGER",
+    "ONE_HAND_SWORD",
+    "AXE"
+  ],
+  "allowedWeaponsLabel": "Adagas, Espadas 1M ou Machados",
+  "detailedEffects": [
+    "Converte 60% do Dano Fisico em Dano de Caos (ignora Energy Shield)",
+    "Causa 138% de dano base + 5% de Chance de Critico",
+    "Cria poca corrosiva (raio 92, 3.5s) causando dano de Caos em area"
+  ]
 }

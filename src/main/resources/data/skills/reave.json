@@ -9,7 +9,7 @@
   "preferredClass": "SECRETO",
   "starterForPreferredClass": true,
   "unlockLevel": 1,
-  "npcPrice": 12,
+  "npcPrice": 45,
   "hotkey": "RMB",
   "tags": [
     "ATTACK",
@@ -42,5 +42,16 @@
     "spellBaseDamageMin": 0,
     "spellBaseDamageMax": 0,
     "spellDamageType": "PHYSICAL"
-  }
+  },
+  "allowedWeapons": [
+    "DAGGER",
+    "ONE_HAND_SWORD",
+    "AXE"
+  ],
+  "allowedWeaponsLabel": "Adagas, Espadas 1M ou Machados",
+  "detailedEffects": [
+    "Corte em leque largo de 132 graus com alcance longo (172)",
+    "Causa 142% de dano fisico em area + 4% de Chance de Critico",
+    "Excelente limpeza de grupos rapidos de monstros"
+  ]
 }

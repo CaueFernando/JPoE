@@ -9,7 +9,7 @@
   "preferredClass": "PEDREIRO",
   "starterForPreferredClass": true,
   "unlockLevel": 1,
-  "npcPrice": 10,
+  "npcPrice": 25,
   "hotkey": "LMB",
   "tags": [
     "ATTACK",
@@ -41,5 +41,18 @@
     "spellBaseDamageMin": 0,
     "spellBaseDamageMax": 0,
     "spellDamageType": "PHYSICAL"
-  }
+  },
+  "allowedWeapons": [
+    "MACE",
+    "AXE",
+    "ONE_HAND_SWORD",
+    "TWO_HAND_SWORD",
+    "STAFF"
+  ],
+  "allowedWeaponsLabel": "Clavas, Machados, Espadas ou Cajados",
+  "detailedEffects": [
+    "Causa 135% do dano da arma como Dano Fisico em alvo unico",
+    "Empurrao pesado (150) e Atordoamento por 0.25s",
+    "Custo de Mana: 0 (excelente golpe primario sem gastar mana)"
+  ]
 }

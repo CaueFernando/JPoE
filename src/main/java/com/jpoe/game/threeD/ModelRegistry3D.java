@@ -117,6 +117,10 @@ public class ModelRegistry3D implements Disposable {
         loadOrBuild("iron_gate", 5.60f, this::buildIronGateModel);
         loadOrBuild("brazier", 2.10f, this::buildBrazierModel);
         loadOrBuild("chest", 1.25f, this::buildChestModel);
+        loadOrBuild("stash", 1.35f, this::buildChestModel);
+        loadOrBuild("npc_jose", 2.08f, this::buildMarauderModel);
+        loadOrBuild("npc_amanda", 1.96f, this::buildMarauderModel);
+        loadOrBuild("npc_cleide", 1.92f, this::buildMarauderModel);
         loadOrBuild("rock", 2.10f, this::buildRockModel);
         loadOrBuild("dying_exile", 0.65f, this::buildDyingExileModel);
 
@@ -317,10 +321,14 @@ public class ModelRegistry3D implements Disposable {
     private FileHandle findExternalModel(String key) {
         String[] candidates = {
                 "models/characters/" + key + ".glb",
+                "models/npcs/" + key + ".glb",
+                "models/props/" + key + ".glb",
                 "models/enemies/" + key + ".glb",
                 "models/weapons/" + key + ".glb",
                 "models/" + key + ".glb",
                 "models/characters/" + key + ".gltf",
+                "models/npcs/" + key + ".gltf",
+                "models/props/" + key + ".gltf",
                 "models/enemies/" + key + ".gltf",
                 "models/weapons/" + key + ".gltf",
                 "models/" + key + ".gltf",

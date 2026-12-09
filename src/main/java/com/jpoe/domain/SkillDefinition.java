@@ -56,4 +56,26 @@ public class SkillDefinition {
 
     @Builder.Default
     Set<SkillTag> tags = Collections.emptySet();
+
+    @Builder.Default
+    java.util.List<String> allowedWeapons = Collections.emptyList();
+    String allowedWeaponsLabel;
+
+    @Builder.Default
+    java.util.List<String> detailedEffects = Collections.emptyList();
+
+    /** Validates if a weapon category can execute this skill based on JSON {@code allowedWeapons} (supports shorthands AXE/MACE/SWORD). */
+    public boolean isWeaponCompatible(ItemCategory category) {
+        if (allowedWeapons == null || allowedWeapons.isEmpty() || allowedWeapons.contains("ANY")) {
+            return true;
+        }
+        if (category == null) return true; // unarmed melee fallback
+        if (allowedWeapons.contains(category.name())) return true;
+        return switch (category) {
+            case ONE_HAND_AXE, TWO_HAND_AXE -> allowedWeapons.contains("AXE");
+            case ONE_HAND_MACE, TWO_HAND_MACE -> allowedWeapons.contains("MACE");
+            case ONE_HAND_SWORD, TWO_HAND_SWORD -> allowedWeapons.contains("SWORD");
+            default -> false;
+        };
+    }
 }

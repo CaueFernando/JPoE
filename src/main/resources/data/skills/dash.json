@@ -9,7 +9,7 @@
   "preferredClass": "SECRETO",
   "starterForPreferredClass": true,
   "unlockLevel": 1,
-  "npcPrice": 10,
+  "npcPrice": 25,
   "hotkey": "Q",
   "tags": [
     "SPELL",
@@ -41,5 +41,14 @@
     "spellBaseDamageMin": 0,
     "spellBaseDamageMax": 0,
     "spellDamageType": "PHYSICAL"
-  }
+  },
+  "allowedWeapons": [
+    "ANY"
+  ],
+  "allowedWeaponsLabel": "Qualquer arma",
+  "detailedEffects": [
+    "Deslize instantaneo de 240 unidades na direcao do cursor",
+    "Ideal para esquivar de golpes pesados e reposicionar rapido",
+    "Recarga curta (1.65s) e baixo custo de Mana (6)"
+  ]
 }

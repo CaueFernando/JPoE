@@ -9,7 +9,7 @@
   "preferredClass": "PEDREIRO",
   "starterForPreferredClass": true,
   "unlockLevel": 1,
-  "npcPrice": 10,
+  "npcPrice": 35,
   "hotkey": "RMB",
   "tags": [
     "ATTACK",
@@ -42,5 +42,17 @@
     "spellBaseDamageMin": 0,
     "spellBaseDamageMax": 0,
     "spellDamageType": "PHYSICAL"
-  }
+  },
+  "allowedWeapons": [
+    "AXE",
+    "ONE_HAND_SWORD",
+    "TWO_HAND_SWORD",
+    "MACE"
+  ],
+  "allowedWeaponsLabel": "Machados, Espadas ou Clavas",
+  "detailedEffects": [
+    "Causa 165% do dano da arma em um arco frontal de 145 graus",
+    "Atinge todos os inimigos na area (alcance base 122)",
+    "Ao usar 2 armas (Dual Wield), combina golpes rapidos com ambas"
+  ]
 }

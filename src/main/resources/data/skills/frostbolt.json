@@ -9,7 +9,7 @@
   "preferredClass": "MACUMBEIRA",
   "starterForPreferredClass": true,
   "unlockLevel": 1,
-  "npcPrice": 10,
+  "npcPrice": 35,
   "hotkey": "RMB",
   "tags": [
     "SPELL",
@@ -41,5 +41,14 @@
     "spellBaseDamageMin": 15,
     "spellBaseDamageMax": 25,
     "spellDamageType": "COLD"
-  }
+  },
+  "allowedWeapons": [
+    "ANY"
+  ],
+  "allowedWeaponsLabel": "Qualquer arma (ideal: Varinha / Cajado)",
+  "detailedEffects": [
+    "Lanca projetil de Gelo perfurante (15-25 dano base de Gelo)",
+    "Atravessa todos os inimigos em linha reta",
+    "Aplica Lentidao (Chill) reduzindo velocidade dos inimigos por 3.0s"
+  ]
 }

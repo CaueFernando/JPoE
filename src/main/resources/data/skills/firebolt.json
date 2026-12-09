@@ -9,7 +9,7 @@
   "preferredClass": "MACUMBEIRA",
   "starterForPreferredClass": true,
   "unlockLevel": 1,
-  "npcPrice": 10,
+  "npcPrice": 30,
   "hotkey": "LMB",
   "tags": [
     "SPELL",
@@ -42,5 +42,14 @@
     "spellBaseDamageMin": 18,
     "spellBaseDamageMax": 30,
     "spellDamageType": "FIRE"
-  }
+  },
+  "allowedWeapons": [
+    "ANY"
+  ],
+  "allowedWeaponsLabel": "Qualquer arma (ideal: Varinha / Cajado)",
+  "detailedEffects": [
+    "Dispara esfera de Fogo (18-30 dano base escalando com INT e Nivel)",
+    "Explode ao impactar causando dano de Fogo em area (raio 74)",
+    "Compativel com Suportes de Projetil, Area e Fogo"
+  ]
 }

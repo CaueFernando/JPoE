@@ -9,7 +9,7 @@
   "preferredClass": "MACUMBEIRA",
   "starterForPreferredClass": false,
   "unlockLevel": 4,
-  "npcPrice": 22,
+  "npcPrice": 115,
   "hotkey": "R",
   "tags": [
     "SPELL",
@@ -40,5 +40,14 @@
     "spellBaseDamageMin": 14,
     "spellBaseDamageMax": 40,
     "spellDamageType": "LIGHTNING"
-  }
+  },
+  "allowedWeapons": [
+    "ANY"
+  ],
+  "allowedWeaponsLabel": "Qualquer arma (ideal: Varinha / Cajado)",
+  "detailedEffects": [
+    "Raio instantaneo que salta em cadeia por ate 4 inimigos (alcance 365)",
+    "Causa 14-40 de dano base de Raio em cada salto",
+    "Escala com Suporte Chain, Area e Dano de Raio"
+  ]
 }

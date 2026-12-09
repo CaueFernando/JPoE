@@ -9,7 +9,7 @@
   "preferredClass": "SECRETO",
   "starterForPreferredClass": true,
   "unlockLevel": 1,
-  "npcPrice": 10,
+  "npcPrice": 30,
   "hotkey": "LMB",
   "tags": [
     "ATTACK",
@@ -41,5 +41,17 @@
     "spellBaseDamageMin": 0,
     "spellBaseDamageMax": 0,
     "spellDamageType": "PHYSICAL"
-  }
+  },
+  "allowedWeapons": [
+    "DAGGER",
+    "ONE_HAND_SWORD",
+    "TWO_HAND_SWORD",
+    "AXE"
+  ],
+  "allowedWeaponsLabel": "Adagas, Espadas ou Machados",
+  "detailedEffects": [
+    "Desfere 2 golpes ultrarrapidos consecutivos (88% cada = 176% total)",
+    "Concede +8% de Chance de Acerto Critico inata",
+    "Escala extremamente bem com Velocidade de Ataque e Critico"
+  ]
 }

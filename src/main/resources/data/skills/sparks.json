@@ -9,7 +9,7 @@
   "preferredClass": "MACUMBEIRA",
   "starterForPreferredClass": true,
   "unlockLevel": 1,
-  "npcPrice": 12,
+  "npcPrice": 45,
   "hotkey": "Q",
   "tags": [
     "SPELL",
@@ -42,5 +42,14 @@
     "spellBaseDamageMin": 8,
     "spellBaseDamageMax": 26,
     "spellDamageType": "LIGHTNING"
-  }
+  },
+  "allowedWeapons": [
+    "ANY"
+  ],
+  "allowedWeaponsLabel": "Qualquer arma (ideal: Varinha / Cajado)",
+  "detailedEffects": [
+    "Dispara 5 centelhas eletricas (8-26 dano base de Raio cada)",
+    "Ricocheteia nas bordas da arena atingindo multiplos alvos",
+    "Escala com Quantidade de Projeteis, Duracao e Dano de Raio"
+  ]
 }

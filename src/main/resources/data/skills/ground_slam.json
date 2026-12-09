@@ -9,7 +9,7 @@
   "preferredClass": "PEDREIRO",
   "starterForPreferredClass": false,
   "unlockLevel": 2,
-  "npcPrice": 15,
+  "npcPrice": 60,
   "hotkey": "W",
   "tags": [
     "ATTACK",
@@ -42,5 +42,16 @@
     "spellBaseDamageMin": 0,
     "spellBaseDamageMax": 0,
     "spellDamageType": "PHYSICAL"
-  }
+  },
+  "allowedWeapons": [
+    "MACE",
+    "AXE",
+    "STAFF"
+  ],
+  "allowedWeaponsLabel": "Clavas, Machados ou Cajados",
+  "detailedEffects": [
+    "Onda sismica em cone frontal (alcance 205, abertura 76 graus)",
+    "Causa 155% de dano fisico em area + 2 crateras no chao",
+    "Atordoa inimigos atingidos por 0.50s com empurrao de 185"
+  ]
 }

@@ -9,7 +9,7 @@
   "preferredClass": "SECRETO",
   "starterForPreferredClass": false,
   "unlockLevel": 4,
-  "npcPrice": 22,
+  "npcPrice": 115,
   "hotkey": "R",
   "tags": [
     "ATTACK",
@@ -42,5 +42,17 @@
     "spellBaseDamageMin": 0,
     "spellBaseDamageMax": 0,
     "spellDamageType": "PHYSICAL"
-  }
+  },
+  "allowedWeapons": [
+    "DAGGER",
+    "ONE_HAND_SWORD",
+    "TWO_HAND_SWORD",
+    "AXE"
+  ],
+  "allowedWeaponsLabel": "Adagas, Espadas ou Machados",
+  "detailedEffects": [
+    "Teleporta instantaneamente ate o inimigo mais proximo (alcance 330)",
+    "Desfere golpe critico letal de 178% do dano da arma",
+    "Concede +14% de Chance de Critico inata e 0.22s de atordoamento"
+  ]
 }

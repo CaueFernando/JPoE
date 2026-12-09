@@ -9,7 +9,7 @@
   "preferredClass": "PEDREIRO",
   "starterForPreferredClass": false,
   "unlockLevel": 5,
-  "npcPrice": 25,
+  "npcPrice": 140,
   "hotkey": "R",
   "tags": [
     "ATTACK",
@@ -43,5 +43,16 @@
     "spellBaseDamageMin": 0,
     "spellBaseDamageMax": 0,
     "spellDamageType": "PHYSICAL"
-  }
+  },
+  "allowedWeapons": [
+    "MACE",
+    "AXE",
+    "STAFF"
+  ],
+  "allowedWeaponsLabel": "Clavas, Machados ou Cajados",
+  "detailedEffects": [
+    "Golpe concentrado devastador de 188% de dano fisico (+4% Crit)",
+    "Ao acertar, detona uma onda de choque secundaria em raio 135",
+    "Atordoamento pesado de 0.60s no alvo principal"
+  ]
 }

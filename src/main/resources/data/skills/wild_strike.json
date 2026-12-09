@@ -9,7 +9,7 @@
   "preferredClass": "SECRETO",
   "starterForPreferredClass": false,
   "unlockLevel": 3,
-  "npcPrice": 18,
+  "npcPrice": 85,
   "hotkey": "E",
   "tags": [
     "ATTACK",
@@ -44,5 +44,19 @@
     "spellBaseDamageMin": 0,
     "spellBaseDamageMax": 0,
     "spellDamageType": "ELEMENTAL"
-  }
+  },
+  "allowedWeapons": [
+    "DAGGER",
+    "ONE_HAND_SWORD",
+    "TWO_HAND_SWORD",
+    "AXE",
+    "MACE",
+    "STAFF"
+  ],
+  "allowedWeaponsLabel": "Qualquer arma corpo-a-corpo",
+  "detailedEffects": [
+    "Converte 100% do dano fisico em Fogo, Gelo ou Raio aleatoriamente",
+    "Fogo: explosao em area | Gelo: onda com Chill | Raio: salta em cadeia",
+    "Causa 152% do dano da arma + 6% de Chance de Critico"
+  ]
 }

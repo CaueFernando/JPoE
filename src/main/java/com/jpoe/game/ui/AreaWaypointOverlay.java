@@ -22,8 +22,8 @@ import java.util.function.Consumer;
  */
 public class AreaWaypointOverlay {
 
-    private static final float PANEL_W = 540f;
-    private static final float PANEL_H = 420f;
+    private static final float PANEL_W = 580f;
+    private static final float PANEL_H = 500f;
 
     private final GlyphLayout layout = new GlyphLayout();
     private final Rectangle panelRect = new Rectangle();
@@ -141,17 +141,26 @@ public class AreaWaypointOverlay {
 
             String capHint = area.getMonsterLevel() >= 60 ? "ilvl 60+ (4P/4S)"
                     : (area.getMonsterLevel() >= 45 ? "ilvl 45+ (3P/3S)" : "ilvl 1-44 (2P/2S)");
-            String rightTag = current ? "CURRENT AREA (Click to Reset)"
-                    : (unlocked ? "TRAVEL  [Monster Lv " + area.getMonsterLevel() + "]" : "LOCKED  (Slay Previous Boss)");
+            String rightTag;
+            if (current) {
+                rightTag = area.isSafeZone() ? "CIDADE ATUAL" : "ÁREA ATUAL (Clique p/ Resetar)";
+            } else if (unlocked) {
+                rightTag = area.isSafeZone() ? "VIAJAR  [ZONA SEGURA]" : "VIAJAR  [Monstros Lv " + area.getMonsterLevel() + "]";
+            } else {
+                rightTag = "BLOQUEADA  (Derrote o Boss Anterior)";
+            }
             small.setColor(current ? new Color(0.42f, 0.98f, 0.74f, 1f)
-                    : (unlocked ? new Color(0.96f, 0.82f, 0.44f, 1f) : new Color(0.84f, 0.36f, 0.34f, 0.9f)));
+                    : (unlocked ? (area.isSafeZone() ? new Color(0.44f, 0.88f, 1f, 1f) : new Color(0.96f, 0.82f, 0.44f, 1f))
+                    : new Color(0.84f, 0.36f, 0.34f, 0.9f)));
             layout.setText(small, rightTag);
             small.draw(batch, rightTag, r.x + r.width - layout.width - 12f, r.y + r.height - 12f);
 
             small.setColor(unlocked ? new Color(0.78f, 0.76f, 0.72f, 0.95f) : new Color(0.46f, 0.44f, 0.42f, 0.80f));
-            small.draw(batch, String.format("Monster Lv %d  |  Boss: %s  |  Loot: %s (x%.2f Qty)",
-                    area.getMonsterLevel(), area.getBossName(), capHint, area.getLootQuantityMultiplier()),
-                    r.x + 14f, r.y + 20f);
+            String infoLine = area.isSafeZone()
+                    ? "Zona Segura  |  NPCs: José (Ferreiro), Amanda (Mística), Cleide (Habilidades)  |  Baú Pessoal (Stash)"
+                    : String.format("Monstros Lv %d  |  Boss: %s  |  Loot: %s (x%.2f Qty)",
+                            area.getMonsterLevel(), area.getBossName(), capHint, area.getLootQuantityMultiplier());
+            small.draw(batch, infoLine, r.x + 14f, r.y + 20f);
         }
 
         small.setColor(0.68f, 0.66f, 0.60f, 0.9f);

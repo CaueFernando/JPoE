@@ -9,7 +9,7 @@
   "preferredClass": "SECRETO",
   "starterForPreferredClass": false,
   "unlockLevel": 5,
-  "npcPrice": 25,
+  "npcPrice": 145,
   "hotkey": "RMB",
   "tags": [
     "ATTACK",
@@ -44,5 +44,19 @@
     "spellBaseDamageMin": 0,
     "spellBaseDamageMax": 0,
     "spellDamageType": "PHYSICAL"
-  }
+  },
+  "allowedWeapons": [
+    "DAGGER",
+    "ONE_HAND_SWORD",
+    "TWO_HAND_SWORD",
+    "AXE",
+    "MACE",
+    "STAFF"
+  ],
+  "allowedWeaponsLabel": "Qualquer arma corpo-a-corpo",
+  "detailedEffects": [
+    "Gira em redemoinho 360 graus avancando 125 unidades ate o cursor",
+    "Desfere 3 pulsos rapidos de 76% de dano fisico (228% total) em raio 128",
+    "Permite atacar enquanto se movimenta contra grandes hordas"
+  ]
 }

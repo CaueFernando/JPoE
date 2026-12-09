@@ -191,15 +191,21 @@ public class EquipmentLoadout {
         return off != null ? off.resolveCategory().name() : "";
     }
 
-    /** Validates whether the currently equipped weapon(s) can execute the given skill. */
+    /** Validates whether the currently equipped weapon(s) can execute the given skill (data-driven via JSON allowedWeapons!). */
     public boolean canUseSkill(SkillType skill) {
         if (skill == null || !skill.isCombatSkill() || skill.isSpell() || skill == SkillType.BASIC_ATTACK) {
             return true;
         }
         Item main = slots.get(EquipmentSlot.MAIN_HAND);
+        if (main == null) return true; // Unarmed melee fallback
+        ItemCategory cat = main.resolveCategory();
+        SkillDefinition def = com.jpoe.service.SkillAndAuraRegistry.getDefaultIfInitialized() != null
+                ? com.jpoe.service.SkillAndAuraRegistry.getDefaultIfInitialized().getSkill(skill) : null;
+        if (def != null && def.getAllowedWeapons() != null && !def.getAllowedWeapons().isEmpty()) {
+            return def.isWeaponCompatible(cat);
+        }
         if (skill.hasTag(SkillTag.MELEE)) {
-            if (main == null) return true; // Unarmed melee fallback
-            return main.resolveCategory().isMeleeWeapon();
+            return cat.isMeleeWeapon();
         }
         return true;
     }

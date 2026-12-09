@@ -96,6 +96,7 @@ public class CharacterSaveService {
         root.put("xp", player.getXp());
         root.put("xpToNextLevel", player.getXpToNextLevel());
         root.put("unspentPassivePoints", player.getUnspentPassivePoints());
+        root.put("gold", player.getGold());
         root.put("currentAreaId", currentAreaId != null ? currentAreaId : "twilight_strand");
         root.put("unlockedAreas", new ArrayList<>(unlockedAreas != null ? unlockedAreas : Set.of("twilight_strand")));
         root.put("allocatedPassives", new ArrayList<>(player.getAllocatedPassives()));
@@ -141,6 +142,16 @@ public class CharacterSaveService {
             gridList.add(entry);
         }
         root.put("inventory", gridList);
+
+        List<Map<String, Object>> stashList = new ArrayList<>();
+        for (InventoryGrid.PlacedItem pi : player.getStashGrid().getItems()) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("col", pi.col());
+            entry.put("row", pi.row());
+            entry.put("item", serializeItem(pi.item()));
+            stashList.add(entry);
+        }
+        root.put("stash", stashList);
 
         DumperOptions opts = new DumperOptions();
         opts.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
@@ -196,6 +207,22 @@ public class CharacterSaveService {
             player.setXp(asInt(root.get("xp"), 0));
             player.setXpToNextLevel(asInt(root.get("xpToNextLevel"), 80));
             player.setUnspentPassivePoints(asInt(root.get("unspentPassivePoints"), 0));
+            player.setGold(asInt(root.get("gold"), 80));
+
+            // Restore 12x8 Stash grid
+            List<Map<String, Object>> stashList = (List<Map<String, Object>>) root.getOrDefault("stash", List.of());
+            for (Map<String, Object> entry : stashList) {
+                int col = asInt(entry.get("col"), 0);
+                int row = asInt(entry.get("row"), 0);
+                Item item = deserializeItem((Map<String, Object>) entry.get("item"));
+                if (item != null) {
+                    if (player.getStashGrid().canPlaceEmpty(col, row, item.getGridWidth(), item.getGridHeight())) {
+                        player.getStashGrid().placeAt(item, col, row);
+                    } else {
+                        player.getStashGrid().autoAdd(item);
+                    }
+                }
+            }
 
             // Restore allocated passives and recompute PassiveTotals
             player.getAllocatedPassives().clear();
@@ -306,6 +333,9 @@ public class CharacterSaveService {
             registerUniqueItemId(eq, seen);
         }
         for (InventoryGrid.PlacedItem pi : player.getInventoryGrid().getItems()) {
+            registerUniqueItemId(pi.item(), seen);
+        }
+        for (InventoryGrid.PlacedItem pi : player.getStashGrid().getItems()) {
             registerUniqueItemId(pi.item(), seen);
         }
     }

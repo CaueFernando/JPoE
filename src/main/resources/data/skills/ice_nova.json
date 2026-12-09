@@ -9,7 +9,7 @@
   "preferredClass": "MACUMBEIRA",
   "starterForPreferredClass": false,
   "unlockLevel": 2,
-  "npcPrice": 15,
+  "npcPrice": 65,
   "hotkey": "W",
   "tags": [
     "SPELL",
@@ -41,5 +41,14 @@
     "spellBaseDamageMin": 20,
     "spellBaseDamageMax": 34,
     "spellDamageType": "COLD"
-  }
+  },
+  "allowedWeapons": [
+    "ANY"
+  ],
+  "allowedWeaponsLabel": "Qualquer arma (ideal: Varinha / Cajado)",
+  "detailedEffects": [
+    "Explosao radial de cristais de Gelo 360 graus (raio 195)",
+    "Causa 20-34 de dano base de Gelo + 4% de Chance de Critico",
+    "Aplica Lentidao forte (Chill) de 3.8s em todos ao redor"
+  ]
 }

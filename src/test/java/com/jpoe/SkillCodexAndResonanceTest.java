@@ -360,4 +360,43 @@ class SkillCodexAndResonanceTest {
         var doubleStrikeStats = combatService.computeSkillStats(secreto, SkillType.DOUBLE_STRIKE);
         assertTrue(doubleStrikeStats.estimatedDps() > 0f, "Double Strike must compute positive multi-hit DPS");
     }
+
+    @Test
+    void act1TownSafeZoneSkillWeaponRulesGoldAndStashPersistCleanly(@TempDir Path tempDir) throws Exception {
+        // 1. Verify Act 1 Town ("Vila do Ednaldo") safe zone & progression wiring
+        var town = progressionService.getArea("act1_town");
+        assertNotNull(town, "act1_town must exist in data/areas.yml");
+        assertTrue(town.isSafeZone(), "Vila do Ednaldo must be a safeZone");
+        assertEquals("act1_town", progressionService.getArea("twilight_strand").getNextAreaId());
+
+        // 2. Verify JSON weapon compatibility & detailed effects across all 21 skills
+        for (var def : skillRegistry.getAllSkills()) {
+            assertFalse(def.getAllowedWeapons().isEmpty(), "Skill missing allowedWeapons: " + def.getId());
+            assertFalse(def.getDetailedEffects().isEmpty(), "Skill missing detailedEffects: " + def.getId());
+            assertTrue(def.getNpcPrice() > 0, "Skill must have positive Gold npcPrice: " + def.getId());
+        }
+        assertTrue(skillRegistry.getSkill(SkillType.BONESHATTER).isWeaponCompatible(ItemCategory.ONE_HAND_MACE));
+        assertFalse(skillRegistry.getSkill(SkillType.BONESHATTER).isWeaponCompatible(ItemCategory.WAND));
+        assertTrue(skillRegistry.getSkill(SkillType.DOUBLE_STRIKE).isWeaponCompatible(ItemCategory.DAGGER));
+        assertFalse(skillRegistry.getSkill(SkillType.DOUBLE_STRIKE).isWeaponCompatible(ItemCategory.ONE_HAND_MACE));
+        assertTrue(skillRegistry.getSkill(SkillType.FIREBOLT).isWeaponCompatible(ItemCategory.WAND));
+        assertTrue(skillRegistry.getSkill(SkillType.FIREBOLT).isWeaponCompatible(ItemCategory.ONE_HAND_MACE));
+
+        // 3. Verify Gold + 12x8 Stash Grid + Portal Scroll persistence
+        Player player = new Player(balance, lootService.createStarterWeaponForClass(CharacterClass.PEDREIRO), 0f, 0f, CharacterClass.PEDREIRO);
+        player.addGold(250);
+        Item portal = lootService.createPortalScroll();
+        assertEquals("scroll_portal", portal.getIconKey());
+        assertTrue(player.getStashGrid().autoAdd(portal));
+        Item corr = lootService.createCorruptionStone();
+        assertEquals("orb_corruption", corr.getIconKey());
+        assertTrue(player.getStashGrid().autoAdd(corr));
+
+        saveService.saveCharacterToDir(tempDir, "town_hero", "ZePedreiro", CharacterClass.PEDREIRO,
+                "act1_town", Set.of("twilight_strand", "act1_town"), player);
+        var loaded = saveService.loadCharacterFromDir(tempDir, "town_hero").orElseThrow();
+        assertEquals("act1_town", loaded.currentAreaId());
+        assertEquals(player.getGold(), loaded.player().getGold());
+        assertEquals(2, loaded.player().getStashGrid().getItems().size(), "Stash items must persist cleanly");
+    }
 }

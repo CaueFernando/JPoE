@@ -9,7 +9,7 @@
   "preferredClass": "MACUMBEIRA",
   "starterForPreferredClass": false,
   "unlockLevel": 3,
-  "npcPrice": 18,
+  "npcPrice": 85,
   "hotkey": "E",
   "tags": [
     "SPELL",
@@ -41,5 +41,14 @@
     "spellBaseDamageMin": 14,
     "spellBaseDamageMax": 44,
     "spellDamageType": "LIGHTNING"
-  }
+  },
+  "allowedWeapons": [
+    "ANY"
+  ],
+  "allowedWeaponsLabel": "Qualquer arma (ideal: Varinha / Cajado)",
+  "detailedEffects": [
+    "Anel eletrico 360 graus de longo alcance (raio 215)",
+    "Causa 14-44 de dano base de Raio (+30% de dano na borda externa!)",
+    "Atordoa inimigos atingidos por 0.25s + 5% de Chance de Critico"
+  ]
 }

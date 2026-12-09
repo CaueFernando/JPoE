@@ -222,3 +222,21 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
 - **3D Showcase Framing (`TitleScreen.java`):**
   - Lowered the 3D Idle preview character onto the dark beach sand (`translateY = -0.22f`, camera `y = 1.15f -> 0.88f`) and raised the character nameplate cleanly above the head.
 - **Tests:** 31/31 passing (JAR repackage locked while user's game window is open — close game window & run `mvn -o package` to refresh `TitleScreen` position).
+
+
+### 2026-12-09 — Act 1 Town (Vila do Ednaldo), 3D Animated NPCs & Stash, Gold Economy, 7 Currency Icons & Torchlight-Style Skill Codex
+- **3D Textured Animated NPCs & Stash (`models/npcs/` + `models/props/` + `ModelRegistry3D.java`):**
+  - Baked `npc_jose.glb` (**José — Ferreiro**), `npc_amanda.glb` (**Amanda — Vendedora Mística**), and `npc_cleide.glb` (**Cleide — Sábia das Habilidades**) via Blender 5.3 from Mixamo rigged FBX + textured GLB pairs (with horizontal root motion locked at `0.00cm`), plus normalized `stash.glb` (**Baú Pessoal**) grounded at `Y=0`.
+- **Act 1 Safe Zone (`Vila do Ednaldo`) & Progression (`areas.yml`, `AreaDefinition`, `ProgressionService`, `TwilightStrand3DScreen`, `AreaWaypointOverlay`):**
+  - Added `act1_town` (`safeZone: true`, `nextAreaId: the_coast`) reached through the Iron Gate after defeating Hillock on *The Twilight Strand*, via `[M]` Waypoint, or via `[T]` quick Town Portal / `Scroll of Portal`.
+  - Entering Town disables offensive combat, refills Life/Mana/ES/Flasks to 100%, renders the 3 animated NPCs, 3D Stash, and Blue Waypoint with floating nameplates and walk-to-interact.
+- **Town Vendors, Persistent Stash & Gold Economy (`TownVendorOverlay`, `StashOverlay`, `Player`, `CharacterSaveService`, `LootService`):**
+  - Added Gold currency (starter `80g`, dropped by all defeated enemies, persisted in `saves/*.yml`) and persistent `12x8` personal Stash grid (`StashOverlay`) synced side-by-side with `[I]` Inventory.
+  - Built `TownVendorOverlay` for **José** (rolling gear stock + 15g stock refresh + Buy/Sell) and **Amanda** (Currency Orbs, `Scroll of Portal`, `Corruption Stone`, Essence Stones + Buy/Sell), and wired **Cleide** to open the Skill Trainer tab with Gold pricing.
+- **7 New Currency & Scroll Icons (`GameAssets.java` + `assets/textures/icons/`):**
+  - Sliced and wired `icon_orb_chaos.png`, `icon_orb_alch.png`, `icon_orb_alt.png`, `icon_orb_divine.png`, `icon_scroll.png`, `icon_scroll_portal.png`, and `icon_orb_corruption.png`.
+- **Torchlight: Infinite-Style Skill Codex & Enriched 21 Skill JSONs (`data/skills/*.json`, `SkillDefinition`, `EquipmentLoadout`, `SkillCodexOverlay`):**
+  - Enriched all 21 skill JSONs with explicit `allowedWeapons`, `allowedWeaponsLabel`, 3 Portuguese `detailedEffects` bullets, and Gold `npcPrice` (`25g–145g`), enforced in `EquipmentLoadout.canUseSkill(...)`.
+  - Redesigned `[K]` `SkillCodexOverlay` with left-side visual Active Skill Chains (56×56 icon + 5 connected support nodes + weapon compatibility alerts) and right-side full detail card (weapon rules, live DPS/Mana/CD/Crit/AoE, Portuguese effect bullets, Focus slots, and Cleide Gold shop).
+- **Tests:** Added `act1TownSafeZoneSkillWeaponRulesGoldAndStashPersistCleanly` in `SkillCodexAndResonanceTest`; `mvn -o package` -> **BUILD SUCCESS**, **32/32 passing**.
+- **Manual Validation Needed:** Visual verification in-game of *Vila do Ednaldo* layout (3D NPCs José/Amanda/Cleide + Stash scale & facing), `TownVendorOverlay`, `StashOverlay`, `[M]` Waypoint 5-area layout, and the redesigned Torchlight-style `[K]` Skill Codex.

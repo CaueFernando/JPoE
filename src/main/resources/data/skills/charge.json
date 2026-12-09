@@ -9,7 +9,7 @@
   "preferredClass": "PEDREIRO",
   "starterForPreferredClass": true,
   "unlockLevel": 1,
-  "npcPrice": 12,
+  "npcPrice": 45,
   "hotkey": "Q",
   "tags": [
     "ATTACK",
@@ -43,5 +43,19 @@
     "spellBaseDamageMin": 0,
     "spellBaseDamageMax": 0,
     "spellDamageType": "PHYSICAL"
-  }
+  },
+  "allowedWeapons": [
+    "MACE",
+    "AXE",
+    "ONE_HAND_SWORD",
+    "TWO_HAND_SWORD",
+    "DAGGER",
+    "STAFF"
+  ],
+  "allowedWeaponsLabel": "Qualquer arma corpo-a-corpo",
+  "detailedEffects": [
+    "Investida furiosa de 255 unidades na direcao do cursor",
+    "Atropela todos os inimigos no trajeto com 145% de dano fisico",
+    "Empurrao massivo (210) e Atordoamento por 0.55s"
+  ]
 }

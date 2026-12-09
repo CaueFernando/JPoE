@@ -47,6 +47,8 @@ import com.jpoe.game.ui.InventoryOverlay;
 import com.jpoe.game.ui.PassiveTreeOverlay;
 import com.jpoe.game.ui.PoeHudRenderer;
 import com.jpoe.game.ui.SkillCodexOverlay;
+import com.jpoe.game.ui.StashOverlay;
+import com.jpoe.game.ui.TownVendorOverlay;
 import com.jpoe.game.world.MapProp;
 import com.jpoe.game.world.TwilightStrandMap;
 import com.jpoe.service.AreaService;
@@ -191,7 +193,24 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private final PassiveTreeOverlay passiveTreeOverlay = new PassiveTreeOverlay();
     private final AreaWaypointOverlay waypointOverlay = new AreaWaypointOverlay();
     private final SkillCodexOverlay skillCodexOverlay = new SkillCodexOverlay();
+    private final TownVendorOverlay townVendorOverlay = new TownVendorOverlay();
+    private final StashOverlay stashOverlay = new StashOverlay();
     private final GlyphLayout layout = new GlyphLayout();
+
+    // Act 1 Town (Vila do Ednaldo) 3D NPCs, Stash & Waypoint state
+    private enum TownInteractKind { JOSE, AMANDA, CLEIDE, STASH, WAYPOINT }
+    private static class TownNpcInstance {
+        TownInteractKind kind;
+        String displayTitle;
+        float x, y, yawDeg;
+        EntityActor3D actor;
+        Scene propScene;
+    }
+    private final List<TownNpcInstance> townEntities = new ArrayList<>();
+    private TownNpcInstance pendingTownInteract;
+    private boolean inSafeTown = false;
+    private boolean townVendorOpen = false;
+    private boolean stashOpen = false;
 
     // Gameplay state
     private final TwilightStrandMap map = new TwilightStrandMap();
@@ -451,43 +470,68 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             player.getInventoryGrid().autoAdd(game.getLootService().createCurrency("Chromatic Orb", "Re-rolls socket colours on empty Gear"));
             player.getInventoryGrid().autoAdd(game.getLootService().createCurrency("Orb of Fusing", "Links all sockets on Gear"));
             player.getInventoryGrid().autoAdd(game.getLootService().createCorruptionStone());
+            player.getInventoryGrid().autoAdd(game.getLootService().createPortalScroll());
         }
         String classModelKey = player.getCharacterClass() != null ? player.getCharacterClass().getModelKey() : "marauder";
         ModelRegistry3D.ModelEntry heroModelEntry = models.get(classModelKey);
         playerActor = new EntityActor3D(heroModelEntry != null ? heroModelEntry : models.get("marauder"));
         sceneManager.addScene(playerActor.getScene());
 
+        // Clear previous town NPCs/props before populating current area
+        clearTownEntities();
+        pendingTownInteract = null;
+        townVendorOpen = false;
+        stashOpen = false;
+
         if (map.getShipwreckChest() != null) map.getShipwreckChest().setOpened(false);
         gateOpenAnim = 0f;
         chestOpenAnim = 0f;
 
-        spawnGroundLoot(game.getLootService().createStarterBeachWeapon(), 325f, 495f, false);
+        AreaDefinition curAreaCheck = areaService.getCurrentArea();
+        inSafeTown = curAreaCheck != null && curAreaCheck.isSafeZone();
+        if (inSafeTown) {
+            // Vila do Ednaldo (Act 1 Safe Town): 100% refill + 3 animated 3D NPCs + 3D Stash + Blue Waypoint!
+            player.setX(620f);
+            player.setY(360f);
+            player.setMoveTargetX(620f);
+            player.setMoveTargetY(360f);
+            player.setHasMoveTarget(false);
+            player.setLife(player.getMaxLife());
+            player.setMana(player.getAvailableMaxMana());
+            player.setEnergyShield(player.getMaxEnergyShield());
+            player.setLifeFlaskCharges(balance.getFlasks().getLifeMaxCharges());
+            player.setManaFlaskCharges(balance.getFlasks().getManaMaxCharges());
+            hillock = null;
+            spawnAct1TownCamp();
+        } else {
+            spawnGroundLoot(game.getLootService().createStarterBeachWeapon(), 325f, 495f, false);
 
-        Enemy firstZombie = spawnEnemy(EnemyType.HUNGRY_CORPSE, 445f, 465f, MonsterRarity.NORMAL);
-        firstZombie.setGuaranteedCleaveGem(true);
+            Enemy firstZombie = spawnEnemy(EnemyType.HUNGRY_CORPSE, 445f, 465f, MonsterRarity.NORMAL);
+            firstZombie.setGuaranteedCleaveGem(true);
 
-        spawnEnemy(EnemyType.HUNGRY_CORPSE, 840f, 490f);
-        spawnEnemy(EnemyType.HUNGRY_CORPSE, 920f, 545f);
-        spawnEnemy(EnemyType.HUNGRY_CORPSE, 1020f, 430f, MonsterRarity.MAGIC);
+            spawnEnemy(EnemyType.HUNGRY_CORPSE, 840f, 490f);
+            spawnEnemy(EnemyType.HUNGRY_CORPSE, 920f, 545f);
+            spawnEnemy(EnemyType.HUNGRY_CORPSE, 1020f, 430f, MonsterRarity.MAGIC);
 
-        spawnEnemy(EnemyType.SAND_SPITTER, 1340f, 610f);
-        spawnEnemy(EnemyType.HUNGRY_CORPSE, 1380f, 470f);
-        spawnEnemy(EnemyType.HUNGRY_CORPSE, 1470f, 520f);
+            spawnEnemy(EnemyType.SAND_SPITTER, 1340f, 610f);
+            spawnEnemy(EnemyType.HUNGRY_CORPSE, 1380f, 470f);
+            spawnEnemy(EnemyType.HUNGRY_CORPSE, 1470f, 520f);
 
-        spawnEnemy(EnemyType.HUNGRY_CORPSE, 1770f, 490f, MonsterRarity.MAGIC);
-        spawnEnemy(EnemyType.SAND_SPITTER, 1860f, 585f);
+            spawnEnemy(EnemyType.HUNGRY_CORPSE, 1770f, 490f, MonsterRarity.MAGIC);
+            spawnEnemy(EnemyType.SAND_SPITTER, 1860f, 585f);
 
-        spawnEnemy(EnemyType.HUNGRY_CORPSE, 2240f, 460f);
-        spawnEnemy(EnemyType.HUNGRY_CORPSE, 2320f, 540f, MonsterRarity.RARE);
-        spawnEnemy(EnemyType.SAND_SPITTER, 2420f, 420f);
-        spawnEnemy(EnemyType.SAND_SPITTER, 2480f, 650f);
+            spawnEnemy(EnemyType.HUNGRY_CORPSE, 2240f, 460f);
+            spawnEnemy(EnemyType.HUNGRY_CORPSE, 2320f, 540f, MonsterRarity.RARE);
+            spawnEnemy(EnemyType.SAND_SPITTER, 2420f, 420f);
+            spawnEnemy(EnemyType.SAND_SPITTER, 2480f, 650f);
 
-        spawnEnemy(EnemyType.HUNGRY_CORPSE, 2940f, 495f);
-        spawnEnemy(EnemyType.HUNGRY_CORPSE, 3020f, 590f);
-        spawnEnemy(EnemyType.HUNGRY_CORPSE, 3070f, 455f);
-        spawnEnemy(EnemyType.SAND_SPITTER, 3180f, 550f);
+            spawnEnemy(EnemyType.HUNGRY_CORPSE, 2940f, 495f);
+            spawnEnemy(EnemyType.HUNGRY_CORPSE, 3020f, 590f);
+            spawnEnemy(EnemyType.HUNGRY_CORPSE, 3070f, 455f);
+            spawnEnemy(EnemyType.SAND_SPITTER, 3180f, 550f);
 
-        hillock = spawnEnemy(EnemyType.HILLOCK, 3860f, 555f, MonsterRarity.UNIQUE_BOSS);
+            hillock = spawnEnemy(EnemyType.HILLOCK, 3860f, 555f, MonsterRarity.UNIQUE_BOSS);
+        }
 
         hoveredEnemy = null;
         attackTarget = null;
@@ -516,9 +560,119 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 ? ("  [" + game.getConnectedLanBanner() + "]")
                 : "";
         String areaBanner = curArea != null
-                ? (curArea.getName().toUpperCase() + "  (LV " + curArea.getMonsterLevel() + ")  —  BOSS: " + curArea.getBossName().toUpperCase() + lanSuffix)
+                ? (curArea.isSafeZone()
+                    ? (curArea.getName().toUpperCase() + "  —  ZONA SEGURA (JOSE • AMANDA • CLEIDE • BAU)" + lanSuffix)
+                    : (curArea.getName().toUpperCase() + "  (LV " + curArea.getMonsterLevel() + ")  —  BOSS: " + curArea.getBossName().toUpperCase() + lanSuffix))
                 : ("3D TWILIGHT STRAND" + lanSuffix);
-        showBanner(areaBanner, 4.6f);
+        showBanner(areaBanner, 4.8f);
+    }
+
+    private void clearTownEntities() {
+        for (TownNpcInstance inst : townEntities) {
+            if (inst.actor != null) sceneManager.removeScene(inst.actor.getScene());
+            if (inst.propScene != null) sceneManager.removeScene(inst.propScene);
+        }
+        townEntities.clear();
+    }
+
+    private void spawnAct1TownCamp() {
+        // 1. José — Ferreiro (Left of campfire)
+        spawnTownNpc(TownInteractKind.JOSE, "Jose — Ferreiro", "npc_jose", 485f, 535f, 138f);
+        // 2. Cleide — Sábia das Habilidades (Center-North)
+        spawnTownNpc(TownInteractKind.CLEIDE, "Cleide — Sabia das Habilidades", "npc_cleide", 630f, 595f, 180f);
+        // 3. Amanda — Vendedora Mística (Right of campfire)
+        spawnTownNpc(TownInteractKind.AMANDA, "Amanda — Vendedora Mistica", "npc_amanda", 775f, 535f, 222f);
+
+        // 4. 3D Personal Stash Chest (stash.glb)
+        ModelRegistry3D.ModelEntry stashEntry = models.get("stash");
+        if (stashEntry != null) {
+            TownNpcInstance st = new TownNpcInstance();
+            st.kind = TownInteractKind.STASH;
+            st.displayTitle = "Bau Pessoal (Stash)";
+            st.x = 435f;
+            st.y = 405f;
+            st.propScene = stashEntry.createScene();
+            st.propScene.modelInstance.transform.idt()
+                    .translate(st.x * S, stashEntry.normOffsetY(), -st.y * S)
+                    .rotate(Vector3.Y, 35f)
+                    .scale(stashEntry.normScale(), stashEntry.normScale(), stashEntry.normScale());
+            sceneManager.addScene(st.propScene);
+            townEntities.add(st);
+        }
+
+        // 5. Glowing Blue Town Waypoint Portal (travel to any unlocked area!)
+        TownNpcInstance wp = new TownNpcInstance();
+        wp.kind = TownInteractKind.WAYPOINT;
+        wp.displayTitle = "Waypoint — Viajar [M]";
+        wp.x = 800f;
+        wp.y = 405f;
+        wp.propScene = new Scene(models.getRingBlueModel());
+        wp.propScene.modelInstance.transform.idt()
+                .translate(wp.x * S, 0.08f, -wp.y * S)
+                .scale(1.65f, 1f, 1.65f);
+        sceneManager.addScene(wp.propScene);
+        townEntities.add(wp);
+    }
+
+    private void spawnTownNpc(TownInteractKind kind, String title, String modelKey, float x, float y, float yawDeg) {
+        ModelRegistry3D.ModelEntry entry = models.get(modelKey);
+        if (entry == null) return;
+        TownNpcInstance inst = new TownNpcInstance();
+        inst.kind = kind;
+        inst.displayTitle = title;
+        inst.x = x;
+        inst.y = y;
+        inst.yawDeg = yawDeg;
+        inst.actor = new EntityActor3D(entry);
+        inst.actor.updateTransformAndPose(x, y, 0f,
+                MathUtils.sinDeg(yawDeg), -MathUtils.cosDeg(yawDeg),
+                false, 0f, 0f, 0f, null, 1f, false, 0, false, true, 0.016f);
+        sceneManager.addScene(inst.actor.getScene());
+        townEntities.add(inst);
+    }
+
+    private TownNpcInstance findTownInteractUnderCursor(float wx, float wy) {
+        if (!inSafeTown) return null;
+        TownNpcInstance best = null;
+        float bestD = 72f;
+        for (TownNpcInstance inst : townEntities) {
+            float d = dist(wx, wy, inst.x, inst.y);
+            if (d < bestD) {
+                bestD = d;
+                best = inst;
+            }
+        }
+        return best;
+    }
+
+    private void openTownInteraction(TownNpcInstance inst) {
+        if (inst == null) return;
+        passiveTreeOpen = false;
+        characterSheetOpen = false;
+        waypointOpen = false;
+        skillCodexOpen = false;
+        townVendorOpen = false;
+        stashOpen = false;
+        switch (inst.kind) {
+            case JOSE -> {
+                townVendorOverlay.open(TownVendorOverlay.VendorKind.JOSE_BLACKSMITH, player, game.getLootService());
+                townVendorOpen = true;
+            }
+            case AMANDA -> {
+                townVendorOverlay.open(TownVendorOverlay.VendorKind.AMANDA_MYSTIC, player, game.getLootService());
+                townVendorOpen = true;
+            }
+            case CLEIDE -> {
+                skillCodexOverlay.openTrainerTab();
+                skillCodexOpen = true;
+            }
+            case STASH -> {
+                stashOpen = true;
+                inventoryOpen = true;
+            }
+            case WAYPOINT -> waypointOpen = true;
+        }
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getGemSocket(), 0.55f);
     }
 
     private Enemy spawnEnemy(EnemyType type, float x, float y) {
@@ -649,6 +803,8 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private void handleGlobalHotkeys() {
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
             if (hudRenderer.isSkillPickerOpen()) hudRenderer.closeSkillPicker();
+            else if (townVendorOpen) townVendorOpen = false;
+            else if (stashOpen) stashOpen = false;
             else if (skillCodexOpen) skillCodexOpen = false;
             else if (waypointOpen) waypointOpen = false;
             else if (passiveTreeOpen) passiveTreeOpen = false;
@@ -713,6 +869,20 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 waypointOpen = false;
             }
         }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.T) && !paused && !victory && player.isAlive()) {
+            // Town Portal shortcut [T] -> Vila do Ednaldo (Act 1 Town)!
+            AreaDefinition town = progressionService.getArea("act1_town");
+            if (town != null) {
+                if (!inSafeTown) {
+                    game.getAssets().getSounds().play(game.getAssets().getSounds().getLevelUp(), 0.55f);
+                    travelToArea(town);
+                } else {
+                    AreaDefinition beach = progressionService.getArea("twilight_strand");
+                    if (beach != null) travelToArea(beach);
+                }
+                return;
+            }
+        }
         if (Gdx.input.isKeyJustPressed(Input.Keys.F5) && player != null && player.isAlive()) {
             if (game.saveActiveCharacter(player, areaService.getCurrentAreaId())) {
                 showBanner("CHARACTER SAVED  (" + game.getActiveCharacterName() + " Lv " + player.getLevel() + ")", 2.4f);
@@ -754,7 +924,10 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
         boolean mouseOverInv = inventoryOpen && (inventoryOverlay.isPointInside(mouseScreenX, mouseScreenY) || inventoryOverlay.isHoldingItem());
         boolean mouseOverChar = characterSheetOpen && characterSheetOverlay.isPointInside(mouseScreenX, mouseScreenY);
-        boolean mouseBlockedByUi = mouseOverInv || mouseOverChar || hudRenderer.isSkillPickerOpen();
+        boolean mouseOverVendor = townVendorOpen && townVendorOverlay.isPointInside(mouseScreenX, mouseScreenY);
+        boolean mouseOverStash = stashOpen && stashOverlay.isPointInside(mouseScreenX, mouseScreenY);
+        boolean mouseBlockedByUi = mouseOverInv || mouseOverChar || mouseOverVendor || mouseOverStash
+                || skillCodexOpen || waypointOpen || passiveTreeOpen || hudRenderer.isSkillPickerOpen();
 
         if (inventoryOpen && Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) {
             if (inventoryOverlay.handleRightClick(mouseScreenX, mouseScreenY, player, game.getAssets())) {
@@ -813,6 +986,14 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 if (inventoryOpen) passiveTreeOpen = false;
             } else if (hudRenderer.handleHudSkillClick(mouseScreenX, mouseScreenY, player, game.getAssets())) {
                 // Handled by 6-slot assignable skill bar or skill picker popup!
+            } else if (townVendorOpen && townVendorOverlay.handleLeftClick(mouseScreenX, mouseScreenY, player, game.getLootService(), game.getAssets())) {
+                if (townVendorOverlay.consumeCloseRequested()) {
+                    townVendorOpen = false;
+                }
+            } else if (stashOpen && stashOverlay.handleClick(mouseScreenX, mouseScreenY, player, game.getAssets())) {
+                if (stashOverlay.consumeCloseRequested()) {
+                    stashOpen = false;
+                }
             } else if (skillCodexOpen && skillCodexOverlay.handleLeftClick(mouseScreenX, mouseScreenY, player, game.getAssets())) {
                 if (skillCodexOverlay.consumeCloseRequested()) {
                     skillCodexOpen = false;
@@ -836,7 +1017,17 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             } else {
                 boolean shiftHeld = Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT);
                 GroundLoot clickedLoot = findLootUnderScreenCursor(mouseScreenX, mouseScreenY);
-                if (clickedLoot != null && !shiftHeld) {
+                TownNpcInstance clickedNpc = findTownInteractUnderCursor(mouseWorldX, mouseWorldY);
+                if (clickedNpc != null && !shiftHeld) {
+                    pendingTownInteract = clickedNpc;
+                    pendingChestInteract = false;
+                    pendingGateInteract = false;
+                    targetLoot = null;
+                    attackTarget = null;
+                    player.setMoveTargetX(clickedNpc.x);
+                    player.setMoveTargetY(clickedNpc.y - 42f);
+                    player.setHasMoveTarget(true);
+                } else if (clickedLoot != null && !shiftHeld) {
                     targetLoot = clickedLoot;
                     attackTarget = null;
                     pendingChestInteract = false;
@@ -981,10 +1172,43 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             }
         }
 
+        if (pendingTownInteract != null && inSafeTown) {
+            if (dist(player.getX(), player.getY(), pendingTownInteract.x, pendingTownInteract.y) <= 115f) {
+                player.setHasMoveTarget(false);
+                TownNpcInstance target = pendingTownInteract;
+                pendingTownInteract = null;
+                openTownInteraction(target);
+            }
+        }
+        // Animate 3D Idle NPCs in Vila do Ednaldo!
+        if (inSafeTown) {
+            for (TownNpcInstance inst : townEntities) {
+                if (inst.actor != null) {
+                    inst.actor.updateTransformAndPose(inst.x, inst.y, 0f,
+                            MathUtils.sinDeg(inst.yawDeg), -MathUtils.cosDeg(inst.yawDeg),
+                            false, 0f, 0f, 0f, null, 1f, false, 0, false, true, dt);
+                }
+            }
+        }
+
         if (pendingGateInteract && gateUnlocked) {
             MapProp gate = map.getIronGate();
             if (dist(player.getX(), player.getY(), gate.getX(), gate.getY()) <= 165f) {
-                triggerVictory();
+                // Transition straight into Vila do Ednaldo (Act 1 Town) & unlock The Stormy Coast!
+                pendingGateInteract = false;
+                game.getActiveUnlockedAreas().add("act1_town");
+                game.getActiveUnlockedAreas().add("the_coast");
+                if (!runRecorded) {
+                    runRecorded = true;
+                    game.getRunHistoryService().recordRun(RunRecord.of(true, runDuration, kills, player.getLevel(), totalDamageDealt));
+                }
+                AreaDefinition act1Town = progressionService.getArea("act1_town");
+                if (act1Town != null) {
+                    game.getAssets().getSounds().play(game.getAssets().getSounds().getLevelUp(), 0.7f);
+                    travelToArea(act1Town);
+                } else {
+                    triggerVictory();
+                }
                 return;
             }
         }
@@ -1048,6 +1272,9 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
     private void tryCastSkill(SkillType skill, float aimX, float aimY, Enemy target) {
         if (skill == null || !skill.isCombatSkill()) return;
+        if (inSafeTown && !skill.isMobility()) {
+            return; // Safe Zone: offensive combat skills disabled inside Vila do Ednaldo!
+        }
         switch (skill) {
             case CLEAVE -> tryUseCleave(aimX, aimY);
             case REAVE -> tryUseMeleeArcSkill(SkillType.REAVE, aimX, aimY);
@@ -2106,6 +2333,11 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private void onEnemyKilled(Enemy enemy) {
         kills++;
         player.addFlaskCharges(balance.getFlasks().getChargesOnNormalKill());
+        int goldDrop = enemy.isBoss() ? 120
+                : (enemy.getRarity() == MonsterRarity.RARE ? 36
+                : (enemy.getRarity() == MonsterRarity.MAGIC ? 22 : MathUtils.random(8, 16)));
+        player.addGold(goldDrop);
+        spawnFloatingText3D(enemy.getX(), enemy.getY(), 2.3f, "+" + goldDrop + " Ouro", new Color(1.0f, 0.88f, 0.34f, 1f), 0.92f);
         EntityActor3D actor = enemyActors.get(enemy);
         if (actor != null) {
             if (actor.hasDeathAnimation()) {
@@ -3174,6 +3406,12 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         if (skillCodexOpen) {
             skillCodexOverlay.render(hudBatch, assets, player, game.getCombatService(), mouseScreenX, mouseScreenY);
         }
+        if (townVendorOpen) {
+            townVendorOverlay.render(hudBatch, assets, player, game.getLootService(), mouseScreenX, mouseScreenY);
+        }
+        if (stashOpen) {
+            stashOverlay.render(hudBatch, assets, player, mouseScreenX, mouseScreenY);
+        }
 
         if (victory) {
             renderOverlayDialog(hudBatch, assets, sw, sh, "LIONEYE'S WATCH REACHED",
@@ -3207,11 +3445,30 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             }
         }
         MapProp gate = map.getIronGate();
+        if (inSafeTown) {
+            for (TownNpcInstance inst : townEntities) {
+                float heightM = inst.actor != null ? 2.45f : 1.75f;
+                tmpProj.set(inst.x * S, heightM, -inst.y * S);
+                cam3d.project(tmpProj);
+                if (tmpProj.z < 1f) {
+                    Color badgeCol = switch (inst.kind) {
+                        case JOSE -> new Color(1.0f, 0.78f, 0.38f, 1f);
+                        case AMANDA -> new Color(0.86f, 0.56f, 1.0f, 1f);
+                        case CLEIDE -> new Color(0.46f, 0.96f, 0.80f, 1f);
+                        case STASH -> new Color(1.0f, 0.88f, 0.42f, 1f);
+                        case WAYPOINT -> new Color(0.42f, 0.82f, 1.0f, 1f);
+                    };
+                    drawWorldBadge(batch, assets, small, inst.displayTitle + " [Clique]", tmpProj.x, tmpProj.y, badgeCol);
+                }
+            }
+            return;
+        }
+
         if (gate != null && dist(player.getX(), player.getY(), gate.getX(), gate.getY()) < 680f) {
             tmpProj.set(gate.getX() * S, 6.2f, -gate.getY() * S);
             cam3d.project(tmpProj);
             if (tmpProj.z < 1f) {
-                String txt = gateUnlocked ? "Enter Lioneye's Watch [Click]" : "Lioneye's Watch (Locked — Slay Hillock)";
+                String txt = gateUnlocked ? "Entrar na Vila do Ednaldo [Clique]" : "Vila do Ednaldo (Trancado — Derrote Hillock)";
                 Color c = gateUnlocked ? new Color(1f, 0.88f, 0.36f, 1f) : new Color(0.76f, 0.72f, 0.68f, 0.9f);
                 drawWorldBadge(batch, assets, small, txt, tmpProj.x, tmpProj.y, c);
             }

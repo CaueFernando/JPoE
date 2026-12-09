@@ -10,7 +10,19 @@ areas:
     rareChance: 0.06
     lootQuantityMultiplier: 1.0
     bossName: "Hillock, The Blacksmith"
+    nextAreaId: act1_town
+    safeZone: false
+
+  - id: act1_town
+    name: "Vila do Ednaldo (Ato 1)"
+    act: 1
+    monsterLevel: 0
+    magicChance: 0.0
+    rareChance: 0.0
+    lootQuantityMultiplier: 1.0
+    bossName: ""
     nextAreaId: the_coast
+    safeZone: true
 
   - id: the_coast
     name: "The Stormy Coast"
@@ -21,6 +33,7 @@ areas:
     lootQuantityMultiplier: 1.25
     bossName: "Fire Fury"
     nextAreaId: caverns_of_wrath
+    safeZone: false
 
   - id: caverns_of_wrath
     name: "Caverns of Wrath"
@@ -31,6 +44,7 @@ areas:
     lootQuantityMultiplier: 1.55
     bossName: "Merveil, The Siren"
     nextAreaId: cathedral_sanctum
+    safeZone: false
 
   - id: cathedral_sanctum
     name: "Cathedral Sanctum (Endgame)"
@@ -41,3 +55,4 @@ areas:
     lootQuantityMultiplier: 2.0
     bossName: "Dominus, Ascendant"
     nextAreaId: ""
+    safeZone: false

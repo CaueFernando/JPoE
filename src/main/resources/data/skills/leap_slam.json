@@ -9,7 +9,7 @@
   "preferredClass": "PEDREIRO",
   "starterForPreferredClass": false,
   "unlockLevel": 3,
-  "npcPrice": 18,
+  "npcPrice": 80,
   "hotkey": "Q",
   "tags": [
     "ATTACK",
@@ -43,5 +43,18 @@
     "spellBaseDamageMin": 0,
     "spellBaseDamageMax": 0,
     "spellDamageType": "PHYSICAL"
-  }
+  },
+  "allowedWeapons": [
+    "MACE",
+    "AXE",
+    "ONE_HAND_SWORD",
+    "TWO_HAND_SWORD",
+    "STAFF"
+  ],
+  "allowedWeaponsLabel": "Clavas, Machados, Espadas ou Cajados",
+  "detailedEffects": [
+    "Salta ate 320 unidades sobre obstaculos e esmaga o chao",
+    "Causa 195% do dano da arma em area de 115 ao aterrissar",
+    "Atordoa inimigos proximos (0.45s) — otimo para mobilidade"
+  ]
 }

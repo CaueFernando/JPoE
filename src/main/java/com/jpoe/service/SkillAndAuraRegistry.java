@@ -142,6 +142,9 @@ public class SkillAndAuraRegistry {
                     .spellBaseDamageMax(asFloat(b.get("spellBaseDamageMax"), 0f))
                     .spellDamageType(String.valueOf(b.getOrDefault("spellDamageType", "PHYSICAL")))
                     .tags(parseTags((List<String>) s.get("tags")))
+                    .allowedWeapons(parseStringList((List<String>) s.get("allowedWeapons")))
+                    .allowedWeaponsLabel(String.valueOf(s.getOrDefault("allowedWeaponsLabel", "Qualquer arma")))
+                    .detailedEffects(parseStringList((List<String>) s.get("detailedEffects")))
                     .build();
             skillsByType.put(st, def);
             skillUnlockLevels.put(st, unlockLv);
@@ -192,6 +195,11 @@ public class SkillAndAuraRegistry {
                     .build();
             aurasById.put(id, def);
         }
+    }
+
+    private List<String> parseStringList(List<String> raw) {
+        if (raw == null || raw.isEmpty()) return List.of();
+        return List.copyOf(raw);
     }
 
     private Set<SkillTag> parseTags(List<String> raw) {

@@ -9,7 +9,7 @@
   "preferredClass": "MACUMBEIRA",
   "starterForPreferredClass": false,
   "unlockLevel": 5,
-  "npcPrice": 25,
+  "npcPrice": 145,
   "hotkey": "R",
   "tags": [
     "SPELL",
@@ -42,5 +42,14 @@
     "spellBaseDamageMin": 20,
     "spellBaseDamageMax": 34,
     "spellDamageType": "CHAOS"
-  }
+  },
+  "allowedWeapons": [
+    "ANY"
+  ],
+  "allowedWeaponsLabel": "Qualquer arma (ideal: Varinha / Cajado)",
+  "detailedEffects": [
+    "Orbe sombrio perfurante de Caos puro (20-34 dano base de Caos)",
+    "Atravessa hordas e ignora completamente Escudo de Energia",
+    "Concede +5% de Chance de Critico e sinergia com Void Manipulation"
+  ]
 }

@@ -306,11 +306,34 @@ public class LootService {
         return item;
     }
 
+    public Item createPortalScroll() {
+        return createCurrency("Scroll of Portal",
+                "Teletransporta direto para a Vila do Ednaldo (Cidade do Ato 1)!");
+    }
+
+    public int estimateSellValueGold(Item item) {
+        if (item == null) return 0;
+        if (item.getType() == ItemType.CURRENCY || item.getType() == ItemType.ESSENCE_STONE) {
+            return 12 * Math.max(1, item.getStackCount());
+        }
+        int base = switch (item.getRarity()) {
+            case NORMAL -> 12;
+            case MAGIC -> 28;
+            case RARE -> 60;
+            case UNIQUE -> 160;
+            default -> 15;
+        };
+        return base + item.getItemLevel() * 2 + (item.getSockets() != null ? item.getSockets().size() : 0) * 6;
+    }
+
     public Item createCurrency(String name, String effectDesc) {
         String icon = "scroll";
-        if (name.contains("Corruption Stone")) icon = "orb_chaos";
+        if (name.contains("Portal")) icon = "scroll_portal";
+        else if (name.contains("Corruption")) icon = "orb_corruption";
+        else if (name.contains("Divine")) icon = "orb_divine";
+        else if (name.contains("Alteration")) icon = "orb_alt";
         else if (name.contains("Chaos")) icon = "orb_chaos";
-        else if (name.contains("Alchemy") || name.contains("Exalted") || name.contains("Divine")) icon = "orb_alch";
+        else if (name.contains("Alchemy") || name.contains("Exalted")) icon = "orb_alch";
         else if (name.contains("Transmutation")) icon = "orb_trans";
         else if (name.contains("Augmentation") || name.contains("Annulment") || name.contains("Scouring")) icon = "orb_aug";
         else if (name.contains("Chromatic")) icon = "orb_chrom";

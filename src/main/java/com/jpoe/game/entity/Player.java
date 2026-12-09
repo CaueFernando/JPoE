@@ -105,10 +105,23 @@ public class Player {
     private float knockVx;
     private float knockVy;
 
-    // Gear (10-Slot Equipment Loadout), Skill Codex (Focus Budget) & 12x5 Matrix Inventory
+    // Gear (10-Slot Equipment Loadout), Skill Codex (Focus Budget), 12x5 Matrix Inventory, 12x8 Stash & Gold
     private final EquipmentLoadout equipment = new EquipmentLoadout();
     private final InventoryGrid inventoryGrid = new InventoryGrid();
+    private final InventoryGrid stashGrid = new InventoryGrid(12, 8);
     private final SkillCodex skillCodex = new SkillCodex();
+    private int gold = 80;
+
+    public void addGold(int amount) {
+        if (amount > 0) this.gold += amount;
+    }
+
+    public boolean spendGold(int amount) {
+        if (amount <= 0) return true;
+        if (this.gold < amount) return false;
+        this.gold -= amount;
+        return true;
+    }
 
     // Passive Skill Tree
     private final Set<String> allocatedPassives = new LinkedHashSet<>();

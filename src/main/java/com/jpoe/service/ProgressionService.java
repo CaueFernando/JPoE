@@ -79,6 +79,7 @@ public class ProgressionService {
                     .lootQuantityMultiplier(asFloat(a.get("lootQuantityMultiplier"), 1.0f))
                     .bossName(String.valueOf(a.getOrDefault("bossName", "")))
                     .nextAreaId(String.valueOf(a.getOrDefault("nextAreaId", "")))
+                    .safeZone(Boolean.TRUE.equals(a.get("safeZone")))
                     .build();
             areasById.put(def.getId(), def);
         }

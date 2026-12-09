@@ -18,4 +18,5 @@ public class AreaDefinition {
     float lootQuantityMultiplier;
     String bossName;
     String nextAreaId;
+    boolean safeZone;
 }
