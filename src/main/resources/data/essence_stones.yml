@@ -1,0 +1,153 @@
+# ==============================================================================
+# JPoE — Data-Driven Essence Stones Catalog
+# Socketed into matching R / G / B equipment sockets to grant contextual stats
+# (Weapon vs Armour vs Shield) and activate Link Resonances when linked!
+# Note: All numerical values are provisional and tunable via YAML.
+# ==============================================================================
+stones:
+  # ---------------------- RED (STRENGTH / MIGHT / FIRE) ----------------------
+  - id: crimson_ruby
+    name: Crimson Ruby
+    color: RED
+    iconKey: gem_red
+    lore: "A blood-warm crystal pulsed with raw physical might."
+    weaponModifiers:
+      - { stat: PHYSICAL_DAMAGE, op: FLAT, value: 5, maxValue: 9, label: "Adds 5-9 Physical Damage" }
+    armourModifiers:
+      - { stat: MAX_LIFE, op: FLAT, value: 24, label: "+24 to Maximum Life" }
+    shieldModifiers:
+      - { stat: FIRE_RESISTANCE, op: FLAT, value: 16, label: "+16% to Fire Resistance" }
+
+  - id: volcanic_ember
+    name: Volcanic Ember
+    color: RED
+    iconKey: support_red
+    lore: "Smoldering slag forged beneath Wraeclast's volcanic ridges."
+    weaponModifiers:
+      - { stat: FIRE_DAMAGE, op: FLAT, value: 6, maxValue: 12, label: "Adds 6-12 Fire Damage" }
+    armourModifiers:
+      - { stat: ARMOUR, op: FLAT, value: 32, label: "+32 to Armour" }
+    shieldModifiers:
+      - { stat: MELEE_DAMAGE, op: INCREASED, value: 0.12, label: "12% increased Melee Damage" }
+
+  - id: titan_bloodstone
+    name: Titan Bloodstone
+    color: RED
+    iconKey: gem_red
+    lore: "Carved by Karui warlords to sustain relentless battle."
+    weaponModifiers:
+      - { stat: LIFE_LEECH, op: FLAT, value: 0.015, label: "1.5% of Damage Leeched as Life" }
+    armourModifiers:
+      - { stat: STRENGTH, op: FLAT, value: 14, label: "+14 to Strength" }
+    shieldModifiers:
+      - { stat: BLOCK_CHANCE, op: FLAT, value: 4, label: "+4% Chance to Block" }
+
+  - id: warlord_garnet
+    name: Warlord Garnet
+    color: RED
+    iconKey: support_red
+    lore: "Sharpens edges and knits torn flesh alike."
+    weaponModifiers:
+      - { stat: PHYSICAL_DAMAGE, op: INCREASED, value: 0.14, label: "14% increased Physical Damage" }
+    armourModifiers:
+      - { stat: LIFE_REGEN, op: FLAT, value: 3.5, label: "Regenerate 3.5 Life per second" }
+    shieldModifiers:
+      - { stat: MAX_LIFE, op: FLAT, value: 28, label: "+28 to Maximum Life" }
+
+  # ---------------------- GREEN (DEXTERITY / COLD / CRIT) ----------------------
+  - id: verdant_emerald
+    name: Verdant Emerald
+    color: GREEN
+    iconKey: gem_green
+    lore: "Hums with wind-quickened reflexes."
+    weaponModifiers:
+      - { stat: ATTACK_SPEED, op: INCREASED, value: 0.08, label: "8% increased Attack Speed" }
+    armourModifiers:
+      - { stat: EVASION, op: FLAT, value: 38, label: "+38 to Evasion Rating" }
+    shieldModifiers:
+      - { stat: COLD_RESISTANCE, op: FLAT, value: 16, label: "+16% to Cold Resistance" }
+
+  - id: glacial_jade
+    name: Glacial Jade
+    color: GREEN
+    iconKey: support_green
+    lore: "Biting winter frost suspended inside flawless jade."
+    weaponModifiers:
+      - { stat: COLD_DAMAGE, op: FLAT, value: 6, maxValue: 11, label: "Adds 6-11 Cold Damage" }
+    armourModifiers:
+      - { stat: DEXTERITY, op: FLAT, value: 14, label: "+14 to Dexterity" }
+    shieldModifiers:
+      - { stat: MOVEMENT_SPEED, op: INCREASED, value: 0.06, label: "6% increased Movement Speed" }
+
+  - id: viper_peridot
+    name: Viper Peridot
+    color: GREEN
+    iconKey: gem_green
+    lore: "Venom-lit facets tuned to exploit every weak point."
+    weaponModifiers:
+      - { stat: CRIT_CHANCE, op: FLAT, value: 0.02, label: "+2% to Critical Strike Chance" }
+    armourModifiers:
+      - { stat: CHAOS_RESISTANCE, op: FLAT, value: 12, label: "+12% to Chaos Resistance" }
+    shieldModifiers:
+      - { stat: CRIT_MULTIPLIER, op: FLAT, value: 0.20, label: "+20% to Critical Strike Multiplier" }
+
+  - id: windrunner_beryl
+    name: Windrunner Beryl
+    color: GREEN
+    iconKey: support_green
+    lore: "Weightless stone prized by bowmen and scouts."
+    weaponModifiers:
+      - { stat: PROJECTILE_SPEED, op: INCREASED, value: 0.16, label: "16% increased Projectile Speed" }
+    armourModifiers:
+      - { stat: MOVEMENT_SPEED, op: INCREASED, value: 0.08, label: "8% increased Movement Speed" }
+    shieldModifiers:
+      - { stat: EVASION, op: FLAT, value: 32, label: "+32 to Evasion Rating" }
+
+  # ---------------------- BLUE (INTELLIGENCE / ARCANE / FOCUS) ----------------------
+  - id: azure_sapphire
+    name: Azure Sapphire
+    color: BLUE
+    iconKey: gem_blue
+    lore: "Channels thaumaturgic currents into wards or spells."
+    weaponModifiers:
+      - { stat: SPELL_DAMAGE, op: INCREASED, value: 0.14, label: "14% increased Spell Damage" }
+    armourModifiers:
+      - { stat: MAX_ENERGY_SHIELD, op: FLAT, value: 22, label: "+22 to Maximum Energy Shield" }
+    shieldModifiers:
+      - { stat: LIGHTNING_RESISTANCE, op: FLAT, value: 16, label: "+16% to Lightning Resistance" }
+
+  - id: storm_topaz
+    name: Storm Topaz
+    color: BLUE
+    iconKey: support_blue
+    lore: "Crackles with bottled twilight thunder."
+    weaponModifiers:
+      - { stat: LIGHTNING_DAMAGE, op: FLAT, value: 4, maxValue: 15, label: "Adds 4-15 Lightning Damage" }
+    armourModifiers:
+      - { stat: INTELLIGENCE, op: FLAT, value: 14, label: "+14 to Intelligence" }
+    shieldModifiers:
+      - { stat: MAX_MANA, op: FLAT, value: 22, label: "+22 to Maximum Mana" }
+
+  - id: aether_amethyst
+    name: Aether Amethyst
+    color: BLUE
+    iconKey: gem_blue
+    lore: "Resonates harmoniously with sustained auras and invocations."
+    weaponModifiers:
+      - { stat: CAST_SPEED, op: INCREASED, value: 0.08, label: "8% increased Cast Speed" }
+    armourModifiers:
+      - { stat: MANA_REGEN, op: FLAT, value: 2.5, label: "Regenerate 2.5 Mana per second" }
+    shieldModifiers:
+      - { stat: AURA_EFFECT, op: INCREASED, value: 0.08, label: "8% increased Effect of Auras" }
+
+  - id: focus_prism
+    name: Focus Prism
+    color: BLUE
+    iconKey: support_blue
+    lore: "Expands the exile's mental Focus budget for additional Codex Supports."
+    weaponModifiers:
+      - { stat: FOCUS, op: FLAT, value: 8, label: "+8 to Maximum Focus" }
+    armourModifiers:
+      - { stat: FOCUS, op: FLAT, value: 10, label: "+10 to Maximum Focus" }
+    shieldModifiers:
+      - { stat: FOCUS, op: FLAT, value: 10, label: "+10 to Maximum Focus" }

@@ -1,0 +1,203 @@
+# ==============================================================================
+# JPoE — Data-Driven Socket Link Resonances Catalog
+# Activated automatically when EVERY socket in a linked group holds an Essence
+# Stone matching the required R/G/B color combination.
+# Evaluated through the unified ModifierEngine (zero hardcoded gear logic).
+# Note: All numerical values are provisional and tunable via YAML.
+# ==============================================================================
+resonances:
+  # ------------------------- 2-LINK RESONANCES -------------------------
+  - id: iron_vigor
+    name: Iron Vigor
+    pattern: "R-R"
+    description: "Hardens vitality and plate armour."
+    redCount: 2
+    greenCount: 0
+    blueCount: 0
+    modifiers:
+      - { stat: MAX_LIFE, op: FLAT, value: 35, label: "+35 to Maximum Life" }
+      - { stat: ARMOUR, op: INCREASED, value: 0.15, label: "15% increased Armour" }
+
+  - id: swift_reflex
+    name: Swift Reflex
+    pattern: "G-G"
+    description: "Quickens footwork and strike cadence."
+    redCount: 0
+    greenCount: 2
+    blueCount: 0
+    modifiers:
+      - { stat: ATTACK_SPEED, op: INCREASED, value: 0.08, label: "8% increased Attack Speed" }
+      - { stat: MOVEMENT_SPEED, op: INCREASED, value: 0.08, label: "8% increased Movement Speed" }
+
+  - id: arcane_spark
+    name: Arcane Spark
+    pattern: "B-B"
+    description: "Deepens arcane reserves and spell potency."
+    redCount: 0
+    greenCount: 0
+    blueCount: 2
+    modifiers:
+      - { stat: MAX_MANA, op: FLAT, value: 25, label: "+25 to Maximum Mana" }
+      - { stat: SPELL_DAMAGE, op: INCREASED, value: 0.15, label: "15% increased Spell Damage" }
+
+  - id: tempered_steel
+    name: Tempered Steel
+    pattern: "R-G"
+    description: "Blends brutal leverage with lethal precision."
+    redCount: 1
+    greenCount: 1
+    blueCount: 0
+    modifiers:
+      - { stat: MELEE_DAMAGE, op: INCREASED, value: 0.14, label: "14% increased Melee Damage" }
+      - { stat: CRIT_MULTIPLIER, op: FLAT, value: 0.15, label: "+15% to Critical Strike Multiplier" }
+
+  - id: battle_mage
+    name: Battle Mage
+    pattern: "R-B"
+    description: "Wreathes martial strikes in protective wards."
+    redCount: 1
+    greenCount: 0
+    blueCount: 1
+    modifiers:
+      - { stat: ALL_DAMAGE, op: INCREASED, value: 0.10, label: "10% increased Damage" }
+      - { stat: MAX_ENERGY_SHIELD, op: FLAT, value: 20, label: "+20 to Maximum Energy Shield" }
+
+  - id: frost_conduit
+    name: Frost Conduit
+    pattern: "G-B"
+    description: "Accelerates elemental channeling."
+    redCount: 0
+    greenCount: 1
+    blueCount: 1
+    modifiers:
+      - { stat: ELEMENTAL_DAMAGE, op: INCREASED, value: 0.15, label: "15% increased Elemental Damage" }
+      - { stat: CAST_SPEED, op: INCREASED, value: 0.08, label: "8% increased Cast Speed" }
+
+  # ------------------------- 3-LINK RESONANCES -------------------------
+  - id: juggernaut_bulwark
+    name: Juggernaut Bulwark
+    pattern: "R-R-R"
+    description: "Turns the exile into an immovable fortress."
+    redCount: 3
+    greenCount: 0
+    blueCount: 0
+    modifiers:
+      - { stat: MAX_LIFE, op: FLAT, value: 65, label: "+65 to Maximum Life" }
+      - { stat: ARMOUR, op: INCREASED, value: 0.25, label: "25% increased Armour" }
+      - { stat: ALL_ELEMENTAL_RESISTANCES, op: FLAT, value: 12, label: "+12% to all Elemental Resistances" }
+
+  - id: deadeye_volley
+    name: Deadeye Volley
+    pattern: "G-G-G"
+    description: "Splits projectiles and accelerates attacks."
+    redCount: 0
+    greenCount: 3
+    blueCount: 0
+    modifiers:
+      - { stat: PROJECTILE_COUNT, op: FLAT, value: 1, label: "+1 Additional Projectile" }
+      - { stat: PROJECTILE_DAMAGE, op: INCREASED, value: 0.18, label: "18% increased Projectile Damage" }
+      - { stat: ATTACK_SPEED, op: INCREASED, value: 0.12, label: "12% increased Attack Speed" }
+
+  - id: archmage_conduit
+    name: Archmage Conduit
+    pattern: "B-B-B"
+    description: "Expands Focus and arcane spell mastery."
+    redCount: 0
+    greenCount: 0
+    blueCount: 3
+    modifiers:
+      - { stat: FOCUS, op: FLAT, value: 15, label: "+15 to Maximum Focus" }
+      - { stat: MAX_MANA, op: FLAT, value: 45, label: "+45 to Maximum Mana" }
+      - { stat: SPELL_DAMAGE, op: INCREASED, value: 0.22, label: "22% increased Spell Damage" }
+
+  - id: prismatic_harmony
+    name: Prismatic Harmony
+    pattern: "R-G-B"
+    description: "Tri-color equilibrium granting Focus, resistances, and power."
+    redCount: 1
+    greenCount: 1
+    blueCount: 1
+    modifiers:
+      - { stat: ALL_ELEMENTAL_RESISTANCES, op: FLAT, value: 18, label: "+18% to all Elemental Resistances" }
+      - { stat: FOCUS, op: FLAT, value: 12, label: "+12 to Maximum Focus" }
+      - { stat: ALL_DAMAGE, op: INCREASED, value: 0.15, label: "15% increased Damage" }
+
+  # ---------------------- 4-LINK SIGNATURE RESONANCES ----------------------
+  - id: blood_pact
+    name: Blood Pact
+    pattern: "R-R-R-B"
+    description: "Skills consume Life instead of Mana, empowering strikes with crimson vigour."
+    redCount: 3
+    greenCount: 0
+    blueCount: 1
+    modifiers:
+      - { stat: BLOOD_MAGIC, op: OVERRIDE, value: 1, label: "Skills consume Life instead of Mana (Blood Magic)" }
+      - { stat: MAX_LIFE, op: FLAT, value: 90, label: "+90 to Maximum Life" }
+      - { stat: LIFE_LEECH, op: FLAT, value: 0.025, label: "2.5% of Damage Leeched as Life" }
+      - { stat: ALL_DAMAGE, op: MORE, value: 0.18, label: "18% more Damage" }
+
+  - id: arcane_guardian
+    name: Arcane Guardian
+    pattern: "B-B-B-R"
+    description: "30% of incoming damage is absorbed by Mana before Life."
+    redCount: 1
+    greenCount: 0
+    blueCount: 3
+    modifiers:
+      - { stat: MIND_OVER_MATTER, op: OVERRIDE, value: 1, label: "30% of Damage is taken from Mana before Life" }
+      - { stat: MAX_MANA, op: FLAT, value: 80, label: "+80 to Maximum Mana" }
+      - { stat: MANA_REGEN, op: FLAT, value: 4.0, label: "Regenerate 4.0 Mana per second" }
+      - { stat: MAX_ENERGY_SHIELD, op: FLAT, value: 35, label: "+35 to Maximum Energy Shield" }
+
+  - id: phantom_hunter
+    name: Phantom Hunter
+    pattern: "G-G-G-B"
+    description: "Evasive precision empowers devastating critical strikes."
+    redCount: 0
+    greenCount: 3
+    blueCount: 1
+    modifiers:
+      - { stat: EVASION, op: FLAT, value: 120, label: "+120 to Evasion Rating" }
+      - { stat: CRIT_CHANCE, op: FLAT, value: 0.045, label: "+4.5% to Critical Strike Chance" }
+      - { stat: CRIT_MULTIPLIER, op: FLAT, value: 0.45, label: "+45% to Critical Strike Multiplier" }
+      - { stat: MOVEMENT_SPEED, op: INCREASED, value: 0.12, label: "12% increased Movement Speed" }
+
+  - id: sovereign_chorus
+    name: Sovereign Chorus
+    pattern: "B-B-R-G"
+    description: "Amplifies active Auras and expands Focus capacity for multi-aura builds."
+    redCount: 1
+    greenCount: 1
+    blueCount: 2
+    modifiers:
+      - { stat: AURA_EFFECT, op: INCREASED, value: 0.25, label: "25% increased Effect of Auras" }
+      - { stat: AURA_AREA, op: INCREASED, value: 0.20, label: "20% increased Area of Effect of Auras" }
+      - { stat: FOCUS, op: FLAT, value: 20, label: "+20 to Maximum Focus" }
+      - { stat: MAX_MANA, op: FLAT, value: 50, label: "+50 to Maximum Mana" }
+
+  # ----------------------- 6-LINK ENDGAME RESONANCES -----------------------
+  - id: cataclysm_forge
+    name: Cataclysm Forge
+    pattern: "R-R-R-R-G-B"
+    description: "Six-link volcanic awakening for devastating melee and fire builds."
+    redCount: 4
+    greenCount: 1
+    blueCount: 1
+    modifiers:
+      - { stat: ALL_DAMAGE, op: MORE, value: 0.35, label: "35% more Damage" }
+      - { stat: MAX_LIFE, op: FLAT, value: 150, label: "+150 to Maximum Life" }
+      - { stat: PHYS_AS_EXTRA_FIRE, op: FLAT, value: 0.25, label: "Gain 25% of Physical Damage as Extra Fire Damage" }
+      - { stat: FOCUS, op: FLAT, value: 25, label: "+25 to Maximum Focus" }
+
+  - id: astral_omniscience
+    name: Astral Omniscience
+    pattern: "B-B-B-G-G-R"
+    description: "Six-link celestial convergence maximizing Focus, Auras, and spell power."
+    redCount: 1
+    greenCount: 2
+    blueCount: 3
+    modifiers:
+      - { stat: FOCUS, op: FLAT, value: 35, label: "+35 to Maximum Focus" }
+      - { stat: AURA_EFFECT, op: INCREASED, value: 0.30, label: "30% increased Effect of Auras" }
+      - { stat: ALL_ELEMENTAL_RESISTANCES, op: FLAT, value: 30, label: "+30% to all Elemental Resistances" }
+      - { stat: SPELL_DAMAGE, op: MORE, value: 0.30, label: "30% more Spell Damage" }

@@ -86,7 +86,8 @@ public class Item {
     @Builder.Default
     private List<RolledModifier> explicitModifiers = new ArrayList<>();
 
-    // Skill / Support Gem payload
+    // Essence Stone / Legacy Gem payload
+    private String essenceStoneId;
     private SkillType grantedSkill;
     private SupportGemType supportGemType;
     private GemColor gemColor;
@@ -185,8 +186,16 @@ public class Item {
         return resolveCategory() != null;
     }
 
+    public boolean isEssenceStone() {
+        return type == ItemType.ESSENCE_STONE && essenceStoneId != null && !essenceStoneId.isBlank();
+    }
+
     public boolean isGem() {
-        return type == ItemType.SKILL_GEM || type == ItemType.SUPPORT_GEM;
+        return type == ItemType.ESSENCE_STONE || type == ItemType.SKILL_GEM || type == ItemType.SUPPORT_GEM;
+    }
+
+    public List<SocketResonanceDefinition.ActiveResonance> getActiveResonances() {
+        return com.jpoe.service.SocketSystemRegistry.getDefault().evaluateActiveResonances(this);
     }
 
     public boolean isSkillGem() {

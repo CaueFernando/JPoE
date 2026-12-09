@@ -11,6 +11,7 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.jpoe.domain.EquipmentLoadout;
 import com.jpoe.domain.EquipmentSlot;
+import com.jpoe.domain.EssenceStoneDefinition;
 import com.jpoe.domain.GemColor;
 import com.jpoe.domain.InventoryGrid;
 import com.jpoe.domain.Item;
@@ -18,12 +19,15 @@ import com.jpoe.domain.ItemRarity;
 import com.jpoe.domain.ItemSocket;
 import com.jpoe.domain.ItemType;
 import com.jpoe.domain.RolledModifier;
+import com.jpoe.domain.SkillCodex;
 import com.jpoe.domain.SkillSupportSummary;
 import com.jpoe.domain.SkillType;
+import com.jpoe.domain.SocketResonanceDefinition;
 import com.jpoe.domain.SupportGemType;
 import com.jpoe.game.assets.GameAssets;
 import com.jpoe.game.entity.Player;
 import com.jpoe.service.LootService;
+import com.jpoe.service.SocketSystemRegistry;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -252,11 +256,11 @@ public class InventoryOverlay {
             return handleCraftApplyClick(sx, sy, player, lootService, assets);
         }
 
-        // Clicking the ACTIVE LINKS showcase card cycles through socketed Active Skill Gems!
+        // Clicking the ACTIVE RESONANCES showcase card cycles through active Link Resonances!
         if (activeLinksRect.contains(sx, sy) && heldItem == null) {
-            List<SkillType> activeSkills = player.getSocketedActiveSkills();
-            if (activeSkills.size() > 1) {
-                activeLinkPageIndex = (activeLinkPageIndex + 1) % activeSkills.size();
+            List<SocketResonanceDefinition.ActiveResonance> resonances = player.getActiveEquipmentResonances();
+            if (resonances.size() > 1) {
+                activeLinkPageIndex = (activeLinkPageIndex + 1) % resonances.size();
                 assets.getSounds().play(assets.getSounds().getLootPickup(), 0.4f);
             }
             return true;
@@ -338,11 +342,20 @@ public class InventoryOverlay {
         }
 
         Item gem = heldItem;
+        List<SocketResonanceDefinition.ActiveResonance> beforeRes = gear.getActiveResonances();
         Item swapped = gear.socketGemAt(clickedIdx, gem);
         heldItem = swapped;
+        player.refreshClampedResources();
         assets.getSounds().play(assets.getSounds().getGemSocket(), 0.72f);
 
-        if (gem.isSkillGem() && !player.isSkillBoundAnywhere(gem.getGrantedSkill())) {
+        List<SocketResonanceDefinition.ActiveResonance> afterRes = gear.getActiveResonances();
+        if (afterRes.size() > beforeRes.size()) {
+            SocketResonanceDefinition.ActiveResonance newest = afterRes.get(afterRes.size() - 1);
+            assets.getSounds().play(assets.getSounds().getLootRare(), 0.75f);
+            setStatus("RESONANCE ACTIVATED: " + newest.getDisplayHeader() + "!", 4.5f);
+        } else if (gem.isEssenceStone()) {
+            setStatus("Socketed " + gem.getName() + " into " + gear.getName() + "!", 2.8f);
+        } else if (gem.isSkillGem() && !player.isSkillBoundAnywhere(gem.getGrantedSkill())) {
             setStatus("Socketed " + gem.getName() + "! Click LMB/RMB/Q/W/E/R on HUD to assign!", 4.2f);
         } else if (gem.isSupportGem()) {
             setStatus("Linked " + gem.getName() + " into " + gear.getName() + "!", 3.2f);
@@ -423,6 +436,7 @@ public class InventoryOverlay {
             if (sx >= r.x - 4f && sx <= r.x + r.width + 4f && sy >= r.y - 4f && sy <= r.y + r.height + 4f) {
                 Item removed = gear.unsocketGemAt(i);
                 if (removed != null) {
+                    player.refreshClampedResources();
                     if (!player.getInventoryGrid().autoAdd(removed)) {
                         heldItem = removed;
                     }
@@ -713,7 +727,7 @@ public class InventoryOverlay {
     }
 
     /**
-     * Renders the horizontal Active Links + Compact Character Stats bar right below the PoE Paper-Doll.
+     * Renders the horizontal Active Link Resonances + Focus & Compact Vitals bar right below the PoE Paper-Doll.
      */
     private void renderActiveLinksCard(SpriteBatch batch, GameAssets assets, Player player, float mx, float my) {
         Rectangle r = activeLinksRect;
@@ -723,84 +737,30 @@ public class InventoryOverlay {
                 hov ? new Color(0.86f, 0.72f, 0.40f, 1f) : new Color(0.50f, 0.41f, 0.24f, 0.95f), 1.4f);
 
         BitmapFont small = assets.getSmallFont();
-        List<SkillType> activeSkills = player.getSocketedActiveSkills();
+        List<SocketResonanceDefinition.ActiveResonance> resonances = player.getActiveEquipmentResonances();
 
-        // Left half: Active Skill Icon + Linked Colored Gem Chain (click to cycle skills!)
-        float dividerX = r.x + r.width * 0.46f;
-        if (activeSkills.isEmpty()) {
-            small.setColor(0.68f, 0.64f, 0.56f, 1f);
-            small.draw(batch, "No Active Skill Gem", r.x + 10f, r.y + 34f);
-            small.setColor(0.56f, 0.52f, 0.46f, 1f);
-            small.draw(batch, "Socket a Skill Gem in Gear", r.x + 10f, r.y + 16f);
+        // Left half: Active Link Resonances (click to cycle if multiple!)
+        float dividerX = r.x + r.width * 0.47f;
+        if (resonances.isEmpty()) {
+            small.setColor(0.88f, 0.76f, 0.46f, 1f);
+            small.draw(batch, "No Active Link Resonance", r.x + 10f, r.y + r.height - 8f);
+            small.setColor(0.62f, 0.60f, 0.54f, 1f);
+            small.draw(batch, "Fill linked R/G/B sockets with Essence Stones", r.x + 10f, r.y + 16f);
         } else {
-            activeLinkPageIndex = activeLinkPageIndex % activeSkills.size();
-            SkillType st = activeSkills.get(activeLinkPageIndex);
-            SkillSupportSummary sum = player.getSupportSummary(st);
+            activeLinkPageIndex = activeLinkPageIndex % resonances.size();
+            SocketResonanceDefinition.ActiveResonance active = resonances.get(activeLinkPageIndex);
+            SocketResonanceDefinition def = active.definition();
 
-            float iconSz = 34f;
-            float iconX = r.x + 7f;
-            float iconY = r.y + (r.height - iconSz) * 0.5f;
-            drawBox(batch, assets, iconX - 1f, iconY - 1f, iconSz + 2f, iconSz + 2f,
-                    new Color(0.08f, 0.07f, 0.08f, 1f), new Color(0.84f, 0.68f, 0.36f, 0.98f), 1.4f);
-            Texture skillTex = assets.getSkillIcon(st);
-            if (skillTex != null) {
-                batch.setColor(Color.WHITE);
-                batch.draw(skillTex, iconX, iconY, iconSz, iconSz);
-            }
-
-            // Skill title + cycle counter on top right of icon
-            String pageSuffix = activeSkills.size() > 1
-                    ? " (" + (activeLinkPageIndex + 1) + "/" + activeSkills.size() + ")"
+            String pageSuffix = resonances.size() > 1
+                    ? " (" + (activeLinkPageIndex + 1) + "/" + resonances.size() + ")"
                     : "";
-            String nameLine = st.getDisplayName() + pageSuffix;
-            small.setColor(sum.supports().isEmpty() ? new Color(0.94f, 0.88f, 0.72f, 1f) : new Color(0.42f, 0.96f, 0.80f, 1f));
-            small.draw(batch, nameLine, iconX + iconSz + 8f, r.y + r.height - 7f);
-
-            // Linked colored gem sockets underneath skill title
-            List<GemColor> chainColors = new ArrayList<>();
-            List<String> chainBadges = new ArrayList<>();
-            chainColors.add(st.getGemColor());
-            chainBadges.add("");
-            for (SupportGemType sup : sum.supports()) {
-                if (chainColors.size() >= 5) break;
-                chainColors.add(sup.getColor());
-                chainBadges.add(sup.getBadgeLetter());
-            }
-
-            float gemSz = 17f;
-            float gemGap = 6f;
-            float chainStartX = iconX + iconSz + 8f;
-            float gemY = r.y + 6f;
-
-            batch.setColor(0.92f, 0.78f, 0.36f, 0.98f);
-            for (int i = 0; i < chainColors.size() - 1; i++) {
-                float x1 = chainStartX + i * (gemSz + gemGap) + gemSz * 0.5f;
-                float x2 = chainStartX + (i + 1) * (gemSz + gemGap) + gemSz * 0.5f;
-                batch.draw(assets.getWhitePixel(), x1, gemY + gemSz * 0.5f - 2f, x2 - x1, 4f);
-            }
-
-            for (int i = 0; i < chainColors.size(); i++) {
-                float gx = chainStartX + i * (gemSz + gemGap);
-                GemColor gc = chainColors.get(i);
-                drawBox(batch, assets, gx, gemY, gemSz, gemSz,
-                        new Color(0.06f, 0.06f, 0.07f, 0.98f), gc.getRingColor(), 1.5f);
-                Texture gemTex = (i == 0)
-                        ? switch (gc) {
-                            case RED -> assets.getRedGemTex();
-                            case GREEN -> assets.getGreenGemTex();
-                            case BLUE -> assets.getBlueGemTex();
-                        }
-                        : switch (gc) {
-                            case RED -> assets.getSupportRedTex();
-                            case GREEN -> assets.getSupportGreenTex();
-                            case BLUE -> assets.getSupportBlueTex();
-                        };
-                drawItemIconFit(batch, gemTex, gx + 1.5f, gemY + 1.5f, gemSz - 3f, gemSz - 3f);
-                if (!chainBadges.get(i).isEmpty()) {
-                    small.setColor(Color.WHITE);
-                    small.draw(batch, chainBadges.get(i), gx + gemSz - 8f, gemY + 10f);
-                }
-            }
+            small.setColor(0.98f, 0.84f, 0.36f, 1f);
+            small.draw(batch, "RESONANCE: " + def.getName() + " [" + def.getPattern() + "]" + pageSuffix,
+                    r.x + 10f, r.y + r.height - 8f);
+            small.setColor(0.56f, 0.94f, 0.84f, 1f);
+            String desc = def.getDescription();
+            if (desc.length() > 46) desc = desc.substring(0, 44) + "..";
+            small.draw(batch, desc, r.x + 10f, r.y + 16f);
         }
 
         // Vertical bronze separator
@@ -808,16 +768,24 @@ public class InventoryOverlay {
         batch.draw(assets.getWhitePixel(), dividerX, r.y + 6f, 1.2f, r.height - 12f);
         batch.setColor(Color.WHITE);
 
-        // Right half: Character Vitals + Tooltip Controls
+        // Right half: Live Focus Budget + Character Vitals
+        SkillCodex.FocusEvaluation focusEval = player.evaluateCodexFocus();
         float statsX = dividerX + 10f;
         small.setColor(0.92f, 0.88f, 0.78f, 1f);
-        small.draw(batch, String.format("Lv %d Marauder  |  HP %.0f  |  ES %.0f  |  Arm %.0f  |  Res %d/%d/%d%%",
+        small.draw(batch, String.format("Lv %d  |  HP %.0f  |  ES %.0f  |  Arm %.0f  |  Res %d/%d/%d%%",
                 player.getLevel(), player.getMaxLife(), player.getMaxEnergyShield(), player.getTotalArmor(),
                 Math.round(player.getFireResistance()), Math.round(player.getColdResistance()), Math.round(player.getLightningResistance())),
                 statsX, r.y + r.height - 8f);
-        small.setColor(0.68f, 0.82f, 0.96f, 1f);
-        small.draw(batch, "Hold [ALT] on Item = Base Rolls  |  [C] Full Stats",
-                statsX, r.y + 16f);
+
+        if (focusEval.overBudget()) {
+            small.setColor(0.98f, 0.44f, 0.38f, 1f);
+            small.draw(batch, String.format("Focus: %d/%d (OVER!)  |  [K] Codex  |  [ALT] Base",
+                    focusEval.requiredFocus(), focusEval.availableFocus()), statsX, r.y + 16f);
+        } else {
+            small.setColor(0.52f, 0.88f, 0.98f, 1f);
+            small.draw(batch, String.format("Focus: %d/%d  |  [K] Skill Codex  |  [ALT] Base  |  [C] Stats",
+                    focusEval.usedFocus(), focusEval.availableFocus()), statsX, r.y + 16f);
+        }
         batch.setColor(Color.WHITE);
     }
 
@@ -988,11 +956,49 @@ public class InventoryOverlay {
         }
     }
 
+    private List<String> buildSocketAndResonanceTooltipLines(Item item) {
+        List<String> lines = new ArrayList<>();
+        if (item == null) return lines;
+        SocketSystemRegistry reg = SocketSystemRegistry.getDefault();
+
+        if (item.isEssenceStone()) {
+            EssenceStoneDefinition def = reg.getStone(item.getEssenceStoneId());
+            if (def != null) {
+                lines.add("Weapon: " + def.formatContextSummary(EssenceStoneDefinition.HostContext.WEAPON));
+                lines.add("Armour: " + def.formatContextSummary(EssenceStoneDefinition.HostContext.ARMOUR));
+                lines.add("Shield: " + def.formatContextSummary(EssenceStoneDefinition.HostContext.SHIELD));
+                lines.add("Link matching stones in gear to trigger Resonances!");
+            }
+            return lines;
+        }
+
+        if (item.hasSockets()) {
+            EssenceStoneDefinition.HostContext hostCtx = EssenceStoneDefinition.resolveHostContext(item);
+            for (ItemSocket sock : item.getSockets()) {
+                Item inserted = sock.getSocketedGem();
+                if (inserted != null && inserted.isEssenceStone()) {
+                    EssenceStoneDefinition def = reg.getStone(inserted.getEssenceStoneId());
+                    if (def != null) {
+                        lines.add("[" + sock.getColor().getCode() + "] " + def.getName() + ": " + def.formatContextSummary(hostCtx));
+                    }
+                }
+            }
+            for (SocketResonanceDefinition.ActiveResonance res : item.getActiveResonances()) {
+                lines.add("RESONANCE: " + res.getDisplayHeader());
+                for (SocketResonanceDefinition.ResonanceModSpec spec : res.definition().getModifiers()) {
+                    lines.add("  + " + spec.getLabel());
+                }
+            }
+        }
+        return lines;
+    }
+
     private float computeTooltipHeight(Item item, boolean includeCompareDelta) {
         boolean showOriginal = Gdx.input.isKeyPressed(Input.Keys.ALT_LEFT) || Gdx.input.isKeyPressed(Input.Keys.ALT_RIGHT);
         List<RolledModifier> natImps = item.getNaturalImplicits() != null ? item.getNaturalImplicits() : List.of();
         RolledModifier corruptImp = item.getCorruptionImplicit();
         List<String> explicitLines = item.getEffectiveAffixLines(showOriginal);
+        List<String> socketResLines = buildSocketAndResonanceTooltipLines(item);
 
         float lineH = 19f;
         boolean hasBaseStats = item.getMaxDamage() > 0f || item.getBonusArmor() > 0f || item.getBaseArmour() > 0f
@@ -1007,7 +1013,8 @@ public class InventoryOverlay {
                 + (hasSockets ? 20f : 0f)
                 + (!natImps.isEmpty() ? (natImps.size() * lineH + 8f) : 0f)
                 + (corruptImp != null ? (lineH + 10f) : 0f)
-                + explicitLines.size() * lineH;
+                + explicitLines.size() * lineH
+                + (!socketResLines.isEmpty() ? (socketResLines.size() * lineH + 10f) : 0f);
     }
 
     private void renderTooltipBox(SpriteBatch batch, GameAssets assets, Item item,
@@ -1134,18 +1141,41 @@ public class InventoryOverlay {
             cy -= lineH;
         }
 
+        // Socketed Essence Stones & Active Link Resonances
+        List<String> socketResLines = buildSocketAndResonanceTooltipLines(item);
+        if (!socketResLines.isEmpty()) {
+            batch.setColor(0.62f, 0.50f, 0.24f, 0.60f);
+            batch.draw(assets.getWhitePixel(), x + 12f, cy + 6f, w - 24f, 1f);
+            cy -= 6f;
+            for (String line : socketResLines) {
+                if (line.startsWith("RESONANCE:")) {
+                    small.setColor(0.98f, 0.84f, 0.34f, 1f);
+                } else if (line.startsWith("  + ")) {
+                    small.setColor(0.56f, 0.96f, 0.82f, 1f);
+                } else if (line.startsWith("Weapon:") || line.startsWith("Armour:") || line.startsWith("Shield:")) {
+                    small.setColor(0.86f, 0.90f, 0.98f, 1f);
+                } else {
+                    small.setColor(0.48f, 0.92f, 0.82f, 1f);
+                }
+                small.draw(batch, line, x + 14f, cy);
+                cy -= lineH;
+            }
+        }
+
         small.setColor(0.68f, 0.66f, 0.58f, 0.92f);
         String footer;
         if (topBanner != null) {
             footer = "Equipped Gear Comparison";
         } else if (item.isCraftingOrb()) {
             footer = "RMB: Craft (Hold SHIFT to repeat)  |  Ctrl+LMB: Split";
+        } else if (item.isEssenceStone()) {
+            footer = "RMB: Quick-Socket into Gear  |  Link for Resonances";
         } else if (item.isGem()) {
             footer = "RMB in Grid: Quick-Socket  |  RMB in Gear: Unsocket";
         } else if (item.hasAmplificationImplicit()) {
             footer = showOriginal ? "Showing Base Rolls (Amplified Dynamically)" : "Hold [ALT] to view Original Base Rolls";
         } else if (item.isEquippable()) {
-            footer = "RMB: Quick-Equip  |  Drop Gems on Sockets";
+            footer = "RMB: Quick-Equip  |  Socket Essence Stones";
         } else {
             footer = "Left-Click to Move";
         }

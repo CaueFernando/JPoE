@@ -102,7 +102,25 @@ public final class ItemModifierEvaluator {
             }
         }
 
-        // 4. Backward compatibility for legacy builder items without structured modifiers
+        // 4. Socketed Essence Stones (contextual Weapon / Armour / Shield modifiers, never prefix/suffix-amplified)
+        if (item.hasSockets()) {
+            com.jpoe.service.SocketSystemRegistry sockReg = com.jpoe.service.SocketSystemRegistry.getDefault();
+            for (ItemSocket socket : item.getSockets()) {
+                Item inserted = socket.getSocketedGem();
+                if (inserted != null && inserted.isEssenceStone()) {
+                    EssenceStoneDefinition stoneDef = sockReg.getStone(inserted.getEssenceStoneId());
+                    if (stoneDef != null) {
+                        out.addAll(stoneDef.buildModifiersFor(item, src));
+                    }
+                }
+            }
+            // 5. Active Link Resonances on connected socket groups filled with Essence Stones
+            for (SocketResonanceDefinition.ActiveResonance activeRes : sockReg.evaluateActiveResonances(item)) {
+                out.addAll(activeRes.definition().buildModifiers(src));
+            }
+        }
+
+        // 6. Backward compatibility for legacy builder items without structured modifiers
         if (!item.hasStructuredModifiers()) {
             if (item.getBonusLife() != 0f) out.add(Modifier.flat(StatType.MAX_LIFE, item.getBonusLife(), src));
             if (item.getBonusMana() != 0f) out.add(Modifier.flat(StatType.MAX_MANA, item.getBonusMana(), src));

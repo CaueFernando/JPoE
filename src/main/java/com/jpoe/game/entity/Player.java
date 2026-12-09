@@ -13,6 +13,7 @@ import com.jpoe.domain.SkillCodex;
 import com.jpoe.domain.SkillSupportSummary;
 import com.jpoe.domain.SkillTag;
 import com.jpoe.domain.SkillType;
+import com.jpoe.domain.SocketResonanceDefinition;
 import com.jpoe.domain.SupportGemType;
 import com.jpoe.engine.modifier.Modifier;
 import com.jpoe.engine.modifier.ModifierContext;
@@ -353,7 +354,7 @@ public class Player {
         return hotbarBindings.containsValue(skill);
     }
 
-    /** Smart quick-socket from Inventory Grid right-click: places gem into first matching free socket on equipped gear. */
+    /** Smart quick-socket from Inventory Grid right-click: places stone/gem into first matching free socket on equipped gear. */
     public String quickSocketGemFromGrid(Item gem) {
         if (gem == null || !gem.isGem()) return null;
         for (Item eq : getEquippedItems()) {
@@ -361,11 +362,23 @@ public class Player {
             if (idx >= 0) {
                 if (inventoryGrid.remove(gem)) {
                     eq.socketGemAt(idx, gem);
+                    clampResources();
                     return "Socketed " + gem.getName() + " into " + eq.getName();
                 }
             }
         }
         return null;
+    }
+
+    /** Returns every currently active Link Resonance across all equipped gear pieces. */
+    public List<SocketResonanceDefinition.ActiveResonance> getActiveEquipmentResonances() {
+        List<SocketResonanceDefinition.ActiveResonance> all = new ArrayList<>();
+        for (Item eq : getEquippedItems()) {
+            if (eq.hasSockets()) {
+                all.addAll(eq.getActiveResonances());
+            }
+        }
+        return all;
     }
 
     // ==================== MODIFIER ENGINE & FULL ATTRIBUTE SYSTEM ====================
@@ -796,7 +809,7 @@ public class Player {
 
     public boolean canAffordSkillCost(float cost) {
         if (cost <= 0f) return true;
-        return passives.bloodMagic() ? (life > cost + 1f) : (mana >= cost);
+        return (passives.bloodMagic() || hasKeystone(StatType.BLOOD_MAGIC)) ? (life > cost + 1f) : (mana >= cost);
     }
 
     public boolean canUseSkill(SkillType skill) {
@@ -842,7 +855,7 @@ public class Player {
     }
 
     private void spendSkillResource(float cost) {
-        if (passives.bloodMagic()) {
+        if (passives.bloodMagic() || hasKeystone(StatType.BLOOD_MAGIC)) {
             life = Math.max(1f, life - cost);
         } else {
             mana = Math.max(0f, mana - cost);
@@ -864,7 +877,8 @@ public class Player {
 
     public boolean useManaFlask() {
         var f = balance.getFlasks();
-        if (!alive || passives.bloodMagic() || manaFlaskCharges < f.getManaChargesPerUse() || mana >= getMaxMana() - 0.5f) {
+        if (!alive || passives.bloodMagic() || hasKeystone(StatType.BLOOD_MAGIC)
+                || manaFlaskCharges < f.getManaChargesPerUse() || mana >= getMaxMana() - 0.5f) {
             return false;
         }
         manaFlaskCharges -= f.getManaChargesPerUse();
@@ -937,6 +951,12 @@ public class Player {
      * - Empty gear slots auto-equip; otherwise gear goes safely into the grid without unequipping your socketed gems!
      */
     public String pickupItem(Item item) {
+        if (item.isEssenceStone()) {
+            if (inventoryGrid.autoAdd(item)) {
+                return "Looted Essence Stone: " + item.getName() + " — Open [I] to socket!";
+            }
+            return "Inventory Full!";
+        }
         if (item.isSkillGem()) {
             if (inventoryGrid.autoAdd(item)) {
                 return "Looted Gem: " + item.getName() + " — Open [I] to socket!";
