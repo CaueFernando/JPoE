@@ -135,3 +135,66 @@ supports:
       - stat: SKILL_DURATION
         op: INCREASED
         value: 0.45
+
+  # ==================== BEHAVIOR-MODIFYING SUPPORTS ====================
+  - id: concentrated_effect
+    supportType: CONCENTRATED_EFFECT
+    name: "Concentrated Effect Support"
+    badge: "K"
+    gemColor: BLUE
+    manaMultiplier: 1.30
+    requiredAllTags: [AREA]
+    excludedTags: [AURA]
+    modifiers:
+      - stat: ALL_DAMAGE
+        op: MORE
+        value: 0.45
+      - stat: AREA_OF_EFFECT
+        op: LESS
+        value: 0.30
+
+  - id: pierce_support
+    supportType: PIERCE_SUPPORT
+    name: "Pierce Support"
+    badge: "I"
+    gemColor: GREEN
+    manaMultiplier: 1.20
+    requiredAllTags: [PROJECTILE]
+    modifiers:
+      - stat: PROJECTILE_PIERCE
+        op: FLAT
+        value: 2
+      - stat: PROJECTILE_SPEED
+        op: INCREASED
+        value: 0.20
+
+  - id: chain_support
+    supportType: CHAIN_SUPPORT
+    name: "Chain Support"
+    badge: "H"
+    gemColor: GREEN
+    manaMultiplier: 1.35
+    requiredAllTags: [PROJECTILE]
+    modifiers:
+      - stat: PROJECTILE_CHAIN
+        op: FLAT
+        value: 2
+      - stat: PROJECTILE_DAMAGE
+        op: LESS
+        value: 0.15
+
+  - id: pyre_conversion
+    supportType: PYRE_CONVERSION
+    name: "Pyre Conversion Support"
+    badge: "Y"
+    gemColor: RED
+    manaMultiplier: 1.25
+    requiredAnyTags: [ATTACK, SPELL]
+    excludedTags: [AURA]
+    modifiers:
+      - stat: PHYS_TO_FIRE_CONVERSION
+        op: FLAT
+        value: 0.50
+      - stat: FIRE_DAMAGE
+        op: MORE
+        value: 0.20

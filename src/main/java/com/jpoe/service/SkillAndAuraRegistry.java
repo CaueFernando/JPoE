@@ -42,13 +42,21 @@ public class SkillAndAuraRegistry {
     private final Map<String, SupportDefinition> supportsById = new LinkedHashMap<>();
     private final Map<String, AuraDefinition> aurasById = new LinkedHashMap<>();
 
+    // Data-driven Focus Budget & Deterministic Skill/Support Unlock Progression (data/focus_rules.yml)
+    private int baseCharacterFocus = 25;
+    private int focusPerLevel = 1;
+    private List<Integer> supportSlotCosts = List.of(0, 10, 25, 45, 70);
+    private final Map<SkillType, Integer> skillUnlockLevels = new EnumMap<>(SkillType.class);
+    private final Map<SupportGemType, Integer> supportUnlockLevels = new EnumMap<>(SupportGemType.class);
+
     public SkillAndAuraRegistry() {
         loadSkills();
         loadSupports();
         loadAuras();
+        loadFocusRules();
         defaultInstance = this;
-        log.info("SkillAndAuraRegistry loaded: {} skills, {} supports, {} flat-reservation auras",
-                skillsByType.size(), supportsById.size(), aurasById.size());
+        log.info("SkillAndAuraRegistry loaded: {} skills, {} supports, {} flat-reservation auras, focus slot costs={}",
+                skillsByType.size(), supportsById.size(), aurasById.size(), supportSlotCosts);
     }
 
     public static SkillAndAuraRegistry getDefault() {
@@ -165,6 +173,54 @@ public class SkillAndAuraRegistry {
             out.add(new Modifier(st, op, hi > 0f ? (lo + hi) * 0.5f : val, lo, hi, cond, Set.of(), src));
         }
         return List.copyOf(out);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void loadFocusRules() {
+        Map<String, Object> root = loadYaml("data/focus_rules.yml");
+        Map<String, Object> focusMap = (Map<String, Object>) root.getOrDefault("focus", Map.of());
+        baseCharacterFocus = asInt(focusMap.get("baseCharacterFocus"), 25);
+        focusPerLevel = asInt(focusMap.get("focusPerLevel"), 1);
+        List<?> rawCosts = (List<?>) focusMap.getOrDefault("supportSlotCosts", List.of(0, 10, 25, 45, 70));
+        List<Integer> parsedCosts = new ArrayList<>();
+        for (Object c : rawCosts) {
+            parsedCosts.add(asInt(c, 0));
+        }
+        if (!parsedCosts.isEmpty()) {
+            supportSlotCosts = List.copyOf(parsedCosts);
+        }
+        Map<String, Object> sUnlocks = (Map<String, Object>) root.getOrDefault("skillUnlocks", Map.of());
+        for (var e : sUnlocks.entrySet()) {
+            try {
+                skillUnlockLevels.put(SkillType.valueOf(e.getKey()), asInt(e.getValue(), 1));
+            } catch (IllegalArgumentException ignored) {}
+        }
+        Map<String, Object> supUnlocks = (Map<String, Object>) root.getOrDefault("supportUnlocks", Map.of());
+        for (var e : supUnlocks.entrySet()) {
+            try {
+                supportUnlockLevels.put(SupportGemType.valueOf(e.getKey()), asInt(e.getValue(), 1));
+            } catch (IllegalArgumentException ignored) {}
+        }
+    }
+
+    public int getBaseCharacterFocus() { return baseCharacterFocus; }
+    public int getFocusPerLevel() { return focusPerLevel; }
+    public List<Integer> getSupportSlotCosts() { return supportSlotCosts; }
+
+    public int getSkillUnlockLevel(SkillType skill) {
+        return skillUnlockLevels.getOrDefault(skill, 1);
+    }
+
+    public int getSupportUnlockLevel(SupportGemType support) {
+        return supportUnlockLevels.getOrDefault(support, 1);
+    }
+
+    public Map<SkillType, Integer> getSkillUnlockLevels() {
+        return Collections.unmodifiableMap(skillUnlockLevels);
+    }
+
+    public Map<SupportGemType, Integer> getSupportUnlockLevels() {
+        return Collections.unmodifiableMap(supportUnlockLevels);
     }
 
     public SkillDefinition getSkill(SkillType type) {

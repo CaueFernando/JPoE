@@ -47,34 +47,28 @@ class JpoeServicesTest {
         Item starterClub = lootService.createStarterClub();
         Player player = new Player(balance, starterClub, 100f, 100f);
 
-        // Starter Driftwood Club has Heavy Strike pre-socketed in R-R socket 0; Cleave is NOT unlocked yet
+        // New Skill Codex ([K]): Marauder starts with Heavy Strike, Cleave & Dash configured (zero physical skill gems!);
+        // Higher-level skills like Leap Slam remain locked until learned in the Codex!
         assertTrue(player.isSkillUnlocked(SkillType.HEAVY_STRIKE));
-        assertFalse(player.isSkillUnlocked(SkillType.CLEAVE));
-
-        // Authentic PoE: picking up Cleave places it in the inventory grid (still locked until socketed!)
-        Item cleaveGem = lootService.createSkillGem(SkillType.CLEAVE);
-        player.pickupItem(cleaveGem);
-        assertFalse(player.isSkillUnlocked(SkillType.CLEAVE));
-
-        // Quick-socketing Cleave into Driftwood Club's free Red socket unlocks it & allows binding to RMB/Q/W/E/R!
-        assertNotNull(player.quickSocketGemFromGrid(cleaveGem));
         assertTrue(player.isSkillUnlocked(SkillType.CLEAVE));
+        assertFalse(player.isSkillUnlocked(SkillType.LEAP_SLAM));
+
+        // Bind Cleave directly to RMB without needing any physical skill gem in gear!
         player.bindSkill(HotbarSlot.RMB, SkillType.CLEAVE);
         assertEquals(SkillType.CLEAVE, player.getBoundSkill(HotbarSlot.RMB));
 
-        // Linked Support Gem test: swap Heavy Strike out for Added Fire Damage Support linked to Cleave!
+        // Attach Added Fire Damage Support directly onto Cleave (slot 1) in the Skill Codex!
         SkillSheetStats unlinkedStats = combatService.computeSkillStats(player, SkillType.CLEAVE);
         assertEquals(0f, unlinkedStats.fireMax(), 0.01f);
 
-        Item addedFire = lootService.createSupportGem(SupportGemType.ADDED_FIRE_DAMAGE);
-        starterClub.socketGemAt(0, addedFire);
+        assertTrue(player.getSkillCodex().addSupportToSlot(1, SupportGemType.ADDED_FIRE_DAMAGE));
         SkillSheetStats supportedStats = combatService.computeSkillStats(player, SkillType.CLEAVE);
         assertTrue(supportedStats.fireMax() > 1f);
         assertTrue(supportedStats.estimatedDps() > unlinkedStats.estimatedDps());
         assertEquals(1, supportedStats.linkedSupports().size());
 
-        // Unsocketing Cleave disables it again!
-        starterClub.unsocketGemAt(1);
+        // Removing Cleave from its Codex slot disables it cleanly!
+        player.getSkillCodex().setActiveSlotSkill(1, null);
         assertFalse(player.isSkillUnlocked(SkillType.CLEAVE));
 
         DamageResult hit = combatService.calculatePlayerDamage(player, SkillType.BASIC_ATTACK);

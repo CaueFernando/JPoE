@@ -9,6 +9,7 @@ import com.jpoe.domain.InventoryGrid;
 import com.jpoe.domain.Item;
 import com.jpoe.domain.ItemType;
 import com.jpoe.domain.PassiveTotals;
+import com.jpoe.domain.SkillCodex;
 import com.jpoe.domain.SkillSupportSummary;
 import com.jpoe.domain.SkillTag;
 import com.jpoe.domain.SkillType;
@@ -101,9 +102,10 @@ public class Player {
     private float knockVx;
     private float knockVy;
 
-    // Gear (10-Slot Equipment Loadout) & Diablo/PoE Matrix Inventory
+    // Gear (10-Slot Equipment Loadout), Skill Codex (Focus Budget) & 12x5 Matrix Inventory
     private final EquipmentLoadout equipment = new EquipmentLoadout();
     private final InventoryGrid inventoryGrid = new InventoryGrid();
+    private final SkillCodex skillCodex = new SkillCodex();
 
     // Passive Skill Tree
     private final Set<String> allocatedPassives = new LinkedHashSet<>();
@@ -202,12 +204,13 @@ public class Player {
     }
 
     /**
-     * Authentic Path of Exile rule: an active skill gem is ONLY available while socketed
-     * inside an equipped piece of gear! Basic Attack & Move Only are always available.
+     * Skills are now configured in the dedicated {@link SkillCodex} ([K]) with zero physical skill gems!
+     * (Also accepts legacy gear-socketed skill gems for backward compatibility with older unit tests.)
      */
     public boolean isSkillUnlocked(SkillType skill) {
         if (skill == null) return false;
         if (!skill.isRequiresGem()) return true;
+        if (skillCodex.isSkillConfigured(skill)) return true;
         for (Item eq : getEquippedItems()) {
             if (eq.containsSkillGem(skill)) {
                 return true;
@@ -217,13 +220,34 @@ public class Player {
     }
 
     public List<SkillType> getSocketedActiveSkills() {
-        List<SkillType> list = new ArrayList<>();
+        Set<SkillType> out = new LinkedHashSet<>(skillCodex.getConfiguredActiveSkills());
         for (SkillType st : SkillType.values()) {
-            if (st.isRequiresGem() && isSkillUnlocked(st)) {
-                list.add(st);
+            if (st.isRequiresGem() && !out.contains(st)) {
+                for (Item eq : getEquippedItems()) {
+                    if (eq.containsSkillGem(st)) {
+                        out.add(st);
+                        break;
+                    }
+                }
             }
         }
-        return list;
+        return new ArrayList<>(out);
+    }
+
+    /**
+     * Total Focus budget evaluated via {@link ModifierEngine} (modest character base + equipment & passive Focus!).
+     */
+    public int getTotalFocus() {
+        SkillAndAuraRegistry reg = SkillAndAuraRegistry.getDefault();
+        float baseFocus = reg.getBaseCharacterFocus() + Math.max(0, level - 1) * reg.getFocusPerLevel();
+        float total = modifierEngine.evaluate(StatType.FOCUS, baseFocus, collectAllModifiers(), ModifierContext.DEFAULT);
+        return Math.max(0, Math.round(total));
+    }
+
+    /** Evaluates live Focus allocation across all Codex Active Skill slots (with predictable deactivation on over-budget!). */
+    public SkillCodex.FocusEvaluation evaluateCodexFocus() {
+        SkillAndAuraRegistry reg = SkillAndAuraRegistry.getDefault();
+        return skillCodex.evaluateFocus(getTotalFocus(), reg.getSupportSlotCosts());
     }
 
     /**
@@ -240,11 +264,17 @@ public class Player {
     }
 
     /**
-     * Computes aggregated tag-compatible linked Support Gem bonuses for a skill from equipped gear.
+     * Computes aggregated tag-compatible active Supports for a skill from {@link SkillCodex} (respecting Focus budget!),
+     * with clean fallback to legacy gear-socketed support gems if present.
      */
     public SkillSupportSummary getSupportSummary(SkillType skill) {
         if (skill == null) return SkillSupportSummary.UNAVAILABLE;
         if (!skill.isRequiresGem()) return SkillSupportSummary.INNATE;
+
+        if (skillCodex.isSkillConfigured(skill)) {
+            List<SupportGemType> activeCodexSupports = evaluateCodexFocus().getActiveSupportsFor(skill);
+            return SkillSupportSummary.fromLinkedSupports(activeCodexSupports);
+        }
 
         SkillAndAuraRegistry reg = SkillAndAuraRegistry.getDefault();
         boolean found = false;

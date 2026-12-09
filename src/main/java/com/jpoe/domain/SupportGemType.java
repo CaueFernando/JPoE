@@ -99,6 +99,42 @@ public enum SupportGemType {
             0f, 0f, 0f, 0f, 0f, 0f, 0f, 1.15f,
             "+45% Increased Skill Effect Duration",
             "115% Mana Cost Multiplier"
+    ),
+    CONCENTRATED_EFFECT(
+            "Concentrated Effect Support",
+            "K",
+            GemColor.BLUE,
+            "support_blue",
+            0f, 0f, 0f, 0f, 0f, -0.30f, 0f, 1.30f,
+            "45% MORE Area Damage, 30% LESS Area of Effect",
+            "130% Mana Cost Multiplier"
+    ),
+    PIERCE_SUPPORT(
+            "Pierce Support",
+            "I",
+            GemColor.GREEN,
+            "support_green",
+            0f, 0f, 0f, 0f, 0f, 0f, 0f, 1.20f,
+            "Projectiles Pierce +2 Targets & +20% Projectile Speed",
+            "120% Mana Cost Multiplier"
+    ),
+    CHAIN_SUPPORT(
+            "Chain Support",
+            "H",
+            GemColor.GREEN,
+            "support_green",
+            0f, 0f, 0f, 0f, 0f, 0f, 0f, 1.35f,
+            "Projectiles Chain +2 Times, 15% LESS Projectile Damage",
+            "135% Mana Cost Multiplier"
+    ),
+    PYRE_CONVERSION(
+            "Pyre Conversion Support",
+            "Y",
+            GemColor.RED,
+            "support_red",
+            0f, 0f, 0f, 0f, 0f, 0f, 0f, 1.25f,
+            "Converts 50% of Physical Damage to Fire & +20% MORE Fire",
+            "125% Mana Cost Multiplier"
     );
 
     private final String displayName;

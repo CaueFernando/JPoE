@@ -1,0 +1,41 @@
+# JPoE Skill Codex & Focus Budget Rules (Provisional & Data-Driven)
+# Focus grows primarily via Equipment Progression + a modest character baseline.
+# Support slots have progressive Focus costs so players choose between focusing on
+# 1 heavily-supported Main Skill or spreading Focus across multiple Active Skills!
+
+focus:
+  baseCharacterFocus: 25
+  focusPerLevel: 1
+  maxActiveSkills: 6
+  maxSupportSlotsPerSkill: 5
+  # Progressive Focus cost per support slot index (1st, 2nd, 3rd, 4th, 5th support on a skill)
+  supportSlotCosts: [0, 10, 25, 45, 70]
+
+# Deterministic NPC / Level-based Skill Unlock Progression (zero random gem drops!)
+# Skills & Supports remain levelless forever — once acquired, they stay permanently in the Codex.
+skillUnlocks:
+  HEAVY_STRIKE: 1
+  CLEAVE: 1
+  DASH: 1
+  GROUND_SLAM: 2
+  FIREBOLT: 2
+  FROSTBOLT: 3
+  LEAP_SLAM: 4
+  SPARKS: 5
+  CHAIN_LIGHTNING: 6
+
+supportUnlocks:
+  ADDED_FIRE_DAMAGE: 1
+  INCREASED_AREA: 1
+  MELEE_PHYSICAL_DAMAGE: 2
+  FASTER_ATTACKS: 2
+  LIFE_LEECH: 3
+  CONCENTRATED_EFFECT: 3
+  MULTIPLE_PROJECTILES: 4
+  PIERCE_SUPPORT: 4
+  PYRE_CONVERSION: 5
+  INCREASED_CRIT: 5
+  FASTER_CASTING: 5
+  INCREASED_DURATION: 6
+  CHAIN_SUPPORT: 7
+  VOID_MANIPULATION: 8

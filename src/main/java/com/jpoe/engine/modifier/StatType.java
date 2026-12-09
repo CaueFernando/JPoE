@@ -77,6 +77,9 @@ public enum StatType {
     AURA_EFFECT,
     AURA_AREA,
 
+    // Skill Codex Focus Budget (grows mainly via equipment progression + modest character base)
+    FOCUS,
+
     // Local Item Meta-Amplification (NEVER amplified recursively!)
     PREFIX_MODIFIER_EFFECT,
     SUFFIX_MODIFIER_EFFECT,

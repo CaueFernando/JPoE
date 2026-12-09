@@ -46,6 +46,7 @@ import com.jpoe.game.ui.CharacterSheetOverlay;
 import com.jpoe.game.ui.InventoryOverlay;
 import com.jpoe.game.ui.PassiveTreeOverlay;
 import com.jpoe.game.ui.PoeHudRenderer;
+import com.jpoe.game.ui.SkillCodexOverlay;
 import com.jpoe.game.world.MapProp;
 import com.jpoe.game.world.TwilightStrandMap;
 import com.jpoe.service.AreaService;
@@ -189,6 +190,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private final CharacterSheetOverlay characterSheetOverlay = new CharacterSheetOverlay();
     private final PassiveTreeOverlay passiveTreeOverlay = new PassiveTreeOverlay();
     private final AreaWaypointOverlay waypointOverlay = new AreaWaypointOverlay();
+    private final SkillCodexOverlay skillCodexOverlay = new SkillCodexOverlay();
     private final GlyphLayout layout = new GlyphLayout();
 
     // Gameplay state
@@ -235,6 +237,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private boolean characterSheetOpen;
     private boolean passiveTreeOpen;
     private boolean waypointOpen;
+    private boolean skillCodexOpen;
     private boolean paused;
     private boolean victory;
     private boolean runRecorded;
@@ -634,6 +637,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private void handleGlobalHotkeys() {
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
             if (hudRenderer.isSkillPickerOpen()) hudRenderer.closeSkillPicker();
+            else if (skillCodexOpen) skillCodexOpen = false;
             else if (waypointOpen) waypointOpen = false;
             else if (passiveTreeOpen) passiveTreeOpen = false;
             else if (inventoryOpen || characterSheetOpen) {
@@ -683,6 +687,17 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 passiveTreeOpen = false;
                 inventoryOpen = false;
                 characterSheetOpen = false;
+                skillCodexOpen = false;
+            }
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.K) && !paused && !victory && player.isAlive()) {
+            hudRenderer.closeSkillPicker();
+            skillCodexOpen = !skillCodexOpen;
+            if (skillCodexOpen) {
+                passiveTreeOpen = false;
+                inventoryOpen = false;
+                characterSheetOpen = false;
+                waypointOpen = false;
             }
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.F5) && player != null && player.isAlive()) {
@@ -782,6 +797,10 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 if (inventoryOpen) passiveTreeOpen = false;
             } else if (hudRenderer.handleHudSkillClick(mouseScreenX, mouseScreenY, player, game.getAssets())) {
                 // Handled by 6-slot assignable skill bar or skill picker popup!
+            } else if (skillCodexOpen && skillCodexOverlay.handleLeftClick(mouseScreenX, mouseScreenY, player, game.getAssets())) {
+                if (skillCodexOverlay.consumeCloseRequested()) {
+                    skillCodexOpen = false;
+                }
             } else if (waypointOpen && waypointOverlay.handleLeftClick(mouseScreenX, mouseScreenY,
                     progressionService.getAllAreas(), game.getActiveUnlockedAreas(), areaService.getCurrentAreaId(),
                     game.getAssets(), this::travelToArea)) {
@@ -2711,6 +2730,9 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         if (waypointOpen) {
             waypointOverlay.render(hudBatch, assets, progressionService.getAllAreas(),
                     game.getActiveUnlockedAreas(), areaService.getCurrentAreaId(), mouseScreenX, mouseScreenY);
+        }
+        if (skillCodexOpen) {
+            skillCodexOverlay.render(hudBatch, assets, player, game.getCombatService(), mouseScreenX, mouseScreenY);
         }
 
         if (victory) {
