@@ -119,3 +119,21 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Upgraded `InventoryOverlay` with PoE-style top-left stack count badges (`1..999`), single-unit decrement on crafting (hold `SHIFT` to repeat-craft while orbs remain!), `Ctrl + Left-Click` half-stack splitting, and `Stack X / 999` tooltip readout.
   - Re-sliced all 10 normal belt icons (`belt_*.png`) to `200x96` wide edge-to-edge proportions so belts fill the `2x1` slot cleanly instead of looking small/ring-like.
 - **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **23/23 passing** (new `currencyOrbsStackUpTo999SplitMergeAndOverflowCleanly` test in `EquipmentAndCraftingTest`).
+
+## Major Architectural Reformulation — Skill Codex (`[K]`) with Focus Budget + Essence Stones & Link Resonances
+- **Implemented:**
+  - Authored `DESIGN_STUDY_SKILLS_AND_SOCKETS.md` comparing Path of Exile, Torchlight: Infinite, Diablo II/III/IV, and Last Epoch, and consolidated ADR-009 in `DECISIONS.md` and Phase 6 in `ROADMAP.md`.
+  - **Skill Codex (`[K]`) & Progressive Focus Budget (`8c9c84e`):**
+    - Added `StatType.FOCUS`, `data/focus_rules.yml` (base character Focus `25 + 1/level`, progressive slot costs `[0, 10, 25, 45, 70]`, deterministic character-level unlocks for all 9 active skills and 14 supports — all provisional & YAML-configurable).
+    - Created `SkillCodex` (6 active skill slots × up to 5 tag-compatible supports, deterministic `evaluateFocus` preserving configuration while flagging excess supports inactive if Focus drops on gear swap) and `[K]` `SkillCodexOverlay` (Focus budget bar, active slots, support configuration, tag-filtered support picker, and deterministic Unlock/Acquire Trainer tab).
+    - Added 4 behavioral supports (`Concentrated Effect`, `Pierce`, `Chain`, `Pyre Conversion`) to `SupportGemType` and `data/supports.yml` (now 14 total supports).
+  - **Essence Stones & Link Resonances (`5f9b391`):**
+    - Added `ItemType.ESSENCE_STONE`, `EssenceStoneDefinition`, `SocketResonanceDefinition`, `SocketSystemRegistry`, `data/essence_stones.yml` (12 contextual R/G/B Essence Stones granting distinct Weapon vs Armour vs Shield effects), and `data/socket_resonances.yml` (16 Link Resonances across 2L, 3L, 4L, and 6L including **Blood Pact** `R-R-R-B`, **Arcane Guardian** `B-B-B-R`, **Phantom Hunter** `G-G-G-B`, and **Sovereign Chorus** `B-B-R-G`).
+    - Integrated Essence Stones and Link Resonances directly into `ItemModifierEvaluator` -> `ModifierEngine`, wired `BLOOD_MAGIC` skill life-spending into `Player`, and upgraded `InventoryOverlay` tooltips + the Active Resonances & Focus showcase bar.
+  - **Gear Focus Progression, Essence Stone Drops & Save Persistence (`27067cf`):**
+    - Added `baseFocus` across all 78 item bases (`ItemBaseDefinition`, `ItemDataRegistry`, `CraftingService`, `item_bases.yml`), plus `suffix_focus` in `data/affixes.yml` and `corrupt_focus` in `data/corruption_implicits.yml`.
+    - Replaced physical Skill/Support gem drops in `LootService` and starter inventories (`TwilightStrand3DScreen`, `TwilightStrandScreen`) with Essence Stones (`crimson_ruby`, `verdant_emerald`, `azure_sapphire`, guaranteed `volcanic_ember` on first zombie).
+    - Upgraded `CharacterSaveService` (`schemaVersion: 2`, backward-compatible with v1) to persist & restore `SkillCodex`, `baseFocus`, and `essenceStoneId` on items/sockets.
+  - **Automated Verification:** Added `SkillCodexAndResonanceTest` (5 integration tests covering gear Focus scaling + graceful over-budget deactivation, behavioral tag supports, contextual Weapon/Armour/Shield Essence Stones, Blood Pact / Arcane Guardian / Phantom Hunter / dual-group Link Resonances, and full save/load + LAN session compatibility).
+- **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **28/28 passing** across 8 test suites, executable JAR repackaged cleanly.
+- **Manual Validation Needed:** Visual verification in-game of `[K]` `SkillCodexOverlay` layout & Focus over-budget indicator, Essence Stone tooltips & Link Resonance activation banners in `[I]`, and live combat feel of Blood Pact / Arcane Guardian / behavioral supports.

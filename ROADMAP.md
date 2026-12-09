@@ -71,13 +71,21 @@
 - **Status:** `[COMPLETED — Delivery 5]`
 
 ### Future Backlog & Post-Core Evolution
-- **Phase 6 — Shared Authoritative Client-Server Engine & LAN Co-op (Up to 4 Players, Configurable)** `[PRIORITY: HIGH | COMPLEXITY: HIGH]`
-  - **Dependencies:** Phases 1–5 (headless deterministic services & atomic character persistence).
+- **Phase 6 — Skill Codex (`[K]`) with Focus Budget + Essence Stones & Link Resonances** `[PRIORITY: CRITICAL | COMPLEXITY: HIGH]`
+  - **Dependencies:** Phases 1–5 (`ModifierEngine`, `SkillTag`, `ItemModifierEvaluator`, `CharacterSaveService`).
+  - **Status:** `[COMPLETED — Deliveries 11–14]`
+  - **Completed:**
+    - Eliminated physical Skill/Support gem drops; implemented `[K]` `SkillCodexOverlay` + `SkillCodex` (`data/focus_rules.yml`, progressive slot costs `[0, 10, 25, 45, 70]`, deterministic level unlocks, Focus growth from equipment bases/affixes/corruptions/stones, graceful over-budget support deactivation preserving configuration).
+    - Added 4 behavioral supports (`Concentrated Effect`, `Pierce`, `Chain`, `Pyre Conversion` -> 14 total supports in `data/supports.yml`).
+    - Implemented Model 2 Equipment Sockets: 12 contextual **Essence Stones** (`data/essence_stones.yml` — Weapon vs Armour vs Shield effects) + 16 **Link Resonances** (`data/socket_resonances.yml`, including 4L signature Resonances **Blood Pact** `R-R-R-B`, **Arcane Guardian** `B-B-B-R`, **Phantom Hunter** `G-G-G-B`, **Sovereign Chorus** `B-B-R-G`, plus 2L/3L/6L Resonances) integrated natively into `ModifierEngine`, `InventoryOverlay`, `LootService`, `CharacterSaveService` (`schemaVersion: 2`), and `SkillCodexAndResonanceTest`.
+- **Phase 7 — Campaign Expansion, New Maps, Monsters & Bosses** `[NEXT PRIORITY: CRITICAL | COMPLEXITY: HIGH]`
+  - **Direction:** Consolidated project priority — expand playable areas beyond *The Twilight Strand*, introduce new enemy archetypes, boss encounters, and Lioneye's Watch town hub (NPC Skill Codex Trainer, Stash Tabs, Area Waypoints) before adding any new complex core systems.
+- **Phase 8 — Shared Authoritative Client-Server Engine & LAN Co-op (Up to 4 Players, Configurable)** `[PRIORITY: HIGH | COMPLEXITY: HIGH]`
+  - **Dependencies:** Phases 1–6 (headless deterministic services & atomic character persistence).
   - **Status:** `[CORE AUTHORITATIVE ENGINE & TCP/DISCOVERY LAYER COMPLETED — Delivery 10]`
   - **Completed:** `GameSessionServer` (shared SP/LAN authoritative core, configurable `maxPlayers: 4`, `LootAllocationMode` `FREE_FOR_ALL`/`SHORT_ALLOCATION`/`PERMANENT_ALLOCATION`, proximity Aura sharing via `AURA_AREA`/`AURA_EFFECT`, atomic player-to-player trade with rollback & anti-duplication, atomic disconnect persistence), `LanHostServer` (zero-dependency TCP compact snapshot & beacon server), `LanSessionAndMultiplayerTest` (passing).
   - **Remaining for Interactive LAN UI:** Title Screen Host/Join LAN browser modal + remote co-op player 3D actor interpolation in `TwilightStrand3DScreen`.
-- **Phase 7 — Lioneye's Watch Town Hub & NPC Vendors / Stash Tabs**: Town scene past the Iron Gate with Stash, Gem Vendor, and Area Waypoint selector (Area Waypoint `[M]` + 4 progressive areas + live Magic/Rare elites completed in Delivery 9!).
-- **Phase 8 — Additional Playable Classes (Ranger, Witch, Duelist)**: Distinct starting positions on the 649-node Passive Tree and starting gear/skills.
-- **Phase 9 — Dedicated 3D Weapon/Shield Visual Attachments & Status Ailments**:
+- **Phase 9 — Additional Playable Classes (Ranger, Witch, Duelist)**: Distinct starting positions on the 649-node Passive Tree and starting gear/skills.
+- **Phase 10 — Dedicated 3D Weapon/Shield Visual Attachments & Status Ailments**:
   - **3D Dual Wield & Weapon/Shield Attachments:** `[COMPLETED — Delivery 6]` (`rightHandBone` + `leftHandBone`, all 10 3D weapon/shield models, alternating dual-wield swings & simultaneous 60%+60% dual-wield Cleave!).
   - **Remaining:** Status Ailment DoT systems (Ignite, Chill/Freeze, Shock, Poison/Bleed) wired into `ModifierEngine` duration & elemental/chaos scaling.
