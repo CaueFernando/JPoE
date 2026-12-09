@@ -4,270 +4,210 @@ import com.jpoe.domain.PassiveNode;
 import com.jpoe.domain.PassiveNodeType;
 import com.jpoe.domain.PassiveTotals;
 import com.jpoe.engine.modifier.Modifier;
+import com.jpoe.engine.modifier.ModifierCondition;
+import com.jpoe.engine.modifier.ModifierOp;
 import com.jpoe.engine.modifier.StatType;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.yaml.snakeyaml.Yaml;
 
+import java.io.InputStream;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
 import java.util.Set;
 
 /**
- * Defines the Marauder Passive Skill Tree graph (Start, Small, Notable, and iconic Keystones)
- * and evaluates node connectivity and aggregated stat bonuses.
+ * Data-driven Passive Skill Tree graph service loading 600+ nodes from {@code data/passive_tree.yml}.
+ * Automatically validates graph connectivity, edge symmetry, unique IDs, and modifier integrity on startup.
  */
+@Slf4j
 @Service
 public class PassiveTreeService {
 
     public static final String START_NODE_ID = "marauder_start";
 
     private final Map<String, PassiveNode> nodes = new LinkedHashMap<>();
+    private final Set<String> clusters = new LinkedHashSet<>();
 
     public PassiveTreeService() {
-        buildMarauderTree();
+        loadFromYaml("data/passive_tree.yml");
+        ValidationReport report = validateGraph();
+        if (!report.valid()) {
+            throw new IllegalStateException("Passive tree graph validation failed: " + report.errors());
+        }
+        log.info("PassiveTreeService loaded & validated: {} total nodes ({} allocatable), {} clusters, {} keystones",
+                report.totalNodes(), report.allocatableNodes(), clusters.size(), report.keystoneCount());
     }
 
-    private void buildMarauderTree() {
-        // Center Origin
-        add(PassiveNode.builder()
-                .id(START_NODE_ID)
-                .name("Marauder Origin")
-                .type(PassiveNodeType.START)
-                .nx(0.00f).ny(0.00f)
-                .neighbors(List.of("brut_1", "life_1", "crit_1"))
-                .descriptionLines(List.of("Starting node of the Karui Marauder.", "+10 Strength (baseline)"))
-                .build());
+    public record ValidationReport(
+            boolean valid,
+            int totalNodes,
+            int allocatableNodes,
+            int reachableNodes,
+            int keystoneCount,
+            int notableCount,
+            List<String> errors
+    ) {}
 
-        // ==================== BRANCH 1: BRUTALITY (North-East) -> Resolute Technique ====================
-        add(PassiveNode.builder()
-                .id("brut_1")
-                .name("Brutal Might")
-                .type(PassiveNodeType.SMALL)
-                .nx(0.18f).ny(0.22f)
-                .neighbors(List.of(START_NODE_ID, "brut_2", "brut_3", "life_1"))
-                .physicalDamagePercent(0.12f)
-                .descriptionLines(List.of("12% increased Physical Damage"))
-                .build());
+    @SuppressWarnings("unchecked")
+    private void loadFromYaml(String path) {
+        Yaml yaml = new Yaml();
+        Map<String, Object> root;
+        try (InputStream in = getClass().getClassLoader().getResourceAsStream(path)) {
+            if (in == null) throw new IllegalStateException("Missing passive tree resource: " + path);
+            root = (Map<String, Object>) yaml.load(in);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed loading " + path + ": " + e.getMessage(), e);
+        }
 
-        add(PassiveNode.builder()
-                .id("brut_2")
-                .name("Fury")
-                .type(PassiveNodeType.SMALL)
-                .nx(0.36f).ny(0.12f)
-                .neighbors(List.of("brut_1", "brut_notable", "crit_1"))
-                .attackSpeedPercent(0.08f)
-                .descriptionLines(List.of("8% increased Attack Speed"))
-                .build());
+        List<Map<String, Object>> rawNodes = (List<Map<String, Object>>) root.getOrDefault("nodes", List.of());
+        for (Map<String, Object> rn : rawNodes) {
+            String id = String.valueOf(rn.get("id"));
+            if (nodes.containsKey(id)) {
+                throw new IllegalStateException("Duplicate passive node ID in YAML: " + id);
+            }
+            String name = String.valueOf(rn.get("name"));
+            PassiveNodeType type = PassiveNodeType.valueOf(String.valueOf(rn.get("type")));
+            String cluster = String.valueOf(rn.getOrDefault("cluster", "core"));
+            clusters.add(cluster);
 
-        add(PassiveNode.builder()
-                .id("brut_3")
-                .name("Heavy Hand")
-                .type(PassiveNodeType.SMALL)
-                .nx(0.24f).ny(0.46f)
-                .neighbors(List.of("brut_1", "brut_notable"))
-                .physicalDamagePercent(0.14f)
-                .bonusArmor(10f)
-                .descriptionLines(List.of("14% increased Physical Damage", "+10 Armour"))
-                .build());
+            float nx = asFloat(rn.get("nx"), 0f);
+            float ny = asFloat(rn.get("ny"), 0f);
+            List<String> neighbors = (List<String>) rn.getOrDefault("neighbors", List.of());
+            List<String> desc = (List<String>) rn.getOrDefault("description", List.of());
 
-        add(PassiveNode.builder()
-                .id("brut_notable")
-                .name("Butchery")
-                .type(PassiveNodeType.NOTABLE)
-                .nx(0.48f).ny(0.38f)
-                .neighbors(List.of("brut_2", "brut_3", "brut_4"))
-                .physicalDamagePercent(0.24f)
-                .attackSpeedPercent(0.10f)
-                .descriptionLines(List.of("24% increased Physical Damage", "10% increased Attack Speed"))
-                .build());
+            List<Modifier> mods = new ArrayList<>();
+            List<Map<String, Object>> rawMods = (List<Map<String, Object>>) rn.getOrDefault("modifiers", List.of());
+            for (Map<String, Object> rm : rawMods) {
+                StatType stat = StatType.valueOf(String.valueOf(rm.get("stat")));
+                ModifierOp op = ModifierOp.valueOf(String.valueOf(rm.get("op")));
+                float val = asFloat(rm.get("value"), 0f);
+                ModifierCondition cond = rm.containsKey("condition")
+                        ? ModifierCondition.valueOf(String.valueOf(rm.get("condition")))
+                        : ModifierCondition.ALWAYS;
+                mods.add(new Modifier(stat, op, val, 0f, 0f, cond, Set.of(), "passive:" + id));
+            }
 
-        add(PassiveNode.builder()
-                .id("brut_4")
-                .name("Titanic Impact")
-                .type(PassiveNodeType.SMALL)
-                .nx(0.66f).ny(0.56f)
-                .neighbors(List.of("brut_notable", "keystone_rt"))
-                .physicalDamagePercent(0.16f)
-                .bonusLife(14f)
-                .descriptionLines(List.of("16% increased Physical Damage", "+14 to Maximum Life"))
-                .build());
-
-        add(PassiveNode.builder()
-                .id("keystone_rt")
-                .name("Resolute Technique")
-                .type(PassiveNodeType.KEYSTONE)
-                .nx(0.82f).ny(0.74f)
-                .neighbors(List.of("brut_4"))
-                .morePhysicalMultiplier(0.32f)
-                .resoluteTechnique(true)
-                .descriptionLines(List.of(
-                        "32% MORE Physical Damage (guaranteed strikes)",
-                        "Never deal Critical Strikes",
-                        "\"Strike true, without reliance on luck.\""
-                ))
-                .build());
-
-        // ==================== BRANCH 2: FORTITUDE (West / North-West) -> Blood Magic ====================
-        add(PassiveNode.builder()
-                .id("life_1")
-                .name("Toughness")
-                .type(PassiveNodeType.SMALL)
-                .nx(-0.22f).ny(0.16f)
-                .neighbors(List.of(START_NODE_ID, "life_2", "life_3", "brut_1"))
-                .bonusLife(20f)
-                .descriptionLines(List.of("+20 to Maximum Life"))
-                .build());
-
-        add(PassiveNode.builder()
-                .id("life_2")
-                .name("Stone Skin")
-                .type(PassiveNodeType.SMALL)
-                .nx(-0.34f).ny(0.42f)
-                .neighbors(List.of("life_1", "life_notable"))
-                .bonusArmor(22f)
-                .bonusLifeRegen(1.5f)
-                .descriptionLines(List.of("+22 Armour", "+1.5 Life Regenerated per second"))
-                .build());
-
-        add(PassiveNode.builder()
-                .id("life_3")
-                .name("Vigour")
-                .type(PassiveNodeType.SMALL)
-                .nx(-0.36f).ny(-0.12f)
-                .neighbors(List.of("life_1", "life_notable", "crit_3"))
-                .bonusLife(24f)
-                .bonusLifeRegen(1.2f)
-                .descriptionLines(List.of("+24 to Maximum Life", "+1.2 Life Regenerated per second"))
-                .build());
-
-        add(PassiveNode.builder()
-                .id("life_notable")
-                .name("Heart of the Warrior")
-                .type(PassiveNodeType.NOTABLE)
-                .nx(-0.56f).ny(0.20f)
-                .neighbors(List.of("life_2", "life_3", "life_4"))
-                .bonusLife(36f)
-                .lifePercent(0.15f)
-                .bonusLifeRegen(2.0f)
-                .descriptionLines(List.of(
-                        "+36 to Maximum Life",
-                        "15% increased Maximum Life",
-                        "+2.0 Life Regenerated per second"
-                ))
-                .build());
-
-        add(PassiveNode.builder()
-                .id("life_4")
-                .name("Juggernaut Plate")
-                .type(PassiveNodeType.SMALL)
-                .nx(-0.72f).ny(0.44f)
-                .neighbors(List.of("life_notable", "keystone_bm"))
-                .bonusArmor(28f)
-                .bonusLife(20f)
-                .descriptionLines(List.of("+28 Armour", "+20 to Maximum Life"))
-                .build());
-
-        add(PassiveNode.builder()
-                .id("keystone_bm")
-                .name("Blood Magic")
-                .type(PassiveNodeType.KEYSTONE)
-                .nx(-0.84f).ny(0.68f)
-                .neighbors(List.of("life_4"))
-                .lifePercent(0.40f)
-                .bloodMagic(true)
-                .descriptionLines(List.of(
-                        "Removes all Mana",
-                        "Skills spend Life instead of Mana",
-                        "40% increased Maximum Life"
-                ))
-                .build());
-
-        // ==================== BRANCH 3: FEROCITY & LEECH (South) -> Vaal Pact ====================
-        add(PassiveNode.builder()
-                .id("crit_1")
-                .name("Precision")
-                .type(PassiveNodeType.SMALL)
-                .nx(0.14f).ny(-0.24f)
-                .neighbors(List.of(START_NODE_ID, "crit_2", "crit_3", "brut_2"))
-                .critChanceBonus(0.06f)
-                .moveSpeedPercent(0.08f)
-                .descriptionLines(List.of("+6% to Critical Strike Chance", "8% increased Movement Speed"))
-                .build());
-
-        add(PassiveNode.builder()
-                .id("crit_2")
-                .name("Cruelty")
-                .type(PassiveNodeType.SMALL)
-                .nx(0.38f).ny(-0.36f)
-                .neighbors(List.of("crit_1", "crit_notable"))
-                .critMultiplierBonus(0.28f)
-                .physicalDamagePercent(0.08f)
-                .descriptionLines(List.of("+28% to Critical Strike Multiplier", "8% increased Physical Damage"))
-                .build());
-
-        add(PassiveNode.builder()
-                .id("crit_3")
-                .name("Fleetfoot")
-                .type(PassiveNodeType.SMALL)
-                .nx(-0.12f).ny(-0.44f)
-                .neighbors(List.of("crit_1", "crit_notable", "life_3"))
-                .moveSpeedPercent(0.12f)
-                .attackSpeedPercent(0.08f)
-                .descriptionLines(List.of("12% increased Movement Speed", "8% increased Attack Speed"))
-                .build());
-
-        add(PassiveNode.builder()
-                .id("crit_notable")
-                .name("Executioner")
-                .type(PassiveNodeType.NOTABLE)
-                .nx(0.18f).ny(-0.62f)
-                .neighbors(List.of("crit_2", "crit_3", "crit_4"))
-                .critChanceBonus(0.10f)
-                .critMultiplierBonus(0.35f)
-                .physicalDamagePercent(0.14f)
-                .descriptionLines(List.of(
-                        "+10% to Critical Strike Chance",
-                        "+35% to Critical Strike Multiplier",
-                        "14% increased Physical Damage"
-                ))
-                .build());
-
-        add(PassiveNode.builder()
-                .id("crit_4")
-                .name("Blood Drinker")
-                .type(PassiveNodeType.SMALL)
-                .nx(0.48f).ny(-0.70f)
-                .neighbors(List.of("crit_notable", "keystone_vp"))
-                .lifeLeechPercent(0.05f)
-                .bonusLife(16f)
-                .descriptionLines(List.of("5% of Melee Damage Leeched as Life", "+16 to Maximum Life"))
-                .build());
-
-        add(PassiveNode.builder()
-                .id("keystone_vp")
-                .name("Vaal Pact")
-                .type(PassiveNodeType.KEYSTONE)
-                .nx(0.76f).ny(-0.74f)
-                .neighbors(List.of("crit_4"))
-                .lifeLeechPercent(0.12f)
-                .attackSpeedPercent(0.15f)
-                .vaalPact(true)
-                .descriptionLines(List.of(
-                        "12% of Melee Damage Leeched as Life",
-                        "15% increased Attack Speed",
-                        "Life Regeneration has no effect"
-                ))
-                .build());
+            PassiveNode node = PassiveNode.builder()
+                    .id(id)
+                    .name(name)
+                    .type(type)
+                    .cluster(cluster)
+                    .nx(nx)
+                    .ny(ny)
+                    .neighbors(List.copyOf(neighbors))
+                    .descriptionLines(List.copyOf(desc))
+                    .modifiers(List.copyOf(mods))
+                    .build();
+            nodes.put(id, node);
+        }
     }
 
-    private void add(PassiveNode node) {
-        nodes.put(node.getId(), node);
+    /**
+     * Validates structural integrity of the entire Passive Tree graph:
+     * - Contains >= 600 allocatable nodes
+     * - Start node exists
+     * - Every neighbor link points to a valid node and is symmetric (undirected)
+     * - 100% of nodes are reachable from {@code marauder_start} via BFS
+     */
+    public ValidationReport validateGraph() {
+        List<String> errors = new ArrayList<>();
+        if (!nodes.containsKey(START_NODE_ID)) {
+            errors.add("Missing start node: " + START_NODE_ID);
+        }
+
+        int allocatable = 0;
+        int keystones = 0;
+        int notables = 0;
+        for (PassiveNode n : nodes.values()) {
+            if (n.getType() != PassiveNodeType.START) allocatable++;
+            if (n.getType() == PassiveNodeType.KEYSTONE) keystones++;
+            if (n.getType() == PassiveNodeType.NOTABLE) notables++;
+
+            for (String nbId : n.getNeighbors()) {
+                PassiveNode nb = nodes.get(nbId);
+                if (nb == null) {
+                    errors.add("Broken edge: " + n.getId() + " -> " + nbId);
+                } else if (!nb.getNeighbors().contains(n.getId())) {
+                    errors.add("Asymmetric edge: " + n.getId() + " -> " + nbId);
+                }
+            }
+        }
+
+        if (allocatable < 600) {
+            errors.add("Allocatable nodes below minimum 600: " + allocatable);
+        }
+
+        // BFS reachability check from start node
+        Set<String> visited = new HashSet<>();
+        if (nodes.containsKey(START_NODE_ID)) {
+            Queue<String> q = new ArrayDeque<>();
+            q.add(START_NODE_ID);
+            visited.add(START_NODE_ID);
+            while (!q.isEmpty()) {
+                PassiveNode cur = nodes.get(q.poll());
+                for (String nb : cur.getNeighbors()) {
+                    if (nodes.containsKey(nb) && visited.add(nb)) {
+                        q.add(nb);
+                    }
+                }
+            }
+        }
+        if (visited.size() != nodes.size()) {
+            errors.add("Disconnected nodes detected: reachable=" + visited.size() + ", total=" + nodes.size());
+        }
+
+        return new ValidationReport(errors.isEmpty(), nodes.size(), allocatable, visited.size(), keystones, notables, errors);
+    }
+
+    /** Finds shortest path (BFS) between two nodes — useful for UI path preview & automated tests. */
+    public List<String> findShortestPath(String fromId, String toId) {
+        if (!nodes.containsKey(fromId) || !nodes.containsKey(toId)) return List.of();
+        Map<String, String> parent = new LinkedHashMap<>();
+        Queue<String> q = new ArrayDeque<>();
+        q.add(fromId);
+        parent.put(fromId, null);
+        while (!q.isEmpty()) {
+            String cur = q.poll();
+            if (cur.equals(toId)) break;
+            for (String nb : nodes.get(cur).getNeighbors()) {
+                if (!parent.containsKey(nb)) {
+                    parent.put(nb, cur);
+                    q.add(nb);
+                }
+            }
+        }
+        if (!parent.containsKey(toId)) return List.of();
+        List<String> path = new ArrayList<>();
+        for (String cur = toId; cur != null; cur = parent.get(cur)) {
+            path.add(cur);
+        }
+        Collections.reverse(path);
+        return path;
     }
 
     public Collection<PassiveNode> getAllNodes() {
-        return nodes.values();
+        return Collections.unmodifiableCollection(nodes.values());
+    }
+
+    public int getNodeCount() {
+        return nodes.size();
+    }
+
+    public int getAllocatableNodeCount() {
+        return Math.max(0, nodes.size() - 1);
+    }
+
+    public Set<String> getClusterNames() {
+        return Collections.unmodifiableSet(clusters);
     }
 
     public PassiveNode getNode(String id) {
@@ -293,7 +233,6 @@ public class PassiveTreeService {
         float physPct = 0f, morePhys = 0f, ias = 0f, ms = 0f;
         float critChance = 0f, critMult = 0f, leech = 0f;
         boolean rt = false, bm = false, vp = false;
-
         List<Modifier> collectedMods = new ArrayList<>();
 
         for (String id : allocatedIds) {
@@ -302,25 +241,29 @@ public class PassiveTreeService {
             List<Modifier> nodeMods = n.toModifiers();
             collectedMods.addAll(nodeMods);
 
-            bonusLife += n.getBonusLife();
-            lifePct += n.getLifePercent();
-            bonusMana += n.getBonusMana();
-            bonusArmor += n.getBonusArmor();
-            bonusLifeRegen += n.getBonusLifeRegen();
-            physPct += n.getPhysicalDamagePercent();
-            morePhys += n.getMorePhysicalMultiplier();
-            ias += n.getAttackSpeedPercent();
-            ms += n.getMoveSpeedPercent();
-            critChance += n.getCritChanceBonus();
-            critMult += n.getCritMultiplierBonus();
-            leech += n.getLifeLeechPercent();
-            rt |= n.isResoluteTechnique();
-            bm |= n.isBloodMagic();
-            vp |= n.isVaalPact();
             for (Modifier m : nodeMods) {
-                if (m.stat() == StatType.RESOLUTE_TECHNIQUE) rt = true;
-                if (m.stat() == StatType.BLOOD_MAGIC) bm = true;
-                if (m.stat() == StatType.VAAL_PACT) vp = true;
+                switch (m.stat()) {
+                    case MAX_LIFE -> {
+                        if (m.op() == ModifierOp.FLAT) bonusLife += m.value();
+                        else if (m.op() == ModifierOp.INCREASED) lifePct += m.value();
+                    }
+                    case MAX_MANA -> { if (m.op() == ModifierOp.FLAT) bonusMana += m.value(); }
+                    case ARMOUR -> { if (m.op() == ModifierOp.FLAT) bonusArmor += m.value(); }
+                    case LIFE_REGEN -> { if (m.op() == ModifierOp.FLAT) bonusLifeRegen += m.value(); }
+                    case PHYSICAL_DAMAGE -> {
+                        if (m.op() == ModifierOp.INCREASED) physPct += m.value();
+                        else if (m.op() == ModifierOp.MORE) morePhys += m.value();
+                    }
+                    case ATTACK_SPEED -> { if (m.op() == ModifierOp.INCREASED) ias += m.value(); }
+                    case MOVEMENT_SPEED -> { if (m.op() == ModifierOp.INCREASED) ms += m.value(); }
+                    case CRIT_CHANCE -> { if (m.op() == ModifierOp.FLAT) critChance += m.value(); }
+                    case CRIT_MULTIPLIER -> { if (m.op() == ModifierOp.FLAT) critMult += m.value(); }
+                    case LIFE_LEECH -> { if (m.op() == ModifierOp.FLAT) leech += m.value(); }
+                    case RESOLUTE_TECHNIQUE -> rt = true;
+                    case BLOOD_MAGIC -> bm = true;
+                    case VAAL_PACT -> vp = true;
+                    default -> {}
+                }
             }
         }
 
@@ -329,5 +272,9 @@ public class PassiveTreeService {
                 physPct, morePhys, ias, ms, critChance, critMult, leech,
                 rt, bm, vp, List.copyOf(collectedMods)
         );
+    }
+
+    private float asFloat(Object o, float def) {
+        return (o instanceof Number n) ? n.floatValue() : def;
     }
 }

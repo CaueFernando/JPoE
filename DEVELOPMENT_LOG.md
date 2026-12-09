@@ -35,3 +35,11 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Upgraded `PoeHudRenderer` (Energy Shield bar on Life Globe, Reserved Mana indicator on Mana Globe, Active Aura buff bar above center crest) and `CharacterSheetOverlay` (ES, Evasion, Block, Chaos Res, Reserved Mana, Aura Effect).
 - **Tests:** `mvn -o test` -> **13/13 passing** (`JpoeServicesTest`: 3/3, `ModifierEngineTest`: 4/4, `EquipmentAndCraftingTest`: 4/4, `SkillTagsAndAuraTest`: 2/2).
 - **Manual Validation Needed:** Visual verification of HUD Energy Shield bar, Reserved Mana display, and Active Aura buff row during live gameplay.
+
+## Delivery 4 — Data-Driven 649-Node Passive Skill Tree & Zoom/Pan Constellation UI
+- **Implemented:**
+  - Created data-driven `src/main/resources/data/passive_tree.yml` containing **649 total nodes (648 allocatable)** organized across concentric highway rings, radial spokes, **52 thematic clusters** (covering Physical, Elemental, Chaos, Melee, Projectiles, Spells, Crit, all Weapon families, Dual Wield, Shields, Life, Mana, Energy Shield, Armour, Evasion, Resistances, Regen, Leech, Auras, Movement, Conversion, Duration, and Conditionals), and **12 build-defining Keystones** (including Resolute Technique, Blood Magic, Vaal Pact, Chaos Inoculation, Iron Reflexes, Mind Over Matter, Zealot's Oath, Elemental Overload, Point Blank, Acrobatics, Unwavering Stance, Aura Sovereign).
+  - Upgraded `PassiveTreeService` to load exclusively from YAML, execute automated startup graph validation (`validateGraph()`: node count >= 600, unique IDs, symmetric edges, 100% BFS reachability), provide shortest-path queries (`findShortestPath`), and emit standard `Modifier`s into `ModifierEngine`.
+  - Upgraded `PassiveTreeOverlay` & `TwilightStrand3DScreen` with mouse-wheel zoom (`0.22x`–`2.0x`), right-drag / WASD panning, `CENTER`/`+`/`-` buttons, and viewport culling for smooth rendering of 649 nodes.
+- **Tests:** `mvn -o test` -> **15/15 passing** (`PassiveTreeGraphTest`: 2/2 validating >= 600 reachable nodes, outer Keystone pathing, ModifierEngine integration & respec).
+- **Manual Validation Needed:** Visual inspection of zoom/pan feel, node readability, and label spacing across outer clusters in-game.

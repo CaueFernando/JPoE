@@ -480,7 +480,11 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         Gdx.input.setInputProcessor(new InputAdapter() {
             @Override
             public boolean scrolled(float amountX, float amountY) {
-                targetZoom = MathUtils.clamp(targetZoom + amountY * 0.12f, 0.62f, 1.45f);
+                if (passiveTreeOpen) {
+                    passiveTreeOverlay.adjustZoom(-amountY * 0.14f);
+                } else {
+                    targetZoom = MathUtils.clamp(targetZoom + amountY * 0.12f, 0.62f, 1.45f);
+                }
                 return true;
             }
         });

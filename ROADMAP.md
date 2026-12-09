@@ -59,7 +59,7 @@
   - Automated graph validator (node count >= 600, unique IDs, symmetric edges, 100% BFS reachability from start, valid modifier definitions).
   - Upgraded `PassiveTreeOverlay` with smooth zoom, drag-pan, culling, and cluster titles.
 - **Completion Criteria:** `PassiveTreeGraphTest` validates >= 600 reachable nodes, valid modifiers, and Keystone rules through `ModifierEngine`; existing passive tests pass.
-- **Status:** `[IN PROGRESS — Delivery 4]`
+- **Status:** `[COMPLETED — Delivery 4]`
 
 ### Phase 5 — Character Persistence, Monster Rarities (Normal/Magic/Rare/Boss), & Area Progression `[PRIORITY: MEDIUM-HIGH | COMPLEXITY: MEDIUM]`
 - **Dependencies:** Phases 1–4.
@@ -68,7 +68,7 @@
   - Data-driven `areas.yml` & `monster_mods.yml` supporting Normal, Magic, Rare, and Unique Boss monsters with area-level-driven loot `itemLevel` and difficulty/reward scaling.
   - Title screen character select/create/load flow + tooltip gear comparison.
 - **Completion Criteria:** Save/load round-trip preserves full item & character fidelity in `PersistenceAndProgressionTest`; Magic/Rare monsters spawn and scale loot properly.
-- **Status:** `[PLANNED — Delivery 5]`
+- **Status:** `[IN PROGRESS — Delivery 5]`
 
 ### Future Backlog (Post-Session)
 - **Phase 6 — Shared Authoritative Client-Server Engine & LAN Co-op (Up to 4 Players, Configurable)** `[PRIORITY: HIGH | COMPLEXITY: HIGH]`
