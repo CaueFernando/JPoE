@@ -434,11 +434,15 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             player.setLife(player.getMaxLife());
             player.setEnergyShield(player.getMaxEnergyShield());
         } else {
-            Item starterClub = game.getLootService().createStarterClub();
-            player = new Player(balance, starterClub, 240f, 470f);
+            com.jpoe.domain.CharacterClass chosenClass = game.getActiveCharacterClass() != null
+                    ? game.getActiveCharacterClass()
+                    : com.jpoe.domain.CharacterClass.PEDREIRO;
+            Item starterWeapon = game.getLootService().createStarterWeaponForClass(chosenClass);
+            player = new Player(balance, starterWeapon, 240f, 470f, chosenClass);
             player.setEquippedArmor(game.getLootService().createStarterTunic());
             player.refreshClampedResources();
             player.setLife(player.getMaxLife());
+            player.setMana(player.getMaxMana());
             // Seed starter Essence Stones & Orbs in the 12x5 grid (R-G-B stones can activate Prismatic Harmony in the Starter Vest!)
             player.getInventoryGrid().autoAdd(game.getLootService().createEssenceStone("crimson_ruby"));
             player.getInventoryGrid().autoAdd(game.getLootService().createEssenceStone("verdant_emerald"));
@@ -448,7 +452,9 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             player.getInventoryGrid().autoAdd(game.getLootService().createCurrency("Orb of Fusing", "Links all sockets on Gear"));
             player.getInventoryGrid().autoAdd(game.getLootService().createCorruptionStone());
         }
-        playerActor = new EntityActor3D(models.get("marauder"));
+        String classModelKey = player.getCharacterClass() != null ? player.getCharacterClass().getModelKey() : "marauder";
+        ModelRegistry3D.ModelEntry heroModelEntry = models.get(classModelKey);
+        playerActor = new EntityActor3D(heroModelEntry != null ? heroModelEntry : models.get("marauder"));
         sceneManager.addScene(playerActor.getScene());
 
         if (map.getShipwreckChest() != null) map.getShipwreckChest().setOpened(false);
@@ -660,6 +666,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             hudRenderer.closeSkillPicker();
             passiveTreeOpen = !passiveTreeOpen;
             if (passiveTreeOpen) {
+                passiveTreeOverlay.centerOnPlayer(player, game.getPassiveTreeService());
                 if (inventoryOpen) {
                     inventoryOverlay.cancelTransientState(player, dropped -> spawnGroundLoot(dropped, player.getX(), player.getY(), false));
                     inventoryOpen = false;
@@ -787,6 +794,9 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 }
                 characterSheetOpen = false;
                 passiveTreeOpen = !passiveTreeOpen;
+                if (passiveTreeOpen) {
+                    passiveTreeOverlay.centerOnPlayer(player, game.getPassiveTreeService());
+                }
             } else if (hudRenderer.isCharButtonHit(mouseScreenX, mouseScreenY)) {
                 hudRenderer.closeSkillPicker();
                 characterSheetOpen = !characterSheetOpen;

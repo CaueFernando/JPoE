@@ -283,7 +283,7 @@ class SkillCodexAndResonanceTest {
         assertEquals("iron_vigor", club.getActiveResonances().get(0).definition().getId());
 
         // Save & reload
-        saveService.saveCharacterToDir(tempDir, "codex_hero", "Kaelen", CharacterClass.MARAUDER,
+        saveService.saveCharacterToDir(tempDir, "codex_hero", "Kaelen", CharacterClass.PEDREIRO,
                 "twilight_strand", Set.of("twilight_strand"), player);
         CharacterSaveService.LoadedCharacter loaded = saveService.loadCharacterFromDir(tempDir, "codex_hero").orElseThrow();
         Player restored = loaded.player();
@@ -300,7 +300,7 @@ class SkillCodexAndResonanceTest {
         GameSessionServer sessionServer = new GameSessionServer(
                 SessionMode.LAN_HOST, "Codex LAN Party", balance,
                 progressionService, skillRegistry, saveService);
-        assertTrue(sessionServer.joinOrReconnect("p_codex", "codex_hero", "Kaelen", CharacterClass.MARAUDER, restored));
+        assertTrue(sessionServer.joinOrReconnect("p_codex", "codex_hero", "Kaelen", CharacterClass.PEDREIRO, restored));
         assertEquals(1, sessionServer.buildSnapshots().size());
     }
 }

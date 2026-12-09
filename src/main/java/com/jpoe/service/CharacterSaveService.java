@@ -91,7 +91,7 @@ public class CharacterSaveService {
         root.put("schemaVersion", 2);
         root.put("characterId", safeId);
         root.put("name", name != null ? name : "Exile");
-        root.put("characterClass", (charClass != null ? charClass : CharacterClass.MARAUDER).name());
+        root.put("characterClass", (charClass != null ? charClass : CharacterClass.PEDREIRO).name());
         root.put("level", player.getLevel());
         root.put("xp", player.getXp());
         root.put("xpToNextLevel", player.getXpToNextLevel());
@@ -187,11 +187,11 @@ public class CharacterSaveService {
 
             String id = String.valueOf(root.get("characterId"));
             String name = String.valueOf(root.getOrDefault("name", "Exile"));
-            CharacterClass charClass = CharacterClass.valueOf(String.valueOf(root.getOrDefault("characterClass", "MARAUDER")));
+            CharacterClass charClass = CharacterClass.fromSaveName(String.valueOf(root.getOrDefault("characterClass", "PEDREIRO")));
             String currentArea = String.valueOf(root.getOrDefault("currentAreaId", "twilight_strand"));
             Set<String> unlocked = new LinkedHashSet<>((List<String>) root.getOrDefault("unlockedAreas", List.of("twilight_strand")));
 
-            Player player = new Player(balance, null, 240f, 320f);
+            Player player = new Player(balance, null, 240f, 320f, charClass);
             player.setLevel(asInt(root.get("level"), 1));
             player.setXp(asInt(root.get("xp"), 0));
             player.setXpToNextLevel(asInt(root.get("xpToNextLevel"), 80));
@@ -206,7 +206,7 @@ public class CharacterSaveService {
                 }
             }
             if (player.getAllocatedPassives().isEmpty()) {
-                player.getAllocatedPassives().add(PassiveTreeService.START_NODE_ID);
+                player.getAllocatedPassives().add(charClass.getStartPassiveNodeId());
             }
             player.setPassives(passiveTreeService.computeTotals(player.getAllocatedPassives()));
 

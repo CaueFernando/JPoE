@@ -87,6 +87,47 @@ public class SkillCodex {
         activeSlots.get(2).setSkill(SkillType.DASH);
     }
 
+    /** Configures class-tailored starter Level 1 Codex skills & supports (Pedreiro / Secreto / Macumbeira). */
+    public void resetForClass(CharacterClass charClass) {
+        clearAll();
+        CharacterClass cc = charClass != null ? charClass : CharacterClass.PEDREIRO;
+        switch (cc) {
+            case SECRETO -> {
+                unlockedSkills.add(SkillType.HEAVY_STRIKE);
+                unlockedSkills.add(SkillType.CLEAVE);
+                unlockedSkills.add(SkillType.DASH);
+                unlockedSkills.add(SkillType.FROSTBOLT);
+                unlockedSupports.add(SupportGemType.FASTER_ATTACKS);
+                unlockedSupports.add(SupportGemType.ADDED_FIRE_DAMAGE);
+                activeSlots.get(0).setSkill(SkillType.CLEAVE);
+                activeSlots.get(1).setSkill(SkillType.DASH);
+                activeSlots.get(2).setSkill(SkillType.FROSTBOLT);
+                activeSlots.get(3).setSkill(SkillType.HEAVY_STRIKE);
+            }
+            case MACUMBEIRA -> {
+                unlockedSkills.add(SkillType.FIREBOLT);
+                unlockedSkills.add(SkillType.FROSTBOLT);
+                unlockedSkills.add(SkillType.DASH);
+                unlockedSupports.add(SupportGemType.FASTER_CASTING);
+                unlockedSupports.add(SupportGemType.ADDED_FIRE_DAMAGE);
+                unlockedSupports.add(SupportGemType.INCREASED_AREA);
+                activeSlots.get(0).setSkill(SkillType.FIREBOLT);
+                activeSlots.get(1).setSkill(SkillType.FROSTBOLT);
+                activeSlots.get(2).setSkill(SkillType.DASH);
+            }
+            case PEDREIRO -> {
+                unlockedSkills.add(SkillType.HEAVY_STRIKE);
+                unlockedSkills.add(SkillType.CLEAVE);
+                unlockedSkills.add(SkillType.DASH);
+                unlockedSupports.add(SupportGemType.ADDED_FIRE_DAMAGE);
+                unlockedSupports.add(SupportGemType.INCREASED_AREA);
+                activeSlots.get(0).setSkill(SkillType.HEAVY_STRIKE);
+                activeSlots.get(1).setSkill(SkillType.CLEAVE);
+                activeSlots.get(2).setSkill(SkillType.DASH);
+            }
+        }
+    }
+
     public Set<SkillType> getUnlockedSkills() {
         return Collections.unmodifiableSet(unlockedSkills);
     }

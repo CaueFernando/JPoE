@@ -195,8 +195,9 @@ public class CharacterSheetOverlay {
         String stance = player.isDualWielding() ? "  [DUAL WIELD]"
                 : (player.isHoldingShield() ? "  [SHIELD]" : (player.getEquipment().isTwoHanded() ? "  [2H]" : ""));
         small.setColor(0.86f, 0.82f, 0.72f, 1f);
-        small.draw(batch, String.format("Lv %d Marauder%s   |   STR %d  DEX %d  INT %d",
-                player.getLevel(), stance, player.getStrength(), player.getDexterity(), player.getIntelligence()),
+        String clsTitle = player.getCharacterClass() != null ? player.getCharacterClass().getDisplayName() : "Pedreiro";
+        small.draw(batch, String.format("Lv %d %s%s   |   STR %d  DEX %d  INT %d",
+                player.getLevel(), clsTitle, stance, player.getStrength(), player.getDexterity(), player.getIntelligence()),
                 panelRect.x + 18f, panelRect.y + panelRect.height - 54f);
 
         // Mode Switcher Tabs: [STATS] vs [AURAS (Flat Mana)]

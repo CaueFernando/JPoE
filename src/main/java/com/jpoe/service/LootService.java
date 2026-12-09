@@ -77,6 +77,51 @@ public class LootService {
         return sockets;
     }
 
+    public Item createStarterWeaponForClass(com.jpoe.domain.CharacterClass charClass) {
+        if (charClass == com.jpoe.domain.CharacterClass.SECRETO) {
+            List<ItemSocket> sockets = makeSockets(true, GemColor.GREEN, GemColor.GREEN);
+            return Item.builder()
+                    .id(nextId())
+                    .name("Adaga do Secreto")
+                    .baseType("Glass Shank")
+                    .type(ItemType.WEAPON)
+                    .category(com.jpoe.domain.ItemCategory.DAGGER)
+                    .rarity(ItemRarity.NORMAL)
+                    .iconKey("sword")
+                    .gridWidth(1)
+                    .gridHeight(3)
+                    .minDamage(8f)
+                    .maxDamage(14f)
+                    .baseFocus(8f)
+                    .attackSpeedBonus(0.10f)
+                    .critChanceBonus(0.03f)
+                    .sockets(sockets)
+                    .affixes(new ArrayList<>(List.of("+10% increased Attack Speed", "+3% Critical Strike Chance")))
+                    .build();
+        }
+        if (charClass == com.jpoe.domain.CharacterClass.MACUMBEIRA) {
+            List<ItemSocket> sockets = makeSockets(true, GemColor.BLUE, GemColor.BLUE);
+            return Item.builder()
+                    .id(nextId())
+                    .name("Varinha do Terreiro")
+                    .baseType("Driftwood Wand")
+                    .type(ItemType.WEAPON)
+                    .category(com.jpoe.domain.ItemCategory.WAND)
+                    .rarity(ItemRarity.NORMAL)
+                    .iconKey("club")
+                    .gridWidth(1)
+                    .gridHeight(3)
+                    .minDamage(7f)
+                    .maxDamage(12f)
+                    .baseFocus(12f)
+                    .bonusMana(18f)
+                    .sockets(sockets)
+                    .affixes(new ArrayList<>(List.of("+18 to Maximum Mana", "+12 to Maximum Focus")))
+                    .build();
+        }
+        return createStarterClub();
+    }
+
     public Item createStarterClub() {
         List<ItemSocket> sockets = makeSockets(true, GemColor.RED, GemColor.RED);
         return Item.builder()

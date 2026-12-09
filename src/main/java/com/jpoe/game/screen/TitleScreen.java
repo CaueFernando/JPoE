@@ -13,6 +13,7 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
+import com.jpoe.domain.CharacterClass;
 import com.jpoe.domain.RunRecord;
 import com.jpoe.game.JpoeGame;
 import com.jpoe.game.assets.GameAssets;
@@ -28,21 +29,23 @@ import java.util.Optional;
  */
 public class TitleScreen extends ScreenAdapter {
 
-    private record ClassCard(String name, String subtitle, String description, boolean playable) {}
+    private record ClassCard(String name, String subtitle, String description, CharacterClass playableClass) {
+        boolean playable() { return playableClass != null; }
+    }
 
     private static final List<ClassCard> CLASSES = List.of(
-            new ClassCard("Marauder", "Bárbaro  (Força)",
-                    "Força bruta Karui e vitalidade extrema. Especialista em combate corpo-a-corpo, armas pesadas, armadura e auras.", true),
-            new ClassCard("Ranger", "Caçadora  (Destreza)",
-                    "Em breve: Mestre de arcos, evasão rápida e golpes críticos à distância.", false),
-            new ClassCard("Witch", "Bruxa  (Inteligência)",
-                    "Em breve: Conjuradora elemental, Escudo de Energia e domínio de Focus.", false),
-            new ClassCard("Duelist", "Duelista  (FOR / DES)",
-                    "Em breve: Combate com duas armas (Dual Wield), bloqueio ágil e sangramento.", false),
-            new ClassCard("Templar", "Templário  (FOR / INT)",
-                    "Em breve: Golpes elementais, auras amplificadas e defesa híbrida.", false),
-            new ClassCard("Shadow", "Sombra  (DES / INT)",
-                    "Em breve: Adagas, dano de Caos, esquiva e críticos letais.", false)
+            new ClassCard("Pedreiro", "Força (STR) — Corpo-a-Corpo",
+                    CharacterClass.PEDREIRO.getDescription(), CharacterClass.PEDREIRO),
+            new ClassCard("Secreto", "Destreza (DEX) — Assassino",
+                    CharacterClass.SECRETO.getDescription(), CharacterClass.SECRETO),
+            new ClassCard("Macumbeira", "Inteligência (INT) — Maga",
+                    CharacterClass.MACUMBEIRA.getDescription(), CharacterClass.MACUMBEIRA),
+            new ClassCard("Duelista", "FOR / DES — Em breve",
+                    "Em breve: Combate com duas armas (Dual Wield), bloqueio ágil e sangramento.", null),
+            new ClassCard("Templário", "FOR / INT — Em breve",
+                    "Em breve: Golpes elementais, auras amplificadas e defesa híbrida.", null),
+            new ClassCard("Herdeira", "Híbrida — Em breve",
+                    "Em breve: Classe versátil conectada ao centro da Árvore de Passivas.", null)
     );
 
     private final JpoeGame game;
@@ -71,7 +74,7 @@ public class TitleScreen extends ScreenAdapter {
     private int selectedClassIndex = 0;
     private int selectedSavedIndex = -1;
     private boolean creatingNew = true;
-    private final StringBuilder charNameInput = new StringBuilder("Karui_LAN");
+    private final StringBuilder charNameInput = new StringBuilder("Pedreiro_LAN");
     private boolean hardcoreMode = false;
     private boolean ssfMode = false;
     private boolean lanVisible = true;
@@ -248,8 +251,18 @@ public class TitleScreen extends ScreenAdapter {
             if (classRowRects.get(i).contains(mx, my)) {
                 selectedClassIndex = i;
                 game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
-                if (!CLASSES.get(i).playable()) {
-                    showNotice(CLASSES.get(i).name() + " chega em breve! Marauder está pronto para jogar.");
+                ClassCard picked = CLASSES.get(i);
+                if (!picked.playable()) {
+                    showNotice(picked.name() + " chega em breve! Escolha Pedreiro, Secreto ou Macumbeira.");
+                } else {
+                    creatingNew = true;
+                    selectedSavedIndex = -1;
+                    String cur = charNameInput.toString();
+                    if (cur.isEmpty() || cur.equals("Pedreiro_LAN") || cur.equals("Secreto_LAN") || cur.equals("Macumbeira_LAN")) {
+                        charNameInput.setLength(0);
+                        charNameInput.append(picked.name()).append("_LAN");
+                    }
+                    showNotice("Classe selecionada: " + picked.name() + " (" + picked.subtitle() + ")");
                 }
                 return false;
             }
@@ -323,14 +336,20 @@ public class TitleScreen extends ScreenAdapter {
         return false;
     }
 
+    private CharacterClass getSelectedPlayableClass() {
+        ClassCard cc = CLASSES.get(Math.max(0, Math.min(selectedClassIndex, CLASSES.size() - 1)));
+        return cc.playable() ? cc.playableClass() : CharacterClass.PEDREIRO;
+    }
+
     private void launchSolo3D() {
         game.getAssets().getSounds().play(game.getAssets().getSounds().getGateOpen(), 0.55f);
         game.configureCharacterMode(hardcoreMode, ssfMode, lanTradingEnabled);
         if (!creatingNew && selectedSavedIndex >= 0 && selectedSavedIndex < savedCharacters.size()) {
             game.loadAndStartCharacter3D(savedCharacters.get(selectedSavedIndex).characterId());
         } else {
+            CharacterClass chosen = getSelectedPlayableClass();
             String name = charNameInput.toString().trim();
-            game.startNewCharacter3D(name.isEmpty() ? "Karui" : name);
+            game.startNewCharacter3D(name.isEmpty() ? chosen.getDisplayName() : name, chosen);
         }
     }
 
@@ -339,8 +358,10 @@ public class TitleScreen extends ScreenAdapter {
         String savedId = (!creatingNew && selectedSavedIndex >= 0 && selectedSavedIndex < savedCharacters.size())
                 ? savedCharacters.get(selectedSavedIndex).characterId()
                 : null;
+        CharacterClass chosen = getSelectedPlayableClass();
         String name = charNameInput.toString().trim();
-        game.openLanLobby(savedId, name.isEmpty() ? "Karui_LAN" : name, hardcoreMode, ssfMode, lanTradingEnabled);
+        game.openLanLobby(savedId, name.isEmpty() ? (chosen.getDisplayName() + "_LAN") : name,
+                chosen, hardcoreMode, ssfMode, lanTradingEnabled);
     }
 
     private void renderBackdrop(GameAssets assets, float sw, float sh) {
@@ -412,7 +433,7 @@ public class TitleScreen extends ScreenAdapter {
                     : (cc.playable() ? new Color(0.55f, 0.44f, 0.26f, 0.92f) : new Color(0.32f, 0.28f, 0.24f, 0.72f));
             drawBox(assets, r.x, r.y, r.width, r.height, bg, border);
 
-            // Small class emblem square
+            // Small class emblem square (Red = Pedreiro, Green = Secreto, Blue = Macumbeira)
             Texture icon = (i == 0) ? assets.getIconAxeTex()
                     : (i == 1 ? assets.getGreenGemTex()
                     : (i == 2 ? assets.getBlueGemTex() : assets.getIconSwordTex()));
@@ -467,9 +488,11 @@ public class TitleScreen extends ScreenAdapter {
         batch.setColor(Color.WHITE);
 
         // Active Exile nameplate above hero
+        CharacterClass previewClass = getSelectedPlayableClass();
         String activeName = (!creatingNew && selectedSavedIndex >= 0 && selectedSavedIndex < savedCharacters.size())
-                ? savedCharacters.get(selectedSavedIndex).name() + "  (Lv " + savedCharacters.get(selectedSavedIndex).level() + " Marauder)"
-                : ((charNameInput.isEmpty() ? "Novo Exilado" : charNameInput.toString()) + "  (Lv 1 Marauder)");
+                ? savedCharacters.get(selectedSavedIndex).name() + "  (Lv " + savedCharacters.get(selectedSavedIndex).level()
+                  + " " + savedCharacters.get(selectedSavedIndex).characterClass().getDisplayName() + ")"
+                : ((charNameInput.isEmpty() ? "Novo Exilado" : charNameInput.toString()) + "  (Lv 1 " + previewClass.getDisplayName() + ")");
         drawCentered(assets.getUiFont(), activeName, sw * 0.5f, heroY + heroH + 22f, new Color(0.98f, 0.88f, 0.62f, 1f));
 
         // Compact Saved Exiles Roster Panel right below hero feet

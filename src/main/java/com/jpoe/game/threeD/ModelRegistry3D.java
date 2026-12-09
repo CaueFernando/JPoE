@@ -101,6 +101,10 @@ public class ModelRegistry3D implements Disposable {
 
     public void loadAll(Texture sandTileTex, TwilightStrandMap map) {
         loadOrBuild("marauder", 2.15f, this::buildMarauderModel);
+        loadOrBuild("secreto", 2.02f, this::buildMarauderModel);
+        loadOrBuild("macumbeira", 1.98f, this::buildMarauderModel);
+        tryRecycleMixamoAnimations("secreto", "marauder");
+        tryRecycleMixamoAnimations("macumbeira", "marauder");
         loadOrBuild("zombie", 1.88f, this::buildZombieModel);
         loadOrBuild("zombie2", 1.94f, this::buildZombieModel);
         loadOrBuild("spitter", 1.58f, this::buildSpitterModel);
@@ -151,6 +155,80 @@ public class ModelRegistry3D implements Disposable {
 
     public ModelEntry get(String key) {
         return entries.get(key);
+    }
+
+    /**
+     * Automatically recycles Mixamo skeletal animations (Idle, Run, Attack, Cleave, GroundSlam, Jump, Hit, Death)
+     * from a rigged source model (e.g. Pedreiro/marauder.glb) onto any other Mixamo-rigged character .glb
+     * (e.g. secreto.glb or macumbeira.glb) that has matching bone names but 0 embedded clips!
+     */
+    private void tryRecycleMixamoAnimations(String targetKey, String sourceKey) {
+        ModelEntry target = entries.get(targetKey);
+        ModelEntry source = entries.get(sourceKey);
+        if (target == null || source == null || !target.externalGltf() || !source.externalGltf()
+                || target.gltfAsset() == null || source.gltfAsset() == null) {
+            return;
+        }
+        com.badlogic.gdx.graphics.g3d.Model targetModel = target.gltfAsset().scene.model;
+        com.badlogic.gdx.graphics.g3d.Model sourceModel = source.gltfAsset().scene.model;
+        if (targetModel.animations.size > 0 || sourceModel.animations.size == 0) {
+            return;
+        }
+        Map<String, Node> targetNodesByName = new HashMap<>();
+        indexNodesRecursive(targetModel.nodes, targetNodesByName);
+        if (targetNodesByName.size() < 10) {
+            log.info("Model '{}' is currently an unrigged static mesh ({} nodes); using stylized procedural motion + weapon grip until Mixamo Auto-Rig is applied.",
+                    targetKey, targetNodesByName.size());
+            return;
+        }
+
+        int recycledClips = 0;
+        for (com.badlogic.gdx.graphics.g3d.model.Animation srcAnim : sourceModel.animations) {
+            com.badlogic.gdx.graphics.g3d.model.Animation cloned = new com.badlogic.gdx.graphics.g3d.model.Animation();
+            cloned.id = srcAnim.id;
+            cloned.duration = srcAnim.duration;
+            for (com.badlogic.gdx.graphics.g3d.model.NodeAnimation srcNa : srcAnim.nodeAnimations) {
+                if (srcNa.node == null || srcNa.node.id == null) continue;
+                Node matched = matchMixamoBone(srcNa.node.id, targetNodesByName);
+                if (matched == null) continue;
+                com.badlogic.gdx.graphics.g3d.model.NodeAnimation dstNa = new com.badlogic.gdx.graphics.g3d.model.NodeAnimation();
+                dstNa.node = matched;
+                dstNa.translation = srcNa.translation;
+                dstNa.rotation = srcNa.rotation;
+                dstNa.scaling = srcNa.scaling;
+                cloned.nodeAnimations.add(dstNa);
+            }
+            if (cloned.nodeAnimations.size > 0) {
+                targetModel.animations.add(cloned);
+                recycledClips++;
+            }
+        }
+        if (recycledClips > 0) {
+            log.info("Recycled {} Mixamo animation clips from '{}' onto '{}' automatically!", recycledClips, sourceKey, targetKey);
+        }
+    }
+
+    private void indexNodesRecursive(Iterable<Node> nodes, Map<String, Node> map) {
+        for (Node n : nodes) {
+            if (n.id != null && !n.id.isBlank()) {
+                map.put(n.id.toLowerCase(), n);
+                String stripped = stripMixamoPrefix(n.id);
+                map.putIfAbsent(stripped, n);
+            }
+            indexNodesRecursive(n.getChildren(), map);
+        }
+    }
+
+    private Node matchMixamoBone(String srcNodeId, Map<String, Node> targetMap) {
+        Node exact = targetMap.get(srcNodeId.toLowerCase());
+        if (exact != null) return exact;
+        return targetMap.get(stripMixamoPrefix(srcNodeId));
+    }
+
+    private String stripMixamoPrefix(String id) {
+        String lower = id.toLowerCase();
+        int idx = lower.indexOf(':');
+        return idx >= 0 ? lower.substring(idx + 1) : lower;
     }
 
     private void loadOrBuild(String key, float targetHeightMeters, java.util.function.Supplier<Model> fallback) {

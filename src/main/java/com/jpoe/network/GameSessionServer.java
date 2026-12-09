@@ -124,14 +124,14 @@ public class GameSessionServer {
         ConnectedMember existing = members.get(playerId);
         if (existing != null) {
             members.put(playerId, new ConnectedMember(playerId, characterId, characterName,
-                    charClass != null ? charClass : CharacterClass.MARAUDER, player, true));
+                    charClass != null ? charClass : CharacterClass.PEDREIRO, player, true));
             return true;
         }
         if (getConnectedPlayerCount() >= maxPlayers) {
             return false;
         }
         members.put(playerId, new ConnectedMember(playerId, characterId, characterName,
-                charClass != null ? charClass : CharacterClass.MARAUDER, player, true));
+                charClass != null ? charClass : CharacterClass.PEDREIRO, player, true));
         return true;
     }
 

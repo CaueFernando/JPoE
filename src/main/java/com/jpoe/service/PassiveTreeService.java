@@ -33,6 +33,12 @@ import java.util.Set;
 public class PassiveTreeService {
 
     public static final String START_NODE_ID = "marauder_start";
+    public static final String PEDREIRO_START_NODE_ID = START_NODE_ID;
+    public static final String SECRETO_START_NODE_ID = "secreto_start";
+    public static final String MACUMBEIRA_START_NODE_ID = "macumbeira_start";
+    public static final List<String> ALL_CLASS_START_NODE_IDS = List.of(
+            PEDREIRO_START_NODE_ID, SECRETO_START_NODE_ID, MACUMBEIRA_START_NODE_ID
+    );
 
     private final Map<String, PassiveNode> nodes = new LinkedHashMap<>();
     private final Set<String> clusters = new LinkedHashSet<>();
@@ -120,8 +126,13 @@ public class PassiveTreeService {
      */
     public ValidationReport validateGraph() {
         List<String> errors = new ArrayList<>();
-        if (!nodes.containsKey(START_NODE_ID)) {
-            errors.add("Missing start node: " + START_NODE_ID);
+        for (String startId : ALL_CLASS_START_NODE_IDS) {
+            PassiveNode sn = nodes.get(startId);
+            if (sn == null) {
+                errors.add("Missing class start node: " + startId);
+            } else if (sn.getType() != PassiveNodeType.START) {
+                errors.add("Class start node must have type START: " + startId);
+            }
         }
 
         int allocatable = 0;

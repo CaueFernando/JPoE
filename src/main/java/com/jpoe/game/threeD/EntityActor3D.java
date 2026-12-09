@@ -95,24 +95,33 @@ public class EntityActor3D {
     }
 
     public boolean hasRightHandBone() {
-        return rightHandBone != null;
+        return rightHandBone != null || entry.externalGltf();
     }
 
     public boolean hasLeftHandBone() {
-        return leftHandBone != null;
+        return leftHandBone != null || entry.externalGltf();
     }
 
     /**
      * Attaches a 3D weapon Scene directly to this character's right-hand bone
-     * in real-world meters (stripping Mixamo's 0.01 cm bone scale cleanly!).
+     * (or stylized procedural right-hand position if the .glb is an unrigged mesh!).
      */
     public void attachWeaponToRightHand(Scene weaponScene, ModelRegistry3D.ModelEntry weaponEntry) {
-        if (rightHandBone == null || weaponScene == null) return;
+        if (weaponScene == null) return;
+        float sc = weaponEntry != null ? weaponEntry.normScale() : 1f;
+        if (rightHandBone == null) {
+            weaponScene.modelInstance.transform.set(scene.modelInstance.transform)
+                    .scale(1f / entry.normScale(), 1f / entry.normScale(), 1f / entry.normScale())
+                    .translate(-0.44f, 1.02f, 0.28f)
+                    .rotate(Vector3.X, 42f)
+                    .rotate(Vector3.Z, -18f)
+                    .scale(sc, sc, sc);
+            return;
+        }
         tmpHandWorld.set(scene.modelInstance.transform).mul(rightHandBone.globalTransform);
         tmpHandWorld.getTranslation(tmpHandPos);
         tmpHandWorld.getRotation(tmpHandRot, true);
 
-        float sc = weaponEntry != null ? weaponEntry.normScale() : 1f;
         weaponScene.modelInstance.transform.idt()
                 .translate(tmpHandPos)
                 .rotate(tmpHandRot)
@@ -127,12 +136,21 @@ public class EntityActor3D {
      * mirrored cleanly so the blade projects forward out of the left thumb.
      */
     public void attachWeaponToLeftHand(Scene weaponScene, ModelRegistry3D.ModelEntry weaponEntry) {
-        if (leftHandBone == null || weaponScene == null) return;
+        if (weaponScene == null) return;
+        float sc = weaponEntry != null ? weaponEntry.normScale() : 1f;
+        if (leftHandBone == null) {
+            weaponScene.modelInstance.transform.set(scene.modelInstance.transform)
+                    .scale(1f / entry.normScale(), 1f / entry.normScale(), 1f / entry.normScale())
+                    .translate(0.44f, 1.02f, 0.28f)
+                    .rotate(Vector3.X, 42f)
+                    .rotate(Vector3.Z, 18f)
+                    .scale(sc, sc, sc);
+            return;
+        }
         tmpHandWorld.set(scene.modelInstance.transform).mul(leftHandBone.globalTransform);
         tmpHandWorld.getTranslation(tmpHandPos);
         tmpHandWorld.getRotation(tmpHandRot, true);
 
-        float sc = weaponEntry != null ? weaponEntry.normScale() : 1f;
         weaponScene.modelInstance.transform.idt()
                 .translate(tmpHandPos)
                 .rotate(tmpHandRot)
@@ -146,12 +164,20 @@ public class EntityActor3D {
      * Straps a 3D Shield Scene cleanly to the outer side of the character's left hand/forearm!
      */
     public void attachShieldToLeftHand(Scene shieldScene, ModelRegistry3D.ModelEntry shieldEntry) {
-        if (leftHandBone == null || shieldScene == null) return;
+        if (shieldScene == null) return;
+        float sc = shieldEntry != null ? shieldEntry.normScale() : 1f;
+        if (leftHandBone == null) {
+            shieldScene.modelInstance.transform.set(scene.modelInstance.transform)
+                    .scale(1f / entry.normScale(), 1f / entry.normScale(), 1f / entry.normScale())
+                    .translate(0.48f, 1.05f, 0.22f)
+                    .rotate(Vector3.Y, -35f)
+                    .scale(sc, sc, sc);
+            return;
+        }
         tmpHandWorld.set(scene.modelInstance.transform).mul(leftHandBone.globalTransform);
         tmpHandWorld.getTranslation(tmpHandPos);
         tmpHandWorld.getRotation(tmpHandRot, true);
 
-        float sc = shieldEntry != null ? shieldEntry.normScale() : 1f;
         shieldScene.modelInstance.transform.idt()
                 .translate(tmpHandPos)
                 .rotate(tmpHandRot)
@@ -285,12 +311,33 @@ public class EntityActor3D {
             currentYawDeg += diff * Math.min(1f, dt * 16f);
         }
 
-        // Compose world transform with automatic normalization for external .glb assets
+        // Compose world transform with automatic normalization + procedural motion fallback for unrigged .glb meshes
+        boolean unriggedStaticGltf = entry.externalGltf() && scene.modelInstance.animations.size == 0;
+        float procBobY = 0f;
+        float procPitchDeg = 0f;
+        float procRollDeg = 0f;
+        float procAttackYawDeg = 0f;
+        if (alive && unriggedStaticGltf) {
+            if (moving && !leaping) {
+                procBobY = Math.abs(MathUtils.sin(walkCycle * 1.15f)) * 0.11f;
+                procPitchDeg = 8.5f;
+                procRollDeg = MathUtils.sin(walkCycle * 1.15f) * 4.5f;
+            }
+            if (attackAnimTimer > 0f && attackAnimDuration > 0.01f) {
+                float p = 1f - (attackAnimTimer / attackAnimDuration);
+                float strike = MathUtils.sin(p * MathUtils.PI);
+                procPitchDeg += strike * 16f;
+                procAttackYawDeg = (skillUsed == SkillType.CLEAVE ? 120f : 36f) * MathUtils.sin(p * MathUtils.PI * 2f);
+            }
+        }
+
         scene.modelInstance.transform.idt()
-                .translate(x3, y3 + entry.normOffsetY(), z3)
-                .rotate(Vector3.Y, currentYawDeg);
+                .translate(x3, y3 + entry.normOffsetY() + procBobY, z3)
+                .rotate(Vector3.Y, currentYawDeg + procAttackYawDeg);
         if (!alive && !hasDeathAnimation()) {
             scene.modelInstance.transform.rotate(Vector3.X, -86f);
+        } else if (unriggedStaticGltf && (Math.abs(procPitchDeg) > 0.1f || Math.abs(procRollDeg) > 0.1f)) {
+            scene.modelInstance.transform.rotate(Vector3.X, procPitchDeg).rotate(Vector3.Z, procRollDeg);
         }
         scene.modelInstance.transform
                 .scale(entry.normScale(), entry.normScale(), entry.normScale())

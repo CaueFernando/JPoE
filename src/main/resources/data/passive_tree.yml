@@ -4,14 +4,14 @@
 startNodeId: marauder_start
 nodes:
   - id: marauder_start
-    name: "Marauder Origin"
+    name: "Origem do Pedreiro"
     type: START
     cluster: marauder_core
     nx: 0.0
     ny: 0.0
     neighbors: [brut_1, life_1, crit_1]
     description:
-      - "Starting node of the Karui Marauder."
+      - "Ponto inicial do Pedreiro (Forca / STR)."
       - "+10 Strength (baseline)"
   - id: brut_1
     name: "Brutal Might"
@@ -407,7 +407,7 @@ nodes:
     cluster: inner_highway
     nx: -0.904
     ny: 0.758
-    neighbors: [hwy_in_13, hwy_in_15, life_4]
+    neighbors: [hwy_in_13, hwy_in_15, life_4, mac_spell_1]
     modifiers:
       - { stat: DEXTERITY, op: FLAT, value: 10.0 }
     description:
@@ -418,7 +418,7 @@ nodes:
     cluster: inner_highway
     nx: -1.022
     ny: 0.59
-    neighbors: [hwy_in_14, hwy_in_16, spoke_5_1]
+    neighbors: [hwy_in_14, hwy_in_16, spoke_5_1, mac_es_1]
     modifiers:
       - { stat: DEXTERITY, op: FLAT, value: 10.0 }
     description:
@@ -484,7 +484,7 @@ nodes:
     cluster: inner_highway
     nx: -1.022
     ny: -0.59
-    neighbors: [hwy_in_20, hwy_in_22, spoke_7_1]
+    neighbors: [hwy_in_20, hwy_in_22, spoke_7_1, sec_evasion_1]
     modifiers:
       - { stat: DEXTERITY, op: FLAT, value: 10.0 }
     description:
@@ -495,7 +495,7 @@ nodes:
     cluster: inner_highway
     nx: -0.904
     ny: -0.758
-    neighbors: [hwy_in_21, hwy_in_23]
+    neighbors: [hwy_in_21, hwy_in_23, sec_crit_1]
     modifiers:
       - { stat: DEXTERITY, op: FLAT, value: 10.0 }
     description:
@@ -957,7 +957,7 @@ nodes:
     cluster: outer_highway
     nx: -1.877
     ny: 1.575
-    neighbors: [hwy_out_27, hwy_out_29, spell_power_entry]
+    neighbors: [hwy_out_27, hwy_out_29, spell_power_entry, mac_notable]
     modifiers:
       - { stat: DEXTERITY, op: FLAT, value: 10.0 }
     description:
@@ -1133,7 +1133,7 @@ nodes:
     cluster: outer_highway
     nx: -1.877
     ny: -1.575
-    neighbors: [hwy_out_43, hwy_out_45, evasion_reflex_entry, keystone_acro_lead]
+    neighbors: [hwy_out_43, hwy_out_45, evasion_reflex_entry, keystone_acro_lead, sec_notable]
     modifiers:
       - { stat: DEXTERITY, op: FLAT, value: 10.0 }
     description:
@@ -7351,3 +7351,186 @@ nodes:
       - "40% increased Aura Area of Effect"
       - "+140 to Maximum Mana"
       - "15% LESS Personal Damage"
+
+  # ==================== MACUMBEIRA ORIGIN (INTELLIGENCE / NW SECTOR) ====================
+  - id: macumbeira_start
+    name: "Origem da Macumbeira"
+    type: START
+    cluster: macumbeira_core
+    nx: -1.42
+    ny: 1.22
+    neighbors: [mac_spell_1, mac_es_1, mac_mana_1]
+    description:
+      - "Ponto inicial da Macumbeira (Inteligencia / INT)."
+      - "+10 Inteligencia (base da classe)"
+  - id: mac_spell_1
+    name: "Mandinga Elemental"
+    type: SMALL
+    cluster: macumbeira_core
+    nx: -1.24
+    ny: 0.98
+    neighbors: [macumbeira_start, mac_es_1, mac_mana_1, hwy_in_14]
+    modifiers:
+      - { stat: SPELL_DAMAGE, op: INCREASED, value: 0.14 }
+    description:
+      - "14% increased Spell Damage"
+  - id: mac_es_1
+    name: "Corpo Fechado"
+    type: SMALL
+    cluster: macumbeira_core
+    nx: -1.58
+    ny: 0.98
+    neighbors: [macumbeira_start, mac_spell_1, mac_cast_1, hwy_in_15]
+    modifiers:
+      - { stat: MAX_ENERGY_SHIELD, op: FLAT, value: 22.0 }
+      - { stat: INTELLIGENCE, op: FLAT, value: 10.0 }
+    description:
+      - "+22 to Maximum Energy Shield"
+      - "+10 to Intelligence"
+  - id: mac_mana_1
+    name: "Fonte do Terreiro"
+    type: SMALL
+    cluster: macumbeira_core
+    nx: -1.18
+    ny: 1.40
+    neighbors: [macumbeira_start, mac_spell_1, mac_focus_1]
+    modifiers:
+      - { stat: MAX_MANA, op: FLAT, value: 24.0 }
+      - { stat: MANA_REGEN, op: FLAT, value: 1.8 }
+    description:
+      - "+24 to Maximum Mana"
+      - "+1.8 Mana Regenerated per second"
+  - id: mac_cast_1
+    name: "Cantico Acelerado"
+    type: SMALL
+    cluster: macumbeira_core
+    nx: -1.66
+    ny: 1.36
+    neighbors: [mac_es_1, mac_notable]
+    modifiers:
+      - { stat: CAST_SPEED, op: INCREASED, value: 0.08 }
+      - { stat: ELEMENTAL_DAMAGE, op: INCREASED, value: 0.12 }
+    description:
+      - "8% increased Cast Speed"
+      - "12% increased Elemental Damage"
+  - id: mac_focus_1
+    name: "Concentracao Mistica"
+    type: SMALL
+    cluster: macumbeira_core
+    nx: -1.40
+    ny: 1.56
+    neighbors: [mac_mana_1, mac_notable]
+    modifiers:
+      - { stat: FOCUS, op: FLAT, value: 12.0 }
+      - { stat: AURA_EFFECT, op: INCREASED, value: 0.08 }
+    description:
+      - "+12 to Maximum Focus"
+      - "8% increased Effect of Auras"
+  - id: mac_notable
+    name: "Axe Arcano"
+    type: NOTABLE
+    cluster: macumbeira_core
+    nx: -1.68
+    ny: 1.62
+    neighbors: [mac_cast_1, mac_focus_1, hwy_out_28]
+    modifiers:
+      - { stat: SPELL_DAMAGE, op: INCREASED, value: 0.24 }
+      - { stat: MAX_ENERGY_SHIELD, op: FLAT, value: 28.0 }
+      - { stat: FOCUS, op: FLAT, value: 15.0 }
+    description:
+      - "24% increased Spell Damage"
+      - "+28 to Maximum Energy Shield"
+      - "+15 to Maximum Focus"
+
+  # ==================== SECRETO ORIGIN (DEXTERITY / SW SECTOR) ====================
+  - id: secreto_start
+    name: "Origem do Secreto"
+    type: START
+    cluster: secreto_core
+    nx: -1.42
+    ny: -1.22
+    neighbors: [sec_crit_1, sec_evasion_1, sec_speed_1]
+    description:
+      - "Ponto inicial do Secreto (Destreza / DEX)."
+      - "+10 Destreza (base da classe)"
+  - id: sec_crit_1
+    name: "Lamina Furtiva"
+    type: SMALL
+    cluster: secreto_core
+    nx: -1.24
+    ny: -0.98
+    neighbors: [secreto_start, sec_evasion_1, sec_speed_1, hwy_in_22]
+    modifiers:
+      - { stat: CRIT_CHANCE, op: FLAT, value: 0.025 }
+      - { stat: CRIT_MULTIPLIER, op: FLAT, value: 0.18 }
+    description:
+      - "+2.5% to Critical Strike Chance"
+      - "+18% to Critical Strike Multiplier"
+  - id: sec_evasion_1
+    name: "Passo Fantasma"
+    type: SMALL
+    cluster: secreto_core
+    nx: -1.58
+    ny: -0.98
+    neighbors: [secreto_start, sec_crit_1, sec_chaos_1, hwy_in_21]
+    modifiers:
+      - { stat: EVASION, op: FLAT, value: 42.0 }
+      - { stat: DEXTERITY, op: FLAT, value: 10.0 }
+    description:
+      - "+42 to Evasion Rating"
+      - "+10 to Dexterity"
+  - id: sec_speed_1
+    name: "Reflexo Felino"
+    type: SMALL
+    cluster: secreto_core
+    nx: -1.18
+    ny: -1.40
+    neighbors: [secreto_start, sec_crit_1, sec_proj_1]
+    modifiers:
+      - { stat: ATTACK_SPEED, op: INCREASED, value: 0.08 }
+      - { stat: MOVEMENT_SPEED, op: INCREASED, value: 0.08 }
+    description:
+      - "8% increased Attack Speed"
+      - "8% increased Movement Speed"
+  - id: sec_chaos_1
+    name: "Veneno Oculto"
+    type: SMALL
+    cluster: secreto_core
+    nx: -1.66
+    ny: -1.36
+    neighbors: [sec_evasion_1, sec_notable]
+    modifiers:
+      - { stat: CHAOS_DAMAGE, op: INCREASED, value: 0.16 }
+      - { stat: PHYSICAL_DAMAGE, op: INCREASED, value: 0.12 }
+    description:
+      - "16% increased Chaos Damage"
+      - "12% increased Physical Damage"
+  - id: sec_proj_1
+    name: "Precisao Mortal"
+    type: SMALL
+    cluster: secreto_core
+    nx: -1.40
+    ny: -1.56
+    neighbors: [sec_speed_1, sec_notable]
+    modifiers:
+      - { stat: PROJECTILE_DAMAGE, op: INCREASED, value: 0.14 }
+      - { stat: ATTACK_SPEED, op: INCREASED, value: 0.08 }
+    description:
+      - "14% increased Projectile Damage"
+      - "8% increased Attack Speed"
+  - id: sec_notable
+    name: "Golpe nas Sombras"
+    type: NOTABLE
+    cluster: secreto_core
+    nx: -1.68
+    ny: -1.62
+    neighbors: [sec_chaos_1, sec_proj_1, hwy_out_44]
+    modifiers:
+      - { stat: CRIT_CHANCE, op: FLAT, value: 0.04 }
+      - { stat: CRIT_MULTIPLIER, op: FLAT, value: 0.35 }
+      - { stat: MOVEMENT_SPEED, op: INCREASED, value: 0.10 }
+    description:
+      - "+4% to Critical Strike Chance"
+      - "+35% to Critical Strike Multiplier"
+      - "10% increased Movement Speed"
+

@@ -51,8 +51,8 @@ public class JpoeGame extends Game {
 
     private GameAssets assets;
     private String activeCharacterId;
-    private String activeCharacterName = "Marauder";
-    private CharacterClass activeCharacterClass = CharacterClass.MARAUDER;
+    private String activeCharacterName = "Pedreiro";
+    private CharacterClass activeCharacterClass = CharacterClass.PEDREIRO;
     private int activeCharacterLevel = 1;
     private boolean activeHardcoreMode = false;
     private boolean activeSsfMode = false;
@@ -72,7 +72,7 @@ public class JpoeGame extends Game {
     }
 
     public void startTwilightStrand3D() {
-        startNewCharacter3D("Marauder");
+        startNewCharacter3D("Pedreiro", CharacterClass.PEDREIRO);
     }
 
     public void configureCharacterMode(boolean hardcore, boolean ssf, boolean lanTradingEnabled) {
@@ -82,7 +82,7 @@ public class JpoeGame extends Game {
     }
 
     /** Ensures an active character context exists and opens the LAN Multiplayer Lobby screen. */
-    public void openLanLobby(String savedCharIdOrNull, String newCharName,
+    public void openLanLobby(String savedCharIdOrNull, String newCharName, CharacterClass chosenClass,
                              boolean hardcore, boolean ssf, boolean lanTradingEnabled) {
         configureCharacterMode(hardcore, ssf, lanTradingEnabled);
         if (savedCharIdOrNull != null && !savedCharIdOrNull.isBlank()) {
@@ -100,10 +100,11 @@ public class JpoeGame extends Game {
                 return;
             }
         }
-        String cleanName = (newCharName == null || newCharName.isBlank()) ? "Karui_LAN" : newCharName.trim();
+        CharacterClass effectiveClass = chosenClass != null ? chosenClass : CharacterClass.PEDREIRO;
+        String cleanName = (newCharName == null || newCharName.isBlank()) ? (effectiveClass.getDisplayName() + "_LAN") : newCharName.trim();
         this.activeCharacterId = cleanName.toLowerCase().replaceAll("[^a-z0-9]+", "_") + "_" + UUID.randomUUID().toString().substring(0, 6);
         this.activeCharacterName = cleanName;
-        this.activeCharacterClass = CharacterClass.MARAUDER;
+        this.activeCharacterClass = effectiveClass;
         this.activeCharacterLevel = 1;
         this.activeUnlockedAreas = new LinkedHashSet<>(Set.of("twilight_strand"));
         areaService.setCurrentAreaId("twilight_strand");
@@ -162,11 +163,16 @@ public class JpoeGame extends Game {
     }
 
     public void startNewCharacter3D(String characterName) {
+        startNewCharacter3D(characterName, CharacterClass.PEDREIRO);
+    }
+
+    public void startNewCharacter3D(String characterName, CharacterClass charClass) {
         closeActiveLanServer();
-        String cleanName = (characterName == null || characterName.isBlank()) ? "Marauder" : characterName.trim();
+        CharacterClass effectiveClass = charClass != null ? charClass : CharacterClass.PEDREIRO;
+        String cleanName = (characterName == null || characterName.isBlank()) ? effectiveClass.getDisplayName() : characterName.trim();
         this.activeCharacterId = cleanName.toLowerCase().replaceAll("[^a-z0-9]+", "_") + "_" + UUID.randomUUID().toString().substring(0, 6);
         this.activeCharacterName = cleanName;
-        this.activeCharacterClass = CharacterClass.MARAUDER;
+        this.activeCharacterClass = effectiveClass;
         this.activeCharacterLevel = 1;
         this.activeUnlockedAreas = new LinkedHashSet<>(Set.of("twilight_strand"));
         areaService.setCurrentAreaId("twilight_strand");

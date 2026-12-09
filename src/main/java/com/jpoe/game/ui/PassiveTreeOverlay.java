@@ -52,6 +52,28 @@ public class PassiveTreeOverlay {
         zoom = 0.85f;
     }
 
+    /** Centers the Passive Tree camera directly on the active character class's starting node! */
+    public void centerOnPlayer(Player player, PassiveTreeService treeService) {
+        zoom = 0.85f;
+        if (player == null || treeService == null) {
+            panX = 0f;
+            panY = 0f;
+            return;
+        }
+        String startId = player.getCharacterClass() != null
+                ? player.getCharacterClass().getStartPassiveNodeId()
+                : PassiveTreeService.START_NODE_ID;
+        PassiveNode startNode = treeService.getNode(startId);
+        if (startNode != null) {
+            float unitSpan = 340f * zoom;
+            panX = -startNode.getNx() * unitSpan;
+            panY = -startNode.getNy() * unitSpan;
+        } else {
+            panX = 0f;
+            panY = 0f;
+        }
+    }
+
     public boolean handleClick(float screenX, float screenY, Player player, PassiveTreeService treeService, GameAssets assets) {
         if (draggedDistance) {
             draggedDistance = false;
@@ -61,7 +83,7 @@ public class PassiveTreeOverlay {
             return false; // signals caller to close overlay
         }
         if (centerBtn.contains(screenX, screenY)) {
-            resetView();
+            centerOnPlayer(player, treeService);
             assets.getSounds().play(assets.getSounds().getLootPickup(), 0.4f);
             return true;
         }
@@ -269,7 +291,14 @@ public class PassiveTreeOverlay {
             shapes.circle(nx, ny, r + (hov ? 3f : 2f), 20);
 
             Color core = switch (node.getType()) {
-                case START -> new Color(0.76f, 0.18f, 0.14f, 1f);
+                case START -> {
+                    if (PassiveTreeService.SECRETO_START_NODE_ID.equals(node.getId())) {
+                        yield new Color(0.14f, 0.72f, 0.34f, 1f); // Verde — Secreto (DEX)
+                    } else if (PassiveTreeService.MACUMBEIRA_START_NODE_ID.equals(node.getId())) {
+                        yield new Color(0.18f, 0.44f, 0.90f, 1f); // Azul — Macumbeira (INT)
+                    }
+                    yield new Color(0.76f, 0.18f, 0.14f, 1f);     // Vermelho — Pedreiro (STR)
+                }
                 case KEYSTONE -> alloc ? new Color(0.84f, 0.26f, 0.12f, 1f) : new Color(0.24f, 0.13f, 0.11f, 1f);
                 case NOTABLE -> alloc ? new Color(0.68f, 0.44f, 0.12f, 1f) : new Color(0.16f, 0.14f, 0.17f, 1f);
                 case SMALL -> alloc ? new Color(0.46f, 0.30f, 0.12f, 1f) : new Color(0.10f, 0.10f, 0.12f, 1f);
@@ -298,7 +327,8 @@ public class PassiveTreeOverlay {
         batch.setColor(Color.WHITE);
 
         heading.setColor(0.95f, 0.82f, 0.48f, 1f);
-        heading.draw(batch, "PASSIVE SKILL TREE  (" + treeService.getAllocatableNodeCount() + " NODES)",
+        String clsName = player.getCharacterClass() != null ? player.getCharacterClass().getDisplayName().toUpperCase() : "PEDREIRO";
+        heading.draw(batch, "PASSIVE SKILL TREE — " + clsName + "  (" + treeService.getAllocatableNodeCount() + " NODES)",
                 panelX + 22f, panelY + panelH - 18f);
 
         Color ptsColor = player.getUnspentPassivePoints() > 0

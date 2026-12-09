@@ -65,12 +65,12 @@ class LanSessionAndMultiplayerTest {
         Player p4 = new Player(balance, lootService.createStarterClub(), 150f, 150f);
         Player p5 = new Player(balance, lootService.createStarterClub(), 150f, 150f);
 
-        assertTrue(server.joinOrReconnect("p1", "char_p1", "HostKarui", CharacterClass.MARAUDER, p1));
-        assertTrue(server.joinOrReconnect("p2", "char_p2", "AllyTwo", CharacterClass.MARAUDER, p2));
-        assertTrue(server.joinOrReconnect("p3", "char_p3", "AllyFar", CharacterClass.MARAUDER, p3));
-        assertTrue(server.joinOrReconnect("p4", "char_p4", "AllyFour", CharacterClass.MARAUDER, p4));
+        assertTrue(server.joinOrReconnect("p1", "char_p1", "HostKarui", CharacterClass.PEDREIRO, p1));
+        assertTrue(server.joinOrReconnect("p2", "char_p2", "AllyTwo", CharacterClass.PEDREIRO, p2));
+        assertTrue(server.joinOrReconnect("p3", "char_p3", "AllyFar", CharacterClass.PEDREIRO, p3));
+        assertTrue(server.joinOrReconnect("p4", "char_p4", "AllyFour", CharacterClass.PEDREIRO, p4));
         // 5th player rejected cleanly when max-players=4
-        assertFalse(server.joinOrReconnect("p5", "char_p5", "ExtraFive", CharacterClass.MARAUDER, p5));
+        assertFalse(server.joinOrReconnect("p5", "char_p5", "ExtraFive", CharacterClass.PEDREIRO, p5));
         assertEquals(4, server.getConnectedPlayerCount());
 
         // Proximity Aura sharing: p2 (near p1) receives Determination armour bonus; p3 (far) does NOT!
@@ -101,7 +101,7 @@ class LanSessionAndMultiplayerTest {
         assertTrue(server.disconnectPlayer("p2", tempDir, Set.of("twilight_strand", "the_coast")));
         assertEquals(3, server.getConnectedPlayerCount());
         assertTrue(characterSaveService.loadCharacterFromDir(tempDir, "char_p2").isPresent());
-        assertTrue(server.joinOrReconnect("p2", "char_p2", "AllyTwo", CharacterClass.MARAUDER, p2));
+        assertTrue(server.joinOrReconnect("p2", "char_p2", "AllyTwo", CharacterClass.PEDREIRO, p2));
         assertEquals(4, server.getConnectedPlayerCount());
     }
 
@@ -118,8 +118,8 @@ class LanSessionAndMultiplayerTest {
         assertTrue(p1.getInventoryGrid().autoAdd(uniqueRing));
         assertTrue(p2.getInventoryGrid().autoAdd(corruptStone));
 
-        assertTrue(server.joinOrReconnect("p1", "c1", "ExileA", CharacterClass.MARAUDER, p1));
-        assertTrue(server.joinOrReconnect("p2", "c2", "ExileB", CharacterClass.MARAUDER, p2));
+        assertTrue(server.joinOrReconnect("p1", "c1", "ExileA", CharacterClass.PEDREIRO, p1));
+        assertTrue(server.joinOrReconnect("p2", "c2", "ExileB", CharacterClass.PEDREIRO, p2));
 
         // Execute atomic swap: ExileA trades Bloodthorn Band <-> ExileB trades Corruption Stone
         var trade = server.executeAtomicTrade("p1", List.of(uniqueRing), "p2", List.of(corruptStone));

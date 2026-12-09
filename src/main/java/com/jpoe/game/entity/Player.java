@@ -2,6 +2,7 @@ package com.jpoe.game.entity;
 
 import com.jpoe.config.GameBalanceProperties;
 import com.jpoe.domain.AuraDefinition;
+import com.jpoe.domain.CharacterClass;
 import com.jpoe.domain.EquipmentLoadout;
 import com.jpoe.domain.EquipmentSlot;
 import com.jpoe.domain.HotbarSlot;
@@ -46,7 +47,8 @@ public class Player {
     private boolean facingRight = true;
     private float radius = 24f;
 
-    // Progression
+    // Progression & Class identity
+    private CharacterClass characterClass = CharacterClass.PEDREIRO;
     private int level = 1;
     private int xp = 0;
     private int xpToNextLevel = 80;
@@ -116,11 +118,17 @@ public class Player {
     private final GameBalanceProperties balance;
 
     public Player(GameBalanceProperties balance, Item starterWeapon, float startX, float startY) {
+        this(balance, starterWeapon, startX, startY, CharacterClass.PEDREIRO);
+    }
+
+    public Player(GameBalanceProperties balance, Item starterWeapon, float startX, float startY, CharacterClass charClass) {
         this.balance = balance;
+        this.characterClass = charClass != null ? charClass : CharacterClass.PEDREIRO;
         if (starterWeapon != null) {
             this.equipment.setRaw(EquipmentSlot.MAIN_HAND, starterWeapon);
         }
-        this.allocatedPassives.add(PassiveTreeService.START_NODE_ID);
+        this.skillCodex.resetForClass(this.characterClass);
+        this.allocatedPassives.add(this.characterClass.getStartPassiveNodeId());
         this.x = startX;
         this.y = startY;
         this.moveTargetX = startX;
@@ -131,8 +139,24 @@ public class Player {
         this.lifeFlaskCharges = balance.getFlasks().getLifeMaxCharges();
         this.manaFlaskCharges = balance.getFlasks().getManaMaxCharges();
 
-        // Starter hotbar: LMB defaults to Heavy Strike if socketed in starter club, otherwise Basic Attack
-        hotbarBindings.put(HotbarSlot.LMB, isSkillUnlocked(SkillType.HEAVY_STRIKE) ? SkillType.HEAVY_STRIKE : SkillType.BASIC_ATTACK);
+        // Class-tailored starter hotbar
+        switch (this.characterClass) {
+            case MACUMBEIRA -> {
+                hotbarBindings.put(HotbarSlot.LMB, SkillType.FIREBOLT);
+                hotbarBindings.put(HotbarSlot.RMB, SkillType.FROSTBOLT);
+                hotbarBindings.put(HotbarSlot.Q, SkillType.DASH);
+            }
+            case SECRETO -> {
+                hotbarBindings.put(HotbarSlot.LMB, SkillType.CLEAVE);
+                hotbarBindings.put(HotbarSlot.RMB, SkillType.FROSTBOLT);
+                hotbarBindings.put(HotbarSlot.Q, SkillType.DASH);
+            }
+            case PEDREIRO -> {
+                hotbarBindings.put(HotbarSlot.LMB, isSkillUnlocked(SkillType.HEAVY_STRIKE) ? SkillType.HEAVY_STRIKE : SkillType.BASIC_ATTACK);
+                hotbarBindings.put(HotbarSlot.RMB, SkillType.CLEAVE);
+                hotbarBindings.put(HotbarSlot.Q, SkillType.DASH);
+            }
+        }
     }
 
     // ==================== PASSIVES ====================
@@ -163,7 +187,7 @@ public class Player {
         int spent = Math.max(0, allocatedPassives.size() - 1);
         if (spent == 0) return false;
         allocatedPassives.clear();
-        allocatedPassives.add(PassiveTreeService.START_NODE_ID);
+        allocatedPassives.add(characterClass.getStartPassiveNodeId());
         unspentPassivePoints += spent;
         passives = treeService.computeTotals(allocatedPassives);
         clampResources();
@@ -448,17 +472,20 @@ public class Player {
     }
 
     public int getStrength() {
-        float base = 32f + (level - 1) * 4f + Math.max(0, allocatedPassives.size() - 1) * 5f;
+        float passiveBonus = (characterClass == CharacterClass.PEDREIRO) ? Math.max(0, allocatedPassives.size() - 1) * 5f : 0f;
+        float base = characterClass.getBaseStr() + (level - 1) * characterClass.getStrPerLevel() + passiveBonus;
         return Math.round(modifierEngine.evaluate(StatType.STRENGTH, base, collectRawModifiers(), ModifierContext.DEFAULT));
     }
 
     public int getDexterity() {
-        float base = 14f + (level - 1) * 2f;
+        float passiveBonus = (characterClass == CharacterClass.SECRETO) ? Math.max(0, allocatedPassives.size() - 1) * 5f : 0f;
+        float base = characterClass.getBaseDex() + (level - 1) * characterClass.getDexPerLevel() + passiveBonus;
         return Math.round(modifierEngine.evaluate(StatType.DEXTERITY, base, collectRawModifiers(), ModifierContext.DEFAULT));
     }
 
     public int getIntelligence() {
-        float base = 14f + (level - 1) * 2f;
+        float passiveBonus = (characterClass == CharacterClass.MACUMBEIRA) ? Math.max(0, allocatedPassives.size() - 1) * 5f : 0f;
+        float base = characterClass.getBaseInt() + (level - 1) * characterClass.getIntPerLevel() + passiveBonus;
         return Math.round(modifierEngine.evaluate(StatType.INTELLIGENCE, base, collectRawModifiers(), ModifierContext.DEFAULT));
     }
 

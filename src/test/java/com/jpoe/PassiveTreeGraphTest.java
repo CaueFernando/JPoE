@@ -76,4 +76,50 @@ class PassiveTreeGraphTest {
         assertEquals(100f, player.getChaosResistance(), 0.001f);
         assertTrue(player.getMaxEnergyShield() >= 130f);
     }
+
+    @Test
+    void pedreiroSecretoAndMacumbeiraHaveDistinctClassOriginsAttributesAndTreePaths() {
+        // 1. Pedreiro (STR)
+        Player pedreiro = new Player(balance, lootService.createStarterWeaponForClass(com.jpoe.domain.CharacterClass.PEDREIRO),
+                0f, 0f, com.jpoe.domain.CharacterClass.PEDREIRO);
+        assertEquals("Pedreiro", pedreiro.getCharacterClass().getDisplayName());
+        assertTrue(pedreiro.getStrength() > pedreiro.getDexterity() && pedreiro.getStrength() > pedreiro.getIntelligence());
+        assertTrue(pedreiro.hasPassive(PassiveTreeService.PEDREIRO_START_NODE_ID));
+        assertTrue(pedreiro.allocatePassive("brut_1", passiveTreeService));
+        assertTrue(pedreiro.respecAllPassives(passiveTreeService));
+        assertTrue(pedreiro.hasPassive(PassiveTreeService.PEDREIRO_START_NODE_ID));
+
+        // 2. Secreto (DEX — Assassino)
+        Player secreto = new Player(balance, lootService.createStarterWeaponForClass(com.jpoe.domain.CharacterClass.SECRETO),
+                0f, 0f, com.jpoe.domain.CharacterClass.SECRETO);
+        assertEquals("Secreto", secreto.getCharacterClass().getDisplayName());
+        assertTrue(secreto.getDexterity() > secreto.getStrength() && secreto.getDexterity() > secreto.getIntelligence());
+        assertTrue(secreto.hasPassive(PassiveTreeService.SECRETO_START_NODE_ID));
+        assertTrue(secreto.allocatePassive("sec_crit_1", passiveTreeService));
+        assertFalse(secreto.allocatePassive("mac_spell_1", passiveTreeService),
+                "Secreto cannot jump directly to Macumbeira start cluster");
+        assertTrue(secreto.respecAllPassives(passiveTreeService));
+        assertTrue(secreto.hasPassive(PassiveTreeService.SECRETO_START_NODE_ID));
+
+        // 3. Macumbeira (INT — Maga)
+        Player macumbeira = new Player(balance, lootService.createStarterWeaponForClass(com.jpoe.domain.CharacterClass.MACUMBEIRA),
+                0f, 0f, com.jpoe.domain.CharacterClass.MACUMBEIRA);
+        assertEquals("Macumbeira", macumbeira.getCharacterClass().getDisplayName());
+        assertTrue(macumbeira.getIntelligence() > macumbeira.getStrength() && macumbeira.getIntelligence() > macumbeira.getDexterity());
+        assertTrue(macumbeira.hasPassive(PassiveTreeService.MACUMBEIRA_START_NODE_ID));
+        assertTrue(macumbeira.allocatePassive("mac_spell_1", passiveTreeService));
+        assertFalse(macumbeira.allocatePassive("sec_crit_1", passiveTreeService),
+                "Macumbeira cannot jump directly to Secreto start cluster");
+        assertTrue(macumbeira.respecAllPassives(passiveTreeService));
+        assertTrue(macumbeira.hasPassive(PassiveTreeService.MACUMBEIRA_START_NODE_ID));
+
+        // 4. Legacy "MARAUDER" save name maps cleanly to PEDREIRO!
+        assertEquals(com.jpoe.domain.CharacterClass.PEDREIRO, com.jpoe.domain.CharacterClass.fromSaveName("MARAUDER"));
+        assertEquals(com.jpoe.domain.CharacterClass.SECRETO, com.jpoe.domain.CharacterClass.fromSaveName("SECRETO"));
+        assertEquals(com.jpoe.domain.CharacterClass.MACUMBEIRA, com.jpoe.domain.CharacterClass.fromSaveName("MACUMBEIRA"));
+
+        // 5. Shortest paths exist from Secreto & Macumbeira origins to outer keystones
+        assertFalse(passiveTreeService.findShortestPath(PassiveTreeService.SECRETO_START_NODE_ID, "keystone_acro").isEmpty());
+        assertFalse(passiveTreeService.findShortestPath(PassiveTreeService.MACUMBEIRA_START_NODE_ID, "keystone_ci").isEmpty());
+    }
 }

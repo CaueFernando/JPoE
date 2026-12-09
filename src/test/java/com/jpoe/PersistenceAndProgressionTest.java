@@ -89,7 +89,7 @@ class PersistenceAndProgressionTest {
         player.getInventoryGrid().placeAt(stone, 4, 2);
 
         // Save atomically & reload
-        saveService.saveCharacterToDir(tempDir, "karui_hero_1", "Korgoth", CharacterClass.MARAUDER,
+        saveService.saveCharacterToDir(tempDir, "karui_hero_1", "Korgoth", CharacterClass.PEDREIRO,
                 "caverns_of_wrath", Set.of("twilight_strand", "the_coast", "caverns_of_wrath"), player);
 
         var summaries = saveService.listSavedCharacters(tempDir);
