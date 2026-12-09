@@ -48,6 +48,7 @@ import com.jpoe.game.ui.PoeHudRenderer;
 import com.jpoe.game.world.MapProp;
 import com.jpoe.game.world.TwilightStrandMap;
 import com.jpoe.service.AreaService;
+import com.jpoe.service.CharacterSaveService;
 import com.jpoe.service.ProgressionService;
 import net.mgsx.gltf.scene3d.attributes.FogAttribute;
 import net.mgsx.gltf.scene3d.attributes.PBRCubemapAttribute;
@@ -235,12 +236,18 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private boolean runRecorded;
 
     public TwilightStrand3DScreen(JpoeGame game) {
+        this(game, null);
+    }
+
+    public TwilightStrand3DScreen(JpoeGame game, CharacterSaveService.LoadedCharacter loadedCharacter) {
         this.game = game;
         this.balance = game.getBalance();
         this.areaService = game.getAreaService();
         this.progressionService = game.getProgressionService();
         init3DScene();
-        resetRun();
+        resetRun(loadedCharacter != null ? loadedCharacter.player() : null);
+        // Persist initial character snapshot so newly created Marauders immediately show in roster
+        game.saveActiveCharacter(player, areaService.getCurrentAreaId());
     }
 
     private void init3DScene() {
@@ -365,6 +372,10 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     }
 
     private void resetRun() {
+        resetRun(null);
+    }
+
+    private void resetRun(Player restoredPlayer) {
         // Remove previous dynamic scenes
         if (playerActor != null) sceneManager.removeScene(playerActor.getScene());
         if (equippedWeaponScene != null) {
@@ -403,19 +414,31 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         projectiles.clear();
         groundLoots.clear();
 
-        Item starterClub = game.getLootService().createStarterClub();
-        player = new Player(balance, starterClub, 240f, 470f);
-        player.setEquippedArmor(game.getLootService().createStarterTunic());
-        player.refreshClampedResources();
-        player.setLife(player.getMaxLife());
-        // Seed starter Gems & Orbs in the 10x5 grid so player can socket R/G/B gems & link supports right away in [I]!
-        player.getInventoryGrid().autoAdd(game.getLootService().createSupportGem(SupportGemType.ADDED_FIRE_DAMAGE));
-        player.getInventoryGrid().autoAdd(game.getLootService().createSkillGem(SkillType.DASH));
-        player.getInventoryGrid().autoAdd(game.getLootService().createSkillGem(SkillType.FIREBOLT));
-        player.getInventoryGrid().autoAdd(game.getLootService().createSkillGem(SkillType.FROSTBOLT));
-        player.getInventoryGrid().autoAdd(game.getLootService().createCurrency("Orb of Transmutation", "Upgrades a Normal item to Magic"));
-        player.getInventoryGrid().autoAdd(game.getLootService().createCurrency("Chromatic Orb", "Re-rolls socket colours on empty Gear"));
-        player.getInventoryGrid().autoAdd(game.getLootService().createCurrency("Scroll of Wisdom", "Identifies items in Wraeclast"));
+        if (restoredPlayer != null) {
+            player = restoredPlayer;
+            player.setX(240f);
+            player.setY(470f);
+            player.setMoveTargetX(240f);
+            player.setMoveTargetY(470f);
+            player.setHasMoveTarget(false);
+            player.refreshClampedResources();
+            player.setLife(player.getMaxLife());
+            player.setEnergyShield(player.getMaxEnergyShield());
+        } else {
+            Item starterClub = game.getLootService().createStarterClub();
+            player = new Player(balance, starterClub, 240f, 470f);
+            player.setEquippedArmor(game.getLootService().createStarterTunic());
+            player.refreshClampedResources();
+            player.setLife(player.getMaxLife());
+            // Seed starter Gems & Orbs in the 12x5 grid so player can socket R/G/B gems & link supports right away in [I]!
+            player.getInventoryGrid().autoAdd(game.getLootService().createSupportGem(SupportGemType.ADDED_FIRE_DAMAGE));
+            player.getInventoryGrid().autoAdd(game.getLootService().createSkillGem(SkillType.DASH));
+            player.getInventoryGrid().autoAdd(game.getLootService().createSkillGem(SkillType.FIREBOLT));
+            player.getInventoryGrid().autoAdd(game.getLootService().createSkillGem(SkillType.FROSTBOLT));
+            player.getInventoryGrid().autoAdd(game.getLootService().createCurrency("Orb of Transmutation", "Upgrades a Normal item to Magic"));
+            player.getInventoryGrid().autoAdd(game.getLootService().createCurrency("Chromatic Orb", "Re-rolls socket colours on empty Gear"));
+            player.getInventoryGrid().autoAdd(game.getLootService().createCorruptionStone());
+        }
         playerActor = new EntityActor3D(models.get("marauder"));
         sceneManager.addScene(playerActor.getScene());
 
@@ -581,7 +604,10 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 characterSheetOpen = false;
             }
             else if (!victory && player.isAlive()) paused = !paused;
-            else game.returnToTitle();
+            else {
+                game.saveActiveCharacter(player, areaService.getCurrentAreaId());
+                game.returnToTitle();
+            }
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.P) && !paused && !victory && player.isAlive()) {
             hudRenderer.closeSkillPicker();
@@ -607,10 +633,17 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             characterSheetOpen = !characterSheetOpen;
             if (characterSheetOpen) passiveTreeOpen = false;
         }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F5) && player != null && player.isAlive()) {
+            if (game.saveActiveCharacter(player, areaService.getCurrentAreaId())) {
+                showBanner("CHARACTER SAVED  (" + game.getActiveCharacterName() + " Lv " + player.getLevel() + ")", 2.4f);
+                game.getAssets().getSounds().play(game.getAssets().getSounds().getGemSocket(), 0.55f);
+            }
+        }
         if ((victory || !player.isAlive() || paused) && Gdx.input.isKeyJustPressed(Input.Keys.R)) {
             resetRun();
         }
         if (paused && Gdx.input.isKeyJustPressed(Input.Keys.M)) {
+            game.saveActiveCharacter(player, areaService.getCurrentAreaId());
             game.returnToTitle();
         }
     }
@@ -1598,6 +1631,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                     0f, 0f, 18, 3.8f, 7.2f, 0.75f, 1.1f, false);
             triggerImpactFlash(player.getX(), player.getY(), 1.0f, 0.86f, 0.30f, 130f, 0.30f);
             spawnFloatingText3D(player.getX(), player.getY(), 2.8f, "LEVEL " + player.getLevel() + "!", new Color(1f, 0.90f, 0.35f, 1f), 1.45f);
+            game.saveActiveCharacter(player, areaService.getCurrentAreaId());
         }
 
         if (enemy.isGuaranteedCleaveGem()) {

@@ -81,3 +81,10 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Added `OFFENCE & DEFENCE` / `AURAS` switcher tabs to `CharacterSheetOverlay` with interactive cards for all 8 flat-mana-reservation Auras (`data/auras.yml`), showing unreserved/reserved mana, Aura Effect multiplier, combat stance (`[DUAL WIELD]`, `[SHIELD]`, `[2H]`), and live activation/deactivation.
 - **Tests:** `mvn -o test` -> **19/19 passing**.
 - **Manual Validation Needed:** Visual inspection of side-by-side tooltips in `[I]` and live Aura toggling in `[C]`.
+
+## Delivery 8 — Character Selection, Creation & Live Save/Load Persistence Flow
+- **Implemented:**
+  - Upgraded `TitleScreen` into a dark-fantasy Character Roster & Creation screen powered by `CharacterSaveService`, allowing players to view saved Marauder characters, type a custom name to create a new Marauder, continue an existing Exile with full gear/inventory/passives/auras intact, or delete saved Exiles.
+  - Wired `CharacterSaveService` into `JpoeGame` (`startNewCharacter3D`, `loadAndStartCharacter3D`, `saveActiveCharacter`) and `TwilightStrand3DScreen` (restoring loaded characters cleanly, auto-saving on creation, level-up, and returning to Title, plus `[F5]` Quick-Save with banner feedback and starter `Corruption Stone` in the 12x5 inventory).
+- **Tests:** `mvn -o test` -> **19/19 passing**.
+- **Manual Validation Needed:** Visual verification of Character Creation / Continue / Delete flow on `TitleScreen` and `[F5]` Quick-Save banner in-game.

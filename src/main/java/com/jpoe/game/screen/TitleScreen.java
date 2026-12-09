@@ -2,6 +2,7 @@ package com.jpoe.game.screen;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
+import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
@@ -14,7 +15,10 @@ import com.badlogic.gdx.math.Rectangle;
 import com.jpoe.domain.RunRecord;
 import com.jpoe.game.JpoeGame;
 import com.jpoe.game.assets.GameAssets;
+import com.jpoe.service.CharacterSaveService;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 public class TitleScreen extends ScreenAdapter {
@@ -24,8 +28,18 @@ public class TitleScreen extends ScreenAdapter {
     private final OrthographicCamera uiCam;
     private final GlyphLayout layout = new GlyphLayout();
     private float stateTime;
+
     private Rectangle play3dButton;
+    private Rectangle createNewButton;
+    private Rectangle deleteCharButton;
     private Rectangle play2dButton;
+    private Rectangle nameInputRect;
+    private final List<Rectangle> charRowRects = new ArrayList<>();
+
+    private List<CharacterSaveService.CharacterSummary> savedCharacters = new ArrayList<>();
+    private int selectedCharIndex = -1;
+    private boolean creatingNew = false;
+    private final StringBuilder newCharName = new StringBuilder("Karui");
     private Optional<RunRecord> bestRun = Optional.empty();
 
     public TitleScreen(JpoeGame game) {
@@ -35,11 +49,49 @@ public class TitleScreen extends ScreenAdapter {
         this.bestRun = game.getRunHistoryService().getBestVictory();
     }
 
+    private void refreshSavedCharacters() {
+        savedCharacters = new ArrayList<>(game.getCharacterSaveService().listSavedCharacters());
+        if (savedCharacters.isEmpty()) {
+            selectedCharIndex = -1;
+            creatingNew = true;
+        } else {
+            if (selectedCharIndex < 0 || selectedCharIndex >= savedCharacters.size()) {
+                selectedCharIndex = 0;
+            }
+            creatingNew = false;
+        }
+    }
+
     @Override
     public void show() {
         uiCam.setToOrtho(false, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         bestRun = game.getRunHistoryService().getBestVictory();
+        refreshSavedCharacters();
         game.getAssets().getSounds().startAmbience();
+
+        Gdx.input.setInputProcessor(new InputAdapter() {
+            @Override
+            public boolean keyTyped(char character) {
+                if (!creatingNew) return false;
+                if (character == '\b') {
+                    if (!newCharName.isEmpty()) {
+                        newCharName.deleteCharAt(newCharName.length() - 1);
+                    }
+                    return true;
+                }
+                if ((Character.isLetterOrDigit(character) || character == ' ' || character == '_' || character == '-')
+                        && newCharName.length() < 18) {
+                    newCharName.append(character);
+                    return true;
+                }
+                return false;
+            }
+        });
+    }
+
+    @Override
+    public void hide() {
+        Gdx.input.setInputProcessor(null);
     }
 
     @Override
@@ -52,24 +104,69 @@ public class TitleScreen extends ScreenAdapter {
         stateTime += delta;
         float sw = Gdx.graphics.getWidth();
         float sh = Gdx.graphics.getHeight();
-        play3dButton = new Rectangle(sw * 0.5f - 185f, sh * 0.25f, 370f, 56f);
-        play2dButton = new Rectangle(sw * 0.5f - 155f, sh * 0.16f, 310f, 44f);
+
+        float panelW = 660f;
+        float panelH = 224f;
+        float panelX = sw * 0.5f - panelW * 0.5f;
+        float panelY = sh * 0.34f;
+
+        // Character row hitboxes (left column of roster panel)
+        charRowRects.clear();
+        float listX = panelX + 16f;
+        float listW = 304f;
+        float rowH = 34f;
+        float rowStartTop = panelY + panelH - 42f;
+        int visibleRows = Math.min(4, savedCharacters.size());
+        for (int i = 0; i < visibleRows; i++) {
+            charRowRects.add(new Rectangle(listX, rowStartTop - (i + 1) * rowH - i * 6f, listW, rowH));
+        }
+
+        // Right column: Character Creation / Selected Exile actions
+        float rightX = panelX + 338f;
+        float rightW = panelW - 354f;
+        nameInputRect = new Rectangle(rightX, panelY + panelH - 102f, rightW, 34f);
+        createNewButton = new Rectangle(rightX, panelY + 18f, rightW - 92f, 34f);
+        deleteCharButton = new Rectangle(rightX + rightW - 84f, panelY + 18f, 84f, 34f);
+
+        play3dButton = new Rectangle(sw * 0.5f - 210f, sh * 0.22f, 420f, 54f);
+        play2dButton = new Rectangle(sw * 0.5f - 155f, sh * 0.135f, 310f, 40f);
 
         float mx = Gdx.input.getX();
         float my = sh - Gdx.input.getY();
         boolean hovered3d = play3dButton.contains(mx, my);
         boolean hovered2d = play2dButton.contains(mx, my);
+        boolean hoveredNew = createNewButton.contains(mx, my);
+        boolean hoveredDel = deleteCharButton.contains(mx, my) && selectedCharIndex >= 0 && selectedCharIndex < savedCharacters.size();
 
-        if ((Gdx.input.justTouched() && hovered3d)
-                || Gdx.input.isKeyJustPressed(Input.Keys.ENTER)
-                || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {
-            game.getAssets().getSounds().play(game.getAssets().getSounds().getGateOpen(), 0.5f);
-            game.startTwilightStrand3D();
-            return;
+        if (Gdx.input.justTouched()) {
+            for (int i = 0; i < charRowRects.size(); i++) {
+                if (charRowRects.get(i).contains(mx, my)) {
+                    selectedCharIndex = i;
+                    creatingNew = false;
+                    game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
+                }
+            }
+            if (nameInputRect.contains(mx, my) || hoveredNew) {
+                creatingNew = true;
+                selectedCharIndex = -1;
+                game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
+            } else if (hoveredDel) {
+                var target = savedCharacters.get(selectedCharIndex);
+                game.getCharacterSaveService().deleteCharacter(target.characterId());
+                game.getAssets().getSounds().play(game.getAssets().getSounds().getLootPickup(), 0.45f);
+                refreshSavedCharacters();
+            } else if (hovered3d) {
+                launchSelectedOrNew3D();
+                return;
+            } else if (hovered2d) {
+                game.getAssets().getSounds().play(game.getAssets().getSounds().getGateOpen(), 0.5f);
+                game.startTwilightStrand();
+                return;
+            }
         }
-        if (Gdx.input.justTouched() && hovered2d) {
-            game.getAssets().getSounds().play(game.getAssets().getSounds().getGateOpen(), 0.5f);
-            game.startTwilightStrand();
+
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER)) {
+            launchSelectedOrNew3D();
             return;
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
@@ -85,6 +182,8 @@ public class TitleScreen extends ScreenAdapter {
         batch.begin();
 
         GameAssets assets = game.getAssets();
+        BitmapFont small = assets.getSmallFont();
+        BitmapFont ui = assets.getUiFont();
 
         // Atmospheric stormy sand backdrop
         batch.setColor(0.24f, 0.23f, 0.25f, 1f);
@@ -96,7 +195,7 @@ public class TitleScreen extends ScreenAdapter {
         }
 
         // Dark moody vignette & torchlight center glow
-        batch.setColor(0.02f, 0.025f, 0.035f, 0.72f);
+        batch.setColor(0.02f, 0.025f, 0.035f, 0.74f);
         batch.draw(assets.getWhitePixel(), 0, 0, sw, sh);
 
         batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
@@ -106,11 +205,11 @@ public class TitleScreen extends ScreenAdapter {
         batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
 
         // Marauder & Hillock silhouettes flanking the title
-        batch.setColor(0.85f, 0.82f, 0.78f, 0.92f);
-        batch.draw(assets.getMarauderTex(), sw * 0.15f - 75f, sh * 0.26f, 150f, 230f,
+        batch.setColor(0.85f, 0.82f, 0.78f, 0.90f);
+        batch.draw(assets.getMarauderTex(), sw * 0.11f - 70f, sh * 0.24f, 140f, 215f,
                 0, 0, assets.getMarauderTex().getWidth(), assets.getMarauderTex().getHeight(), true, false);
-        batch.setColor(0.78f, 0.68f, 0.64f, 0.86f);
-        batch.draw(assets.getHillockTex(), sw * 0.84f - 115f, sh * 0.25f, 230f, 250f,
+        batch.setColor(0.78f, 0.68f, 0.64f, 0.84f);
+        batch.draw(assets.getHillockTex(), sw * 0.88f - 105f, sh * 0.23f, 210f, 230f,
                 0, 0, assets.getHillockTex().getWidth(), assets.getHillockTex().getHeight(), true, false);
 
         // Diagonal rain streaks
@@ -122,49 +221,115 @@ public class TitleScreen extends ScreenAdapter {
         }
 
         // Title & Subtitle
-        drawCentered(assets.getTitleFont(), "JPoE", sw * 0.5f, sh * 0.80f, new Color(0.92f, 0.76f, 0.44f, 1f));
-        drawCentered(assets.getHeadingFont(), "ACT I  —  THE TWILIGHT STRAND", sw * 0.5f, sh * 0.70f, new Color(0.86f, 0.82f, 0.74f, 1f));
-        drawCentered(assets.getUiFont(), "Class: Marauder   |   JDK 25 + Spring Boot + libGDX Vertical Slice",
-                sw * 0.5f, sh * 0.63f, new Color(0.68f, 0.66f, 0.62f, 1f));
+        drawCentered(assets.getTitleFont(), "JPoE", sw * 0.5f, sh * 0.84f, new Color(0.92f, 0.76f, 0.44f, 1f));
+        drawCentered(assets.getHeadingFont(), "THE TWILIGHT STRAND  —  OFFLINE & LAN ARPG", sw * 0.5f, sh * 0.74f, new Color(0.86f, 0.82f, 0.74f, 1f));
+        drawCentered(small, "649-Node Passive Tree  |  Dual Wield 3D  |  Flat-Mana Auras  |  Corruption Stone  |  Local Character Persistence",
+                sw * 0.5f, sh * 0.68f, new Color(0.70f, 0.68f, 0.62f, 1f));
 
-        // Controls card
-        float cardW = 540f;
-        float cardH = 152f;
-        float cardX = sw * 0.5f - cardW * 0.5f;
-        float cardY = sh * 0.39f;
-        drawBox(assets, cardX, cardY, cardW, cardH,
-                new Color(0.06f, 0.055f, 0.055f, 0.88f), new Color(0.56f, 0.46f, 0.28f, 0.90f));
-        drawCentered(assets.getUiFont(), "CONTROLS", sw * 0.5f, cardY + cardH - 16f, new Color(0.92f, 0.78f, 0.46f, 1f));
-        drawCentered(assets.getSmallFont(), "Left Click (Hold): Move / Heavy Strike / Pickup Loot / Open Chest & Gate",
-                sw * 0.5f, cardY + cardH - 46f, new Color(0.88f, 0.86f, 0.82f, 1f));
-        drawCentered(assets.getSmallFont(), "Right Click: Cleave (Unlocked via Red Skill Gem on the beach)",
-                sw * 0.5f, cardY + cardH - 72f, new Color(0.95f, 0.56f, 0.52f, 1f));
-        drawCentered(assets.getSmallFont(), "Q or Space: Leap Slam (Unlocked via Shipwreck Cache)   |   1 / 2: Life & Mana Flasks",
-                sw * 0.5f, cardY + cardH - 98f, new Color(0.96f, 0.78f, 0.48f, 1f));
-        drawCentered(assets.getSmallFont(), "I: Inventory & Sockets   |   P: Passive Skill Tree (Keystones!)   |   Scroll: 3D Zoom",
-                sw * 0.5f, cardY + cardH - 124f, new Color(0.74f, 0.80f, 0.88f, 1f));
+        // Character Selection & Creation Dark-Fantasy Panel
+        drawBox(assets, panelX, panelY, panelW, panelH,
+                new Color(0.055f, 0.052f, 0.058f, 0.92f), new Color(0.60f, 0.48f, 0.28f, 0.94f));
 
-        // Primary Button: 3D Isometric (gdx-gltf PBR)
+        // Left Column: Saved Exiles Roster
+        ui.setColor(0.92f, 0.78f, 0.46f, 1f);
+        ui.draw(batch, "SAVED EXILES (" + savedCharacters.size() + ")", listX, panelY + panelH - 14f);
+
+        if (savedCharacters.isEmpty()) {
+            small.setColor(0.62f, 0.58f, 0.54f, 1f);
+            small.draw(batch, "No saved Exiles yet.", listX + 6f, panelY + panelH - 64f);
+            small.draw(batch, "Create a Marauder on the right!", listX + 6f, panelY + panelH - 86f);
+        } else {
+            for (int i = 0; i < charRowRects.size(); i++) {
+                var cs = savedCharacters.get(i);
+                Rectangle r = charRowRects.get(i);
+                boolean sel = (!creatingNew && i == selectedCharIndex);
+                boolean hov = r.contains(mx, my);
+                Color bg = sel ? new Color(0.24f, 0.16f, 0.08f, 0.96f)
+                        : (hov ? new Color(0.13f, 0.12f, 0.14f, 0.94f) : new Color(0.08f, 0.075f, 0.085f, 0.92f));
+                Color border = sel ? new Color(1f, 0.84f, 0.42f, 1f) : new Color(0.42f, 0.36f, 0.25f, 0.85f);
+                drawBox(assets, r.x, r.y, r.width, r.height, bg, border);
+                small.setColor(sel ? new Color(1f, 0.94f, 0.72f, 1f) : Color.WHITE);
+                small.draw(batch, cs.name() + "  (Lv " + cs.level() + " " + cs.characterClass().getDisplayName() + ")", r.x + 10f, r.y + 22f);
+            }
+        }
+
+        // Vertical bronze divider
+        batch.setColor(0.46f, 0.38f, 0.24f, 0.75f);
+        batch.draw(assets.getWhitePixel(), panelX + 328f, panelY + 14f, 1.5f, panelH - 28f);
+        batch.setColor(Color.WHITE);
+
+        // Right Column: Create New Marauder + Controls
+        ui.setColor(0.92f, 0.78f, 0.46f, 1f);
+        ui.draw(batch, creatingNew ? "CREATE NEW MARAUDER" : "CHARACTER DETAILS", rightX, panelY + panelH - 14f);
+
+        small.setColor(0.78f, 0.75f, 0.68f, 1f);
+        small.draw(batch, "Class: MARAUDER (Karui Strength)", rightX, panelY + panelH - 46f);
+
+        // Name Input Box
+        Color inBg = creatingNew ? new Color(0.14f, 0.12f, 0.10f, 0.98f) : new Color(0.08f, 0.075f, 0.085f, 0.92f);
+        Color inBorder = creatingNew ? new Color(0.96f, 0.80f, 0.40f, 1f) : new Color(0.42f, 0.36f, 0.25f, 0.85f);
+        drawBox(assets, nameInputRect.x, nameInputRect.y, nameInputRect.width, nameInputRect.height, inBg, inBorder);
+        String cursor = (creatingNew && ((int) (stateTime * 2f) % 2 == 0)) ? "_" : "";
+        String shownName = creatingNew
+                ? (newCharName.toString() + cursor)
+                : (selectedCharIndex >= 0 && selectedCharIndex < savedCharacters.size()
+                    ? savedCharacters.get(selectedCharIndex).name() + "  [" + savedCharacters.get(selectedCharIndex).currentAreaId() + "]"
+                    : newCharName.toString());
+        small.setColor(Color.WHITE);
+        small.draw(batch, "Name: " + shownName, nameInputRect.x + 10f, nameInputRect.y + 22f);
+
+        // Keybind summary inside right panel
+        small.setColor(0.72f, 0.78f, 0.86f, 0.95f);
+        small.draw(batch, "[I] 12x5 Gear/Sockets  |  [C] Stats & Auras", rightX, panelY + 98f);
+        small.draw(batch, "[P] 649-Node Tree  |  [M] Areas  |  [F5] Save", rightX, panelY + 76f);
+
+        // "+ NEW MARAUDER" & "DELETE" buttons
+        drawBox(assets, createNewButton.x, createNewButton.y, createNewButton.width, createNewButton.height,
+                hoveredNew || creatingNew ? new Color(0.24f, 0.17f, 0.08f, 0.96f) : new Color(0.11f, 0.10f, 0.11f, 0.94f),
+                hoveredNew || creatingNew ? new Color(0.96f, 0.82f, 0.42f, 1f) : new Color(0.48f, 0.40f, 0.26f, 0.9f));
+        drawCentered(small, "+ NEW MARAUDER", createNewButton.x + createNewButton.width * 0.5f, createNewButton.y + 22f, Color.WHITE);
+
+        boolean canDel = selectedCharIndex >= 0 && selectedCharIndex < savedCharacters.size();
+        drawBox(assets, deleteCharButton.x, deleteCharButton.y, deleteCharButton.width, deleteCharButton.height,
+                hoveredDel ? new Color(0.36f, 0.10f, 0.10f, 0.96f) : new Color(0.14f, 0.07f, 0.07f, canDel ? 0.94f : 0.45f),
+                hoveredDel ? new Color(1f, 0.45f, 0.42f, 1f) : new Color(0.55f, 0.25f, 0.22f, canDel ? 0.9f : 0.45f));
+        drawCentered(small, "DELETE", deleteCharButton.x + deleteCharButton.width * 0.5f, deleteCharButton.y + 22f,
+                canDel ? new Color(1f, 0.76f, 0.72f, 1f) : new Color(0.5f, 0.42f, 0.42f, 0.7f));
+
+        // Primary Button: Continue Selected Exile OR Create & Enter Wraeclast (3D PBR)
+        String mainLabel = (!creatingNew && selectedCharIndex >= 0 && selectedCharIndex < savedCharacters.size())
+                ? ("CONTINUE  " + savedCharacters.get(selectedCharIndex).name().toUpperCase() + "  (3D PBR)")
+                : "CREATE & ENTER WRAECLAST (3D PBR)";
         Color btn3dBg = hovered3d ? new Color(0.34f, 0.14f, 0.08f, 0.96f) : new Color(0.18f, 0.09f, 0.06f, 0.94f);
         Color btn3dBorder = hovered3d ? new Color(1f, 0.88f, 0.48f, 1f) : new Color(0.80f, 0.64f, 0.36f, 1f);
         drawBox(assets, play3dButton.x, play3dButton.y, play3dButton.width, play3dButton.height, btn3dBg, btn3dBorder);
-        drawCentered(assets.getHeadingFont(), "ENTER WRAECLAST (3D PBR)", sw * 0.5f, play3dButton.y + 38f,
+        drawCentered(assets.getHeadingFont(), mainLabel, sw * 0.5f, play3dButton.y + 36f,
                 hovered3d ? Color.WHITE : new Color(0.98f, 0.88f, 0.64f, 1f));
 
         // Secondary Button: 2.5D Sprite Mode
         Color btn2dBg = hovered2d ? new Color(0.18f, 0.17f, 0.15f, 0.96f) : new Color(0.09f, 0.085f, 0.085f, 0.92f);
         Color btn2dBorder = hovered2d ? new Color(0.92f, 0.84f, 0.64f, 1f) : new Color(0.50f, 0.44f, 0.34f, 0.9f);
         drawBox(assets, play2dButton.x, play2dButton.y, play2dButton.width, play2dButton.height, btn2dBg, btn2dBorder);
-        drawCentered(assets.getUiFont(), "PLAY 2.5D SPRITE MODE", sw * 0.5f, play2dButton.y + 29f,
+        drawCentered(ui, "PLAY 2.5D SPRITE MODE", sw * 0.5f, play2dButton.y + 27f,
                 hovered2d ? Color.WHITE : new Color(0.82f, 0.78f, 0.70f, 1f));
 
-        // Personal best record (persisted via Spring RunHistoryService)
-        bestRun.ifPresent(rec -> drawCentered(assets.getSmallFont(),
+        // Personal best record
+        bestRun.ifPresent(rec -> drawCentered(small,
                 String.format("Personal Best Clear: %.1fs  |  Kills: %d  |  Level: %d",
                         rec.durationSeconds(), rec.kills(), rec.playerLevel()),
-                sw * 0.5f, play2dButton.y - 22f, new Color(0.78f, 0.74f, 0.54f, 0.95f)));
+                sw * 0.5f, play2dButton.y - 18f, new Color(0.78f, 0.74f, 0.54f, 0.95f)));
 
         batch.end();
+    }
+
+    private void launchSelectedOrNew3D() {
+        game.getAssets().getSounds().play(game.getAssets().getSounds().getGateOpen(), 0.5f);
+        if (!creatingNew && selectedCharIndex >= 0 && selectedCharIndex < savedCharacters.size()) {
+            game.loadAndStartCharacter3D(savedCharacters.get(selectedCharIndex).characterId());
+        } else {
+            String name = newCharName.toString().trim();
+            game.startNewCharacter3D(name.isEmpty() ? "Marauder" : name);
+        }
     }
 
     private void drawCentered(BitmapFont font, String text, float cx, float y, Color color) {

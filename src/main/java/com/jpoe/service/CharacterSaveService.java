@@ -145,6 +145,20 @@ public class CharacterSaveService {
         return loadCharacterFromDir(getSavesDirectory(), characterId);
     }
 
+    public boolean deleteCharacter(String characterId) {
+        return deleteCharacterFromDir(getSavesDirectory(), characterId);
+    }
+
+    public boolean deleteCharacterFromDir(Path dir, String characterId) {
+        try {
+            Path file = dir.resolve(sanitizeId(characterId) + ".yml");
+            return Files.deleteIfExists(file);
+        } catch (IOException e) {
+            log.warn("Failed to delete character {}: {}", characterId, e.getMessage());
+            return false;
+        }
+    }
+
     @SuppressWarnings("unchecked")
     public Optional<LoadedCharacter> loadCharacterFromDir(Path dir, String characterId) {
         Path file = dir.resolve(sanitizeId(characterId) + ".yml");
@@ -223,6 +237,10 @@ public class CharacterSaveService {
             log.error("Failed to load character {}: {}", characterId, e.getMessage(), e);
             return Optional.empty();
         }
+    }
+
+    public List<CharacterSummary> listSavedCharacters() {
+        return listSavedCharacters(getSavesDirectory());
     }
 
     public List<CharacterSummary> listSavedCharacters(Path dir) {
