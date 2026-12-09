@@ -125,13 +125,25 @@ public class EntityActor3D {
         tmpHandWorld.getTranslation(tmpHandPos);
         tmpHandWorld.getRotation(tmpHandRot, true);
 
-        weaponScene.modelInstance.transform.idt()
-                .translate(tmpHandPos)
-                .rotate(tmpHandRot)
-                .translate(0.02f, 0.09f, 0.02f) // center grip inside closed palm along finger axis (+Y)
-                .rotate(Vector3.Z, -90f)        // point weapon shaft (+Y) forward out of thumb (+X)
-                .rotate(Vector3.Y, -90f)        // align axe/cleaver cutting edge (+Z) along strike plane
-                .scale(sc, sc, sc);
+        boolean isMacumbeira = "macumbeira".equals(entry.key());
+        if (isMacumbeira) {
+            // In Macumbeira's Magic animations her right wrist rolls inward so bone +X points across her face,
+            // while bone +Y points cleanly outward (-X), up (+Y), and forward (+Z) — ideal for Wands/Staves/Blades!
+            weaponScene.modelInstance.transform.idt()
+                    .translate(tmpHandPos)
+                    .rotate(tmpHandRot)
+                    .translate(0.0f, 0.08f, 0.02f)
+                    .rotate(Vector3.X, 16f)
+                    .scale(sc, sc, sc);
+        } else {
+            weaponScene.modelInstance.transform.idt()
+                    .translate(tmpHandPos)
+                    .rotate(tmpHandRot)
+                    .translate(0.02f, 0.09f, 0.02f) // center grip inside closed palm along finger axis (+Y)
+                    .rotate(Vector3.Z, -90f)        // point weapon shaft (+Y) forward out of thumb (+X)
+                    .rotate(Vector3.Y, -90f)        // align axe/cleaver cutting edge (+Z) along strike plane
+                    .scale(sc, sc, sc);
+        }
     }
 
     /**
@@ -184,12 +196,15 @@ public class EntityActor3D {
         tmpHandWorld.getTranslation(tmpHandPos);
         tmpHandWorld.getRotation(tmpHandRot, true);
 
-        float alongArm = (anchor == leftForeArmBone) ? 0.20f : 0.04f;
+        float alongArm = (anchor == leftForeArmBone) ? 0.22f : 0.05f;
+        // In Mixamo's LeftForeArm bone space across Pedreiro, Secreto & Macumbeira, -Z points OUTWARD away from the torso!
+        // Offset along -Z to clear the arm/cloak completely, and rotate 180° Y so weapon_shield.glb's +Z front boss faces OUTWARD!
         shieldScene.modelInstance.transform.idt()
                 .translate(tmpHandPos)
                 .rotate(tmpHandRot)
-                .translate(0.0f, alongArm, 0.14f) // cleanly outside the left forearm, zero torso clipping!
-                .rotate(Vector3.X, 12f)           // slight heroic defensive cant
+                .translate(0.0f, alongArm, -0.20f)
+                .rotate(Vector3.Y, 180f)
+                .rotate(Vector3.X, 10f)
                 .scale(sc, sc, sc);
     }
 
