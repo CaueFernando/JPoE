@@ -163,11 +163,25 @@ bases:
     baseEnergyShield: 54
     maxSockets: 4
 
-  # ==================== ACCESSORIES (RING, AMULET, BELT) ====================
+  # ==================== ACCESSORIES (10 RINGS, 10 AMULETS, 10 BELTS) ====================
+  - id: copper_ring
+    name: Copper Ring
+    category: RING
+    iconKey: ring_copper
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 1
+    maxSockets: 0
+    implicits:
+      - stat: MAX_LIFE
+        op: FLAT
+        value: 20
+        name: "+20 to Maximum Life"
+
   - id: iron_ring
     name: Iron Ring
     category: RING
-    iconKey: ring
+    iconKey: ring_iron
     gridWidth: 1
     gridHeight: 1
     requiredLevel: 1
@@ -182,7 +196,7 @@ bases:
   - id: ruby_ring
     name: Ruby Ring
     category: RING
-    iconKey: ring
+    iconKey: ring_amber
     gridWidth: 1
     gridHeight: 1
     requiredLevel: 8
@@ -193,10 +207,95 @@ bases:
         value: 20
         name: "+20% to Fire Resistance"
 
+  - id: steel_ring
+    name: Steel Ring
+    category: RING
+    iconKey: ring_steel
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 44
+    maxSockets: 0
+    implicits:
+      - stat: PHYSICAL_DAMAGE
+        op: FLAT
+        minValue: 4
+        maxValue: 14
+        name: "Adds 4 to 14 Physical Damage to Attacks"
+
+  - id: jade_ring
+    name: Jade Ring
+    category: RING
+    iconKey: ring_jade
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 14
+    maxSockets: 0
+    implicits:
+      - stat: EVASION
+        op: FLAT
+        value: 65
+        name: "+65 to Evasion Rating"
+
+  - id: obsidian_ring
+    name: Obsidian Ring
+    category: RING
+    iconKey: ring_obsidian
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 26
+    maxSockets: 0
+    implicits:
+      - stat: CHAOS_RESISTANCE
+        op: FLAT
+        value: 16
+        name: "+16% to Chaos Resistance"
+
+  - id: sapphire_ring
+    name: Sapphire Ring
+    category: RING
+    iconKey: ring_silver
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 10
+    maxSockets: 0
+    implicits:
+      - stat: COLD_RESISTANCE
+        op: FLAT
+        value: 24
+        name: "+24% to Cold Resistance"
+
+  - id: bone_ring
+    name: Bone Ring
+    category: RING
+    iconKey: ring_bone
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 22
+    maxSockets: 0
+    implicits:
+      - stat: LIFE_REGEN
+        op: FLAT
+        value: 5.5
+        name: "+5.5 Life Regenerated per second"
+
+  - id: gold_signet_ring
+    name: Gold Signet Ring
+    category: RING
+    iconKey: ring_gold_signet
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 32
+    maxSockets: 0
+    implicits:
+      - stat: ALL_ELEMENTAL_RESISTANCES
+        op: FLAT
+        value: 14
+        name: "+14% to All Elemental Resistances"
+
   - id: celestial_ring
     name: Celestial Ring
     category: RING
-    iconKey: ring
+    iconKey: ring_twisted
     gridWidth: 1
     gridHeight: 1
     requiredLevel: 60
@@ -207,10 +306,52 @@ bases:
         value: 0.50
         name: "50% increased Effect of Suffix Modifiers"
 
+  - id: copper_pendant
+    name: Copper Disc Amulet
+    category: AMULET
+    iconKey: amulet_copper_disc
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 1
+    maxSockets: 0
+    implicits:
+      - stat: MAX_LIFE
+        op: FLAT
+        value: 25
+        name: "+25 to Maximum Life"
+
+  - id: iron_cross_amulet
+    name: Iron Cross Amulet
+    category: AMULET
+    iconKey: amulet_iron_cross
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 6
+    maxSockets: 0
+    implicits:
+      - stat: ARMOUR
+        op: FLAT
+        value: 45
+        name: "+45 to Armour"
+
+  - id: beast_fang_amulet
+    name: Beast Fang Talisman
+    category: AMULET
+    iconKey: amulet_fang
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 10
+    maxSockets: 0
+    implicits:
+      - stat: CRIT_CHANCE
+        op: FLAT
+        value: 0.03
+        name: "+3% to Critical Strike Chance"
+
   - id: onyx_amulet
     name: Onyx Amulet
     category: AMULET
-    iconKey: ring
+    iconKey: amulet_riverstone
     gridWidth: 1
     gridHeight: 1
     requiredLevel: 12
@@ -229,10 +370,94 @@ bases:
         value: 14
         name: "+14 to Intelligence"
 
+  - id: brass_seal_amulet
+    name: Brass Seal Amulet
+    category: AMULET
+    iconKey: amulet_brass_seal
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 18
+    maxSockets: 0
+    implicits:
+      - stat: AURA_EFFECT
+        op: INCREASED
+        value: 0.10
+        name: "10% increased Effect of Auras"
+
+  - id: flint_arrowhead_amulet
+    name: Flint Arrowhead Amulet
+    category: AMULET
+    iconKey: amulet_flint_arrow
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 14
+    maxSockets: 0
+    implicits:
+      - stat: PROJECTILE_SPEED
+        op: INCREASED
+        value: 0.18
+        name: "18% increased Projectile Speed"
+
+  - id: iron_loop_amulet
+    name: Iron Loop Amulet
+    category: AMULET
+    iconKey: amulet_iron_loop
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 8
+    maxSockets: 0
+    implicits:
+      - stat: STRENGTH
+        op: FLAT
+        value: 24
+        name: "+24 to Strength"
+
+  - id: silver_locket_amulet
+    name: Silver Locket
+    category: AMULET
+    iconKey: amulet_silver_locket
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 24
+    maxSockets: 0
+    implicits:
+      - stat: MAX_ENERGY_SHIELD
+        op: FLAT
+        value: 32
+        name: "+32 to Maximum Energy Shield"
+
+  - id: spiral_wood_amulet
+    name: Spiral Wood Amulet
+    category: AMULET
+    iconKey: amulet_wood_spiral
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 16
+    maxSockets: 0
+    implicits:
+      - stat: MANA_REGEN
+        op: INCREASED
+        value: 0.35
+        name: "35% increased Mana Regeneration Rate"
+
+  - id: bronze_ring_amulet
+    name: Bronze Torc Amulet
+    category: AMULET
+    iconKey: amulet_bronze_ring
+    gridWidth: 1
+    gridHeight: 1
+    requiredLevel: 28
+    maxSockets: 0
+    implicits:
+      - stat: ALL_ELEMENTAL_RESISTANCES
+        op: FLAT
+        value: 15
+        name: "+15% to All Elemental Resistances"
+
   - id: leather_belt
     name: Leather Belt
     category: BELT
-    iconKey: armor_leather
+    iconKey: belt_leather
     gridWidth: 2
     gridHeight: 1
     requiredLevel: 4
@@ -242,6 +467,136 @@ bases:
         op: FLAT
         value: 35
         name: "+35 to Maximum Life"
+
+  - id: studded_belt
+    name: Studded Brass Belt
+    category: BELT
+    iconKey: belt_studded_brass
+    gridWidth: 2
+    gridHeight: 1
+    requiredLevel: 12
+    maxSockets: 0
+    implicits:
+      - stat: ARMOUR
+        op: FLAT
+        value: 65
+        name: "+65 to Armour"
+
+  - id: hemp_rope_belt
+    name: Hemp Rope Sash
+    category: BELT
+    iconKey: belt_hemp_rope
+    gridWidth: 2
+    gridHeight: 1
+    requiredLevel: 1
+    maxSockets: 0
+    implicits:
+      - stat: EVASION
+        op: FLAT
+        value: 55
+        name: "+55 to Evasion Rating"
+
+  - id: heavy_belt
+    name: Heavy Rivet Belt
+    category: BELT
+    iconKey: belt_heavy_rivet
+    gridWidth: 2
+    gridHeight: 1
+    requiredLevel: 16
+    maxSockets: 0
+    implicits:
+      - stat: STRENGTH
+        op: FLAT
+        value: 30
+        name: "+30 to Strength"
+
+  - id: cloth_sash
+    name: Weathered Cloth Sash
+    category: BELT
+    iconKey: belt_cloth_sash
+    gridWidth: 2
+    gridHeight: 1
+    requiredLevel: 10
+    maxSockets: 0
+    implicits:
+      - stat: MAX_ENERGY_SHIELD
+        op: FLAT
+        value: 30
+        name: "+30 to Maximum Energy Shield"
+
+  - id: copper_strap_belt
+    name: Copper Strap Belt
+    category: BELT
+    iconKey: belt_copper_strap
+    gridWidth: 2
+    gridHeight: 1
+    requiredLevel: 18
+    maxSockets: 0
+    implicits:
+      - stat: PHYSICAL_DAMAGE
+        op: INCREASED
+        value: 0.16
+        name: "16% increased Physical Damage"
+
+  - id: iron_clasp_belt
+    name: Iron Ring Clasp Belt
+    category: BELT
+    iconKey: belt_ring_clasp
+    gridWidth: 2
+    gridHeight: 1
+    requiredLevel: 22
+    maxSockets: 0
+    implicits:
+      - stat: LIFE_REGEN
+        op: FLAT
+        value: 6.0
+        name: "+6.0 Life Regenerated per second"
+
+  - id: vanguard_plate_belt
+    name: Vanguard Plate Belt
+    category: BELT
+    iconKey: belt_plate_buckle
+    gridWidth: 2
+    gridHeight: 1
+    requiredLevel: 44
+    maxSockets: 0
+    implicits:
+      - stat: ARMOUR
+        op: FLAT
+        value: 140
+        name: "+140 to Armour"
+      - stat: EVASION
+        op: FLAT
+        value: 140
+        name: "+140 to Evasion Rating"
+
+  - id: woven_canvas_belt
+    name: Woven Canvas Belt
+    category: BELT
+    iconKey: belt_woven_canvas
+    gridWidth: 2
+    gridHeight: 1
+    requiredLevel: 24
+    maxSockets: 0
+    implicits:
+      - stat: MAX_MANA
+        op: FLAT
+        value: 45
+        name: "+45 to Maximum Mana"
+
+  - id: rustic_hide_belt
+    name: Rustic Hide Belt
+    category: BELT
+    iconKey: belt_worn_hide
+    gridWidth: 2
+    gridHeight: 1
+    requiredLevel: 14
+    maxSockets: 0
+    implicits:
+      - stat: PHYSICAL_DAMAGE
+        op: INCREASED
+        value: 0.20
+        name: "20% increased Physical Damage"
 
   # ==================== WEAPONS (ALL 9 WEAPON FAMILIES) ====================
   - id: rusted_sword

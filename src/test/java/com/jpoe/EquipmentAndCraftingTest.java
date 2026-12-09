@@ -239,4 +239,27 @@ class EquipmentAndCraftingTest {
         assertTrue(craftingService.applyCurrency(fusing, plate, rng).isPresent());
         assertEquals(secondCorrupt, plate.getCorruptionImplicit());
     }
+
+    @Test
+    void allThirtyUniqueAccessoriesAndThirtyNormalAccessoryBasesLoadAndEvaluate() {
+        assertTrue(registry.getBasesByCategory(ItemCategory.RING).size() >= 10, "Expected at least 10 Ring bases");
+        assertTrue(registry.getBasesByCategory(ItemCategory.AMULET).size() >= 10, "Expected at least 10 Amulet bases");
+        assertTrue(registry.getBasesByCategory(ItemCategory.BELT).size() >= 10, "Expected at least 10 Belt bases");
+
+        var allUniques = registry.getAllUniques();
+        assertTrue(allUniques.size() >= 30, "Expected at least 30 curated Unique items in data/unique_items.yml");
+
+        for (var uDef : allUniques) {
+            Item uniqueItem = craftingService.createUnique(uDef.getId());
+            assertNotNull(uniqueItem, "Failed to instantiate unique: " + uDef.getId());
+            assertEquals(ItemRarity.UNIQUE, uniqueItem.getRarity(), "Unique rarity mismatch: " + uDef.getId());
+            assertNotNull(uniqueItem.getIconKey(), "Missing iconKey on unique: " + uDef.getId());
+            assertFalse(uniqueItem.getIconKey().isBlank(), "Blank iconKey on unique: " + uDef.getId());
+            assertFalse(uniqueItem.getExplicitModifiers().isEmpty(), "Unique should have curated modifiers: " + uDef.getId());
+            // Ensure ModifierEngine evaluates without error
+            var mods = uniqueItem.toModifiers();
+            assertFalse(mods.isEmpty(), "Unique produced no engine modifiers: " + uDef.getId());
+            assertTrue(modifierEngine.evaluate(StatType.MAX_LIFE, 100f, mods, null) >= 0f);
+        }
+    }
 }

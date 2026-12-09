@@ -207,6 +207,26 @@ public class LootService {
         return craftingService.createFromBase(baseId, rarity, itemLevel);
     }
 
+    public Item createUniqueItem(String uniqueId) {
+        return craftingService.createUnique(uniqueId);
+    }
+
+    public Item rollRandomUniqueAccessory() {
+        return craftingService.rollRandomUnique(ThreadLocalRandom.current());
+    }
+
+    public Item rollDataAccessory(com.jpoe.domain.ItemCategory cat, ItemRarity rarity, int itemLevel) {
+        var pool = itemDataRegistry.getBasesByCategory(cat);
+        if (pool.isEmpty()) return rollRing(rarity);
+        var chosen = pool.get(ThreadLocalRandom.current().nextInt(pool.size()));
+        Item item = craftingService.createFromBase(chosen.getId(), rarity, itemLevel);
+        // Keep Act 1 beach drops equippable early by capping Req Lv for low ilvl drops
+        if (itemLevel <= 12 && item.getRequiredLevel() > 1) {
+            item.setRequiredLevel(1);
+        }
+        return item;
+    }
+
     public Item createCurrency(String name, String effectDesc) {
         String icon = "scroll";
         if (name.contains("Corruption Stone")) icon = "orb_chaos";
@@ -274,13 +294,16 @@ public class LootService {
             drops.add(rollWeapon(rng.nextDouble() < 0.65 ? ItemRarity.MAGIC : ItemRarity.NORMAL));
         } else if (roll < 0.68) {
             drops.add(rollArmor(rng.nextDouble() < 0.65 ? ItemRarity.MAGIC : ItemRarity.NORMAL));
-        } else if (roll < 0.76 && isSpitter) {
-            drops.add(rollRing(ItemRarity.MAGIC));
-        } else if (roll < 0.83) {
+        } else if (roll < 0.78) {
+            int accPick = rng.nextInt(3);
+            com.jpoe.domain.ItemCategory accCat = accPick == 0 ? com.jpoe.domain.ItemCategory.RING
+                    : (accPick == 1 ? com.jpoe.domain.ItemCategory.AMULET : com.jpoe.domain.ItemCategory.BELT);
+            drops.add(rollDataAccessory(accCat, rng.nextDouble() < 0.70 ? ItemRarity.MAGIC : ItemRarity.RARE, isSpitter ? 8 : 5));
+        } else if (roll < 0.84) {
             drops.add(createCurrency("Orb of Transmutation", "Upgrades a Normal item to Magic"));
-        } else if (roll < 0.89) {
+        } else if (roll < 0.90) {
             drops.add(createCurrency("Chromatic Orb", "Re-rolls socket colours on empty Gear"));
-        } else if (roll < 0.94) {
+        } else if (roll < 0.95) {
             drops.add(createCurrency("Orb of Fusing", "Links all sockets on Gear"));
         }
         return drops;
@@ -291,7 +314,9 @@ public class LootService {
         drops.add(createSkillGem(SkillType.LEAP_SLAM));
         drops.add(createSkillGem(SkillType.CHAIN_LIGHTNING));
         drops.add(createSupportGem(SupportGemType.INCREASED_AREA));
-        drops.add(rollRing(ItemRarity.MAGIC));
+        drops.add(rollDataAccessory(com.jpoe.domain.ItemCategory.RING, ItemRarity.RARE, 10));
+        drops.add(rollDataAccessory(com.jpoe.domain.ItemCategory.AMULET, ItemRarity.MAGIC, 10));
+        drops.add(rollDataAccessory(com.jpoe.domain.ItemCategory.BELT, ItemRarity.MAGIC, 10));
         drops.add(createCurrency("Orb of Alchemy", "Upgrades a Normal item to Rare"));
         return drops;
     }
@@ -309,7 +334,13 @@ public class LootService {
         } else {
             drops.add(rollArmor(ItemRarity.RARE));
         }
-        drops.add(rollRing(ItemRarity.RARE));
+        // Guaranteed Unique Accessory (Ring, Amulet, or Belt) from data/unique_items.yml!
+        Item uniqueAcc = rollRandomUniqueAccessory();
+        if (uniqueAcc != null) {
+            uniqueAcc.setRequiredLevel(1); // Equippable right away in Act 1 beach showcase!
+            drops.add(uniqueAcc);
+        }
+        drops.add(rollDataAccessory(com.jpoe.domain.ItemCategory.BELT, ItemRarity.RARE, 12));
         drops.add(rollRandomActiveSkillGem());
         drops.add(rollRandomSupportGem());
         drops.add(createCurrency("Chaos Orb", "Reforges a Rare item with new random modifiers"));

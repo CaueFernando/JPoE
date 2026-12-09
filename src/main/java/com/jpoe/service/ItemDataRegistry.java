@@ -6,6 +6,7 @@ import com.jpoe.domain.ItemBaseDefinition;
 import com.jpoe.domain.ItemCategory;
 import com.jpoe.domain.ItemRarity;
 import com.jpoe.domain.RolledModifier;
+import com.jpoe.domain.UniqueItemDefinition;
 import com.jpoe.engine.modifier.ModifierCondition;
 import com.jpoe.engine.modifier.ModifierOp;
 import com.jpoe.engine.modifier.StatType;
@@ -49,14 +50,16 @@ public class ItemDataRegistry {
     private final List<AffixDefinition> prefixes = new ArrayList<>();
     private final List<AffixDefinition> suffixes = new ArrayList<>();
     private final List<AffixDefinition> corruptionImplicits = new ArrayList<>();
+    private final Map<String, UniqueItemDefinition> uniquesById = new LinkedHashMap<>();
 
     public ItemDataRegistry() {
         loadItemLevelRules();
         loadItemBases();
         loadAffixes();
         loadCorruptionImplicits();
-        log.info("ItemDataRegistry loaded: {} bases, {} prefixes, {} suffixes, {} corruption implicits, {} ilvl brackets",
-                basesById.size(), prefixes.size(), suffixes.size(), corruptionImplicits.size(), brackets.size());
+        loadUniqueItems();
+        log.info("ItemDataRegistry loaded: {} bases, {} uniques, {} prefixes, {} suffixes, {} corruption implicits, {} ilvl brackets",
+                basesById.size(), uniquesById.size(), prefixes.size(), suffixes.size(), corruptionImplicits.size(), brackets.size());
     }
 
     @SuppressWarnings("unchecked")
@@ -170,6 +173,52 @@ public class ItemDataRegistry {
             affixesById.put(def.getId(), def);
             corruptionImplicits.add(def);
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private void loadUniqueItems() {
+        Map<String, Object> root = loadYamlResource("data/unique_items.yml");
+        List<Map<String, Object>> list = (List<Map<String, Object>>) root.getOrDefault("uniques", List.of());
+        for (Map<String, Object> u : list) {
+            String id = String.valueOf(u.get("id"));
+            List<RolledModifier> fixedMods = new ArrayList<>();
+            List<Map<String, Object>> rawMods = (List<Map<String, Object>>) u.getOrDefault("modifiers", List.of());
+            for (int i = 0; i < rawMods.size(); i++) {
+                Map<String, Object> m = rawMods.get(i);
+                StatType st = StatType.valueOf(String.valueOf(m.get("stat")));
+                ModifierOp op = ModifierOp.valueOf(String.valueOf(m.get("op")));
+                float val = asFloat(m.get("value"), 0f);
+                float lo = asFloat(m.get("minValue"), 0f);
+                float hi = asFloat(m.get("maxValue"), 0f);
+                ModifierCondition cond = m.containsKey("condition")
+                        ? ModifierCondition.valueOf(String.valueOf(m.get("condition")))
+                        : ModifierCondition.ALWAYS;
+                fixedMods.add(new RolledModifier(
+                        id + "_mod_" + i, id, AffixCategory.UNIQUE_EXPLICIT,
+                        st, op, hi > 0f ? (lo + hi) * 0.5f : val, lo, hi,
+                        cond, Set.of(), null
+                ));
+            }
+            UniqueItemDefinition def = UniqueItemDefinition.builder()
+                    .id(id)
+                    .name(String.valueOf(u.get("name")))
+                    .baseId(String.valueOf(u.get("baseId")))
+                    .iconKey(String.valueOf(u.get("iconKey")))
+                    .requiredLevel(asInt(u.get("requiredLevel"), 1))
+                    .itemLevel(asInt(u.get("itemLevel"), 45))
+                    .flavorText(String.valueOf(u.getOrDefault("flavorText", "")))
+                    .fixedModifiers(List.copyOf(fixedMods))
+                    .build();
+            uniquesById.put(id, def);
+        }
+    }
+
+    public UniqueItemDefinition getUniqueById(String id) {
+        return id != null ? uniquesById.get(id) : null;
+    }
+
+    public Collection<UniqueItemDefinition> getAllUniques() {
+        return Collections.unmodifiableCollection(uniquesById.values());
     }
 
     @SuppressWarnings("unchecked")

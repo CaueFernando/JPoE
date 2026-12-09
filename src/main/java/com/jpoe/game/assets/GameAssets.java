@@ -13,7 +13,9 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Loads dark-fantasy textures from assets/textures/ (easy to swap with custom
@@ -25,6 +27,7 @@ public class GameAssets implements Disposable {
 
     private final List<Texture> managedTextures = new ArrayList<>();
     private final List<BitmapFont> managedFonts = new ArrayList<>();
+    private final Map<String, Texture> dynamicIconCache = new HashMap<>();
 
     // Character & monster sprites
     private Texture marauderTex;
@@ -240,8 +243,41 @@ public class GameAssets implements Disposable {
             case "orb_chaos" -> iconOrbChaosTex;
             case "orb_chrom" -> iconOrbChromTex;
             case "orb_fusing" -> iconOrbFusingTex;
-            default -> iconAxeTex;
+            default -> resolveDynamicIcon(iconKey);
         };
+    }
+
+    /**
+     * Dynamically loads & caches any data-driven icon under {@code assets/textures/icons/accessories/}
+     * or {@code assets/textures/icons/} so new YAML item bases & uniques work with zero Java edits!
+     */
+    private Texture resolveDynamicIcon(String iconKey) {
+        if (iconKey == null || iconKey.isBlank()) return iconAxeTex;
+        Texture cached = dynamicIconCache.get(iconKey);
+        if (cached != null) return cached;
+
+        String[] candidates = {
+                "assets/textures/icons/accessories/" + iconKey + ".png",
+                "assets/textures/icons/" + iconKey + ".png"
+        };
+        for (String path : candidates) {
+            try {
+                FileHandle fh = Gdx.files.internal(path);
+                if (!fh.exists()) fh = Gdx.files.local(path);
+                if (fh.exists()) {
+                    Texture tex = new Texture(fh, true);
+                    tex.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+                    track(tex);
+                    dynamicIconCache.put(iconKey, tex);
+                    return tex;
+                }
+            } catch (Exception e) {
+                log.warn("Failed loading dynamic icon {}: {}", path, e.getMessage());
+            }
+        }
+        if (iconKey.contains("ring") || iconKey.contains("amulet")) return iconRingTex;
+        if (iconKey.contains("belt")) return iconArmorLeatherTex;
+        return iconAxeTex;
     }
 
     private Texture loadExternalOrFallback(String classpathPath, java.util.function.Supplier<Texture> fallback) {

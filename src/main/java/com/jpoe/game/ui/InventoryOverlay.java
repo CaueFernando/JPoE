@@ -43,13 +43,14 @@ import java.util.function.Consumer;
 public class InventoryOverlay {
 
     private static final float CELL_SIZE = 42f;
-    private static final float PANEL_W = 506f;
-    private static final float PANEL_H = 574f;
+    private static final float PANEL_W = 486f;
+    private static final float PANEL_H = 602f;
 
     private final GlyphLayout layout = new GlyphLayout();
     private final Rectangle panelRect = new Rectangle();
     private final Rectangle crestRect = new Rectangle();
     private final Rectangle closeBtnRect = new Rectangle();
+    private final Rectangle paperDollRect = new Rectangle();
     private final Rectangle activeLinksRect = new Rectangle();
     private final Rectangle gridRect = new Rectangle();
     private final Map<EquipmentSlot, Rectangle> slotRects = new EnumMap<>(EquipmentSlot.class);
@@ -99,10 +100,10 @@ public class InventoryOverlay {
         float sw = Gdx.graphics.getWidth();
         float sh = Gdx.graphics.getHeight();
         float px = sw - PANEL_W - 20f;
-        float py = Math.max(212f, (sh - PANEL_H) * 0.5f + 54f);
+        float py = Math.max(198f, (sh - PANEL_H) * 0.5f + 44f);
         panelRect.set(px, py, PANEL_W, PANEL_H);
 
-        // Ornate Gothic Cathedral Crest crowning the Inventory window (from Image 2!)
+        // Ornate Gothic Cathedral Crest crowning the Inventory window
         float crestW = PANEL_W + 24f;
         float crestH = crestW * (84f / 396f);
         float crestX = px - 12f;
@@ -114,30 +115,41 @@ public class InventoryOverlay {
                 (30f / 396f) * crestW,
                 (30f / 84f) * crestH);
 
+        // 10x5 Matrix Grid at bottom of panel
         float gw = InventoryGrid.DEFAULT_COLS * CELL_SIZE;
         float gh = InventoryGrid.DEFAULT_ROWS * CELL_SIZE;
         gridRect.set(px + (PANEL_W - gw) * 0.5f, py + 16f, gw, gh);
 
-        // Full 10-slot Gothic Paper-Doll Layout matching Image 2!
-        float topY = py + PANEL_H - 72f;
-        float row1Bot = topY - 114f;
-        float row2Bot = row1Bot - 52f;
+        // Sleek horizontal Active Links + Character Summary Bar between Paper-Doll and Grid
+        activeLinksRect.set(gridRect.x, py + 254f, gridRect.width, 46f);
 
-        slotRects.get(EquipmentSlot.MAIN_HAND).set(px + 18f, row1Bot, 66f, 114f);
-        slotRects.get(EquipmentSlot.OFF_HAND).set(px + 92f, row1Bot, 60f, 114f);
+        // Symmetrical Path of Exile Paper-Doll Arena (cell unit u = 34px -> exact 2x4, 2x3, 2x2, 2x1, 1x1 ratios!)
+        paperDollRect.set(gridRect.x, py + 310f, gridRect.width, 240f);
+        float u = 34f;
+        float centerX = px + PANEL_W * 0.5f;
+        float paperTop = paperDollRect.y + paperDollRect.height - 8f;
 
-        slotRects.get(EquipmentSlot.HELMET).set(px + 164f, topY - 46f, 54f, 46f);
-        slotRects.get(EquipmentSlot.BODY_ARMOUR).set(px + 160f, row1Bot, 62f, 62f);
+        // Center vertical spine: Helmet (2x2), Body Armour (2x3), Belt (2x1)
+        float helmY = paperTop - 2f * u;
+        float bodyY = helmY - 8f - 3f * u;
+        float beltY = bodyY - 8f - u;
+        slotRects.get(EquipmentSlot.HELMET).set(centerX - u, helmY, 2f * u, 2f * u);
+        slotRects.get(EquipmentSlot.BODY_ARMOUR).set(centerX - u, bodyY, 2f * u, 3f * u);
+        slotRects.get(EquipmentSlot.BELT).set(centerX - u, beltY, 2f * u, u);
 
-        slotRects.get(EquipmentSlot.AMULET).set(px + 230f, topY - 34f, 36f, 34f);
-        slotRects.get(EquipmentSlot.RING_LEFT).set(px + 230f, topY - 74f, 36f, 34f);
-        slotRects.get(EquipmentSlot.RING_RIGHT).set(px + 230f, row1Bot, 36f, 34f);
+        // Outer weapon columns: Main Hand (2x4) left, Off-Hand (2x4) right
+        float weaponY = paperTop - 4f * u;
+        slotRects.get(EquipmentSlot.MAIN_HAND).set(centerX - 160f, weaponY, 2f * u, 4f * u);
+        slotRects.get(EquipmentSlot.OFF_HAND).set(centerX + 92f, weaponY, 2f * u, 4f * u);
 
-        slotRects.get(EquipmentSlot.GLOVES).set(px + 18f, row2Bot, 68f, 42f);
-        slotRects.get(EquipmentSlot.BELT).set(px + 94f, row2Bot + 4f, 100f, 34f);
-        slotRects.get(EquipmentSlot.BOOTS).set(px + 202f, row2Bot, 64f, 42f);
+        // Inner jewellery columns: Ring (L) & Ring (R) symmetrical at weapon bottom; Amulet above Ring (R)
+        slotRects.get(EquipmentSlot.RING_LEFT).set(centerX - 80f, weaponY, u, u);
+        slotRects.get(EquipmentSlot.RING_RIGHT).set(centerX + 46f, weaponY, u, u);
+        slotRects.get(EquipmentSlot.AMULET).set(centerX + 46f, weaponY + u + 12f, u, u);
 
-        activeLinksRect.set(px + 278f, row2Bot, 210f, 166f);
+        // Bottom armor wings: Gloves (2x2) left of Belt, Boots (2x2) right of Belt
+        slotRects.get(EquipmentSlot.GLOVES).set(centerX - 116f, beltY, 2f * u, 2f * u);
+        slotRects.get(EquipmentSlot.BOOTS).set(centerX + 48f, beltY, 2f * u, 2f * u);
     }
 
     /** Computes PoE zig-zag socket rectangles inside an item slot (size 24px for equipped, 12px for grid). */
@@ -509,32 +521,26 @@ public class InventoryOverlay {
 
         Item hoveredItem = null;
 
-        // 2. Full 10-Slot Paper-Doll Equipment WITH Interactive Colored Sockets & Golden Links!
+        // 2. Symmetrical Path of Exile Paper-Doll Arena WITH Interactive Colored Sockets & Golden Links!
+        drawBox(batch, assets, paperDollRect.x, paperDollRect.y, paperDollRect.width, paperDollRect.height,
+                new Color(0.045f, 0.042f, 0.050f, 0.94f), new Color(0.44f, 0.36f, 0.22f, 0.90f), 1.4f);
+        batch.setColor(0.24f, 0.19f, 0.12f, 0.72f);
+        drawHollowRect(batch, assets, paperDollRect.x + 3f, paperDollRect.y + 3f,
+                paperDollRect.width - 6f, paperDollRect.height - 6f, 1f);
+        batch.setColor(Color.WHITE);
+
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             Item hovSlot = renderEquipSlot(batch, assets, slotRects.get(slot), slot, player.getEquipped(slot), mouseX, mouseY);
             if (hovSlot != null) hoveredItem = hovSlot;
         }
 
-        // Live Image-2 Style ACTIVE LINKS Showcase Card (Skill Icon + Linked Colored Gem Orbs + Description!)
+        // 3. Sleek Horizontal Active Links + Compact Character Summary Bar
         renderActiveLinksCard(batch, assets, player, mouseX, mouseY);
-
-        // 3. Compact Character Summary Strip (pointing to full [C] Character Sheet!)
-        float statY = gridRect.y + gridRect.height + 28f;
-        drawBox(batch, assets, gridRect.x, statY, gridRect.width, 44f,
-                new Color(0.055f, 0.05f, 0.06f, 0.96f), new Color(0.46f, 0.38f, 0.24f, 0.94f), 1.3f);
-        small.setColor(0.92f, 0.88f, 0.78f, 1f);
-        small.draw(batch, String.format("Lv %d Marauder  |  Life %.0f  |  ES %.0f  |  Armour %.0f  |  Res %d/%d/%d%%",
-                player.getLevel(), player.getMaxLife(), player.getMaxEnergyShield(), player.getTotalArmor(),
-                Math.round(player.getFireResistance()), Math.round(player.getColdResistance()), Math.round(player.getLightningResistance())),
-                gridRect.x + 8f, statY + 34f);
-        small.setColor(0.68f, 0.82f, 0.96f, 1f);
-        small.draw(batch, "Drag Gems to R/G/B sockets  |  Hold [ALT] on Item = Base Rolls  |  [C] Stats",
-                gridRect.x + 8f, statY + 15f);
 
         // Status / Crafting Prompt Line above Grid
         String hint = (activeCraftingOrb != null)
                 ? "CRAFT MODE (" + activeCraftingOrb.getName() + "): Left-Click gear  |  RMB cancel"
-                : (statusBannerTimer > 0f ? statusBanner : "LMB: Drag/Socket/Drop  |  RMB: Quick-Socket Gem, Equip, or Orb");
+                : (statusBannerTimer > 0f ? statusBanner : "LMB: Drag/Socket/Drop  |  RMB: Quick-Socket, Equip, or Orb");
         small.setColor(activeCraftingOrb != null ? new Color(1f, 0.86f, 0.34f, 1f)
                 : (statusBannerTimer > 0f ? new Color(0.42f, 0.96f, 0.78f, 1f) : new Color(0.74f, 0.70f, 0.62f, 0.95f)));
         small.draw(batch, hint, gridRect.x, gridRect.y + gridRect.height + 19f);
@@ -640,144 +646,111 @@ public class InventoryOverlay {
     }
 
     /**
-     * Renders the Image-2 styled ACTIVE LINKS Showcase Card (Skill Icon + Horizontal Linked Gem Orbs + Description).
+     * Renders the horizontal Active Links + Compact Character Stats bar right below the PoE Paper-Doll.
      */
     private void renderActiveLinksCard(SpriteBatch batch, GameAssets assets, Player player, float mx, float my) {
         Rectangle r = activeLinksRect;
         boolean hov = r.contains(mx, my);
         drawBox(batch, assets, r.x, r.y, r.width, r.height,
                 new Color(0.052f, 0.048f, 0.058f, 0.97f),
-                hov ? new Color(0.86f, 0.72f, 0.40f, 1f) : new Color(0.56f, 0.45f, 0.26f, 0.96f), 1.6f);
-        // Subtle inner ornate bronze hairline
-        batch.setColor(0.28f, 0.22f, 0.14f, 0.85f);
-        drawHollowRect(batch, assets, r.x + 3f, r.y + 3f, r.width - 6f, r.height - 6f, 1f);
+                hov ? new Color(0.86f, 0.72f, 0.40f, 1f) : new Color(0.50f, 0.41f, 0.24f, 0.95f), 1.4f);
 
         BitmapFont small = assets.getSmallFont();
         List<SkillType> activeSkills = player.getSocketedActiveSkills();
 
-        String hdr = activeSkills.size() > 1
-                ? "ACTIVE LINKS (" + ((activeLinkPageIndex % activeSkills.size()) + 1) + "/" + activeSkills.size() + ")"
-                : "ACTIVE LINKS";
-        small.setColor(0.92f, 0.80f, 0.50f, 1f);
-        layout.setText(small, hdr);
-        small.draw(batch, hdr, r.x + (r.width - layout.width) * 0.5f, r.y + r.height - 8f);
-
-        // Ornamental horizontal gold divider under title
-        batch.setColor(0.54f, 0.43f, 0.24f, 0.85f);
-        batch.draw(assets.getWhitePixel(), r.x + 14f, r.y + r.height - 23f, r.width - 28f, 1.2f);
-        batch.setColor(Color.WHITE);
-
+        // Left half: Active Skill Icon + Linked Colored Gem Chain (click to cycle skills!)
+        float dividerX = r.x + 214f;
         if (activeSkills.isEmpty()) {
-            small.setColor(0.62f, 0.58f, 0.52f, 1f);
-            String msg = "No Active Skill Gem";
-            layout.setText(small, msg);
-            small.draw(batch, msg, r.x + (r.width - layout.width) * 0.5f, r.y + r.height * 0.52f);
-            String sub = "Socket a Gem into Gear!";
-            layout.setText(small, sub);
-            small.draw(batch, sub, r.x + (r.width - layout.width) * 0.5f, r.y + r.height * 0.34f);
-            return;
-        }
+            small.setColor(0.68f, 0.64f, 0.56f, 1f);
+            small.draw(batch, "No Active Skill Gem", r.x + 10f, r.y + 34f);
+            small.setColor(0.56f, 0.52f, 0.46f, 1f);
+            small.draw(batch, "Socket a Skill Gem in Gear", r.x + 10f, r.y + 16f);
+        } else {
+            activeLinkPageIndex = activeLinkPageIndex % activeSkills.size();
+            SkillType st = activeSkills.get(activeLinkPageIndex);
+            SkillSupportSummary sum = player.getSupportSummary(st);
 
-        activeLinkPageIndex = activeLinkPageIndex % activeSkills.size();
-        SkillType st = activeSkills.get(activeLinkPageIndex);
-        SkillSupportSummary sum = player.getSupportSummary(st);
+            float iconSz = 34f;
+            float iconX = r.x + 7f;
+            float iconY = r.y + (r.height - iconSz) * 0.5f;
+            drawBox(batch, assets, iconX - 1f, iconY - 1f, iconSz + 2f, iconSz + 2f,
+                    new Color(0.08f, 0.07f, 0.08f, 1f), new Color(0.84f, 0.68f, 0.36f, 0.98f), 1.4f);
+            Texture skillTex = assets.getSkillIcon(st);
+            if (skillTex != null) {
+                batch.setColor(Color.WHITE);
+                batch.draw(skillTex, iconX, iconY, iconSz, iconSz);
+            }
 
-        // Skill Icon (40x40) on left side of card
-        float iconSz = 40f;
-        float iconX = r.x + 12f;
-        float iconY = r.y + r.height - 70f;
-        drawBox(batch, assets, iconX - 1f, iconY - 1f, iconSz + 2f, iconSz + 2f,
-                new Color(0.08f, 0.07f, 0.08f, 1f), new Color(0.84f, 0.68f, 0.36f, 0.98f), 1.5f);
-        Texture skillTex = assets.getSkillIcon(st);
-        if (skillTex != null) {
-            batch.setColor(Color.WHITE);
-            batch.draw(skillTex, iconX, iconY, iconSz, iconSz);
-        }
+            // Skill title + cycle counter on top right of icon
+            String pageSuffix = activeSkills.size() > 1
+                    ? " (" + (activeLinkPageIndex + 1) + "/" + activeSkills.size() + ")"
+                    : "";
+            String nameLine = st.getDisplayName() + pageSuffix;
+            small.setColor(sum.supports().isEmpty() ? new Color(0.94f, 0.88f, 0.72f, 1f) : new Color(0.42f, 0.96f, 0.80f, 1f));
+            small.draw(batch, nameLine, iconX + iconSz + 8f, r.y + r.height - 7f);
 
-        // Horizontal linked colored socket chain to the right of the skill icon!
-        List<GemColor> chainColors = new ArrayList<>();
-        List<String> chainBadges = new ArrayList<>();
-        chainColors.add(st.getGemColor());
-        chainBadges.add("");
-        for (SupportGemType sup : sum.supports()) {
-            if (chainColors.size() >= 4) break;
-            chainColors.add(sup.getColor());
-            chainBadges.add(sup.getBadgeLetter());
-        }
+            // Linked colored gem sockets underneath skill title
+            List<GemColor> chainColors = new ArrayList<>();
+            List<String> chainBadges = new ArrayList<>();
+            chainColors.add(st.getGemColor());
+            chainBadges.add("");
+            for (SupportGemType sup : sum.supports()) {
+                if (chainColors.size() >= 5) break;
+                chainColors.add(sup.getColor());
+                chainBadges.add(sup.getBadgeLetter());
+            }
 
-        float gemSz = 21f;
-        float gemGap = 7f;
-        float chainStartX = iconX + iconSz + 11f;
-        float gemY = iconY + (iconSz - gemSz) * 0.5f;
+            float gemSz = 17f;
+            float gemGap = 6f;
+            float chainStartX = iconX + iconSz + 8f;
+            float gemY = r.y + 6f;
 
-        // Draw golden metallic horizontal link bars FIRST
-        batch.setColor(0.92f, 0.78f, 0.36f, 0.98f);
-        for (int i = 0; i < chainColors.size() - 1; i++) {
-            float x1 = chainStartX + i * (gemSz + gemGap) + gemSz * 0.5f;
-            float x2 = chainStartX + (i + 1) * (gemSz + gemGap) + gemSz * 0.5f;
-            batch.draw(assets.getWhitePixel(), x1, gemY + gemSz * 0.5f - 2.5f, x2 - x1, 5f);
-        }
+            batch.setColor(0.92f, 0.78f, 0.36f, 0.98f);
+            for (int i = 0; i < chainColors.size() - 1; i++) {
+                float x1 = chainStartX + i * (gemSz + gemGap) + gemSz * 0.5f;
+                float x2 = chainStartX + (i + 1) * (gemSz + gemGap) + gemSz * 0.5f;
+                batch.draw(assets.getWhitePixel(), x1, gemY + gemSz * 0.5f - 2f, x2 - x1, 4f);
+            }
 
-        // Draw each colored gem socket node
-        for (int i = 0; i < chainColors.size(); i++) {
-            float gx = chainStartX + i * (gemSz + gemGap);
-            GemColor gc = chainColors.get(i);
-            drawBox(batch, assets, gx, gemY, gemSz, gemSz,
-                    new Color(0.06f, 0.06f, 0.07f, 0.98f), gc.getRingColor(), 1.8f);
-            Texture gemTex = (i == 0)
-                    ? switch (gc) {
-                        case RED -> assets.getRedGemTex();
-                        case GREEN -> assets.getGreenGemTex();
-                        case BLUE -> assets.getBlueGemTex();
-                    }
-                    : switch (gc) {
-                        case RED -> assets.getSupportRedTex();
-                        case GREEN -> assets.getSupportGreenTex();
-                        case BLUE -> assets.getSupportBlueTex();
-                    };
-            drawItemIconFit(batch, gemTex, gx + 2f, gemY + 2f, gemSz - 4f, gemSz - 4f);
-            if (!chainBadges.get(i).isEmpty()) {
-                small.setColor(Color.WHITE);
-                small.draw(batch, chainBadges.get(i), gx + gemSz - 9f, gemY + 11f);
+            for (int i = 0; i < chainColors.size(); i++) {
+                float gx = chainStartX + i * (gemSz + gemGap);
+                GemColor gc = chainColors.get(i);
+                drawBox(batch, assets, gx, gemY, gemSz, gemSz,
+                        new Color(0.06f, 0.06f, 0.07f, 0.98f), gc.getRingColor(), 1.5f);
+                Texture gemTex = (i == 0)
+                        ? switch (gc) {
+                            case RED -> assets.getRedGemTex();
+                            case GREEN -> assets.getGreenGemTex();
+                            case BLUE -> assets.getBlueGemTex();
+                        }
+                        : switch (gc) {
+                            case RED -> assets.getSupportRedTex();
+                            case GREEN -> assets.getSupportGreenTex();
+                            case BLUE -> assets.getSupportBlueTex();
+                        };
+                drawItemIconFit(batch, gemTex, gx + 1.5f, gemY + 1.5f, gemSz - 3f, gemSz - 3f);
+                if (!chainBadges.get(i).isEmpty()) {
+                    small.setColor(Color.WHITE);
+                    small.draw(batch, chainBadges.get(i), gx + gemSz - 8f, gemY + 10f);
+                }
             }
         }
+
+        // Vertical bronze separator
+        batch.setColor(0.48f, 0.39f, 0.23f, 0.85f);
+        batch.draw(assets.getWhitePixel(), dividerX, r.y + 6f, 1.2f, r.height - 12f);
         batch.setColor(Color.WHITE);
 
-        // Skill Name + (Linked) badge centered below
-        String nameLine = st.getDisplayName() + (sum.supports().isEmpty() ? "" : " (Linked)");
-        small.setColor(sum.supports().isEmpty() ? new Color(0.94f, 0.90f, 0.80f, 1f) : new Color(0.42f, 0.96f, 0.80f, 1f));
-        layout.setText(small, nameLine);
-        small.draw(batch, nameLine, r.x + (r.width - layout.width) * 0.5f, iconY - 9f);
-
-        // Compact 2-line wrapped description (or support summary)
-        String desc = st.getDescription();
-        float maxW = r.width - 20f;
-        float dy = iconY - 27f;
-        String[] words = desc.split("\\s+");
-        StringBuilder line = new StringBuilder();
-        int linesDrawn = 0;
-        for (String w : words) {
-            String cand = line.isEmpty() ? w : line + " " + w;
-            layout.setText(small, cand);
-            if (layout.width > maxW && !line.isEmpty()) {
-                small.setColor(0.76f, 0.72f, 0.65f, 0.95f);
-                layout.setText(small, line.toString());
-                small.draw(batch, line.toString(), r.x + (r.width - layout.width) * 0.5f, dy);
-                dy -= 15f;
-                linesDrawn++;
-                if (linesDrawn >= 2) break;
-                line.setLength(0);
-                line.append(w);
-            } else {
-                line.setLength(0);
-                line.append(cand);
-            }
-        }
-        if (linesDrawn < 2 && !line.isEmpty()) {
-            small.setColor(0.76f, 0.72f, 0.65f, 0.95f);
-            layout.setText(small, line.toString());
-            small.draw(batch, line.toString(), r.x + (r.width - layout.width) * 0.5f, dy);
-        }
+        // Right half: Compact Character Vitals + Tooltip Controls
+        float statsX = dividerX + 8f;
+        small.setColor(0.92f, 0.88f, 0.78f, 1f);
+        small.draw(batch, String.format("Lv %d | HP %.0f | ES %.0f | %d/%d/%d%%",
+                player.getLevel(), player.getMaxLife(), player.getMaxEnergyShield(),
+                Math.round(player.getFireResistance()), Math.round(player.getColdResistance()), Math.round(player.getLightningResistance())),
+                statsX, r.y + r.height - 8f);
+        small.setColor(0.68f, 0.82f, 0.96f, 1f);
+        small.draw(batch, "[ALT] Base Rolls  |  [C] Full Stats",
+                statsX, r.y + 16f);
         batch.setColor(Color.WHITE);
     }
 

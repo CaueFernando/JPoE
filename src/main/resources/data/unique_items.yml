@@ -1,0 +1,396 @@
+# JPoE Data-Driven Unique Items Catalog (30 Unique Accessories with fixed curated stats!)
+# Add or rebalance any Unique item purely via this file — zero Java code needed!
+
+uniques:
+  # ==================== 10 UNIQUE RINGS ====================
+  - id: bloodthorn_band
+    name: "Bloodthorn, Crimson Coil"
+    baseId: ruby_ring
+    iconKey: uring_bloodthorn
+    requiredLevel: 12
+    itemLevel: 45
+    flavorText: "\"Every thorn drinks deep, and repays the wielder in crimson fury.\""
+    modifiers:
+      - { stat: MAX_LIFE, op: FLAT, value: 65 }
+      - { stat: LIFE_LEECH, op: FLAT, value: 0.04 }
+      - { stat: PHYSICAL_DAMAGE, op: INCREASED, value: 0.25 }
+      - { stat: FIRE_RESISTANCE, op: FLAT, value: 25 }
+
+  - id: lion_crest_signet
+    name: "Kaom's Lion Signet"
+    baseId: gold_signet_ring
+    iconKey: uring_lion_crest
+    requiredLevel: 24
+    itemLevel: 55
+    flavorText: "\"Forged for the warlords who never yielded a step.\""
+    modifiers:
+      - { stat: STRENGTH, op: FLAT, value: 45 }
+      - { stat: MAX_LIFE, op: FLAT, value: 80 }
+      - { stat: ARMOUR, op: FLAT, value: 180 }
+      - { stat: MELEE_DAMAGE, op: INCREASED, value: 0.22 }
+
+  - id: void_skull_ring
+    name: "Malediction of the Abyss"
+    baseId: obsidian_ring
+    iconKey: uring_void_skull
+    requiredLevel: 32
+    itemLevel: 65
+    flavorText: "\"The void whispers back to those who gaze too long.\""
+    modifiers:
+      - { stat: CHAOS_DAMAGE, op: FLAT, minValue: 18, maxValue: 34 }
+      - { stat: CHAOS_RESISTANCE, op: FLAT, value: 28 }
+      - { stat: PHYS_AS_EXTRA_CHAOS, op: FLAT, value: 0.12 }
+      - { stat: MAX_ENERGY_SHIELD, op: FLAT, value: 45 }
+
+  - id: serpent_emerald_ring
+    name: "Venomcoil, Serpent's Embrace"
+    baseId: jade_ring
+    iconKey: uring_serpent_emerald
+    requiredLevel: 18
+    itemLevel: 50
+    flavorText: "\"Quick as a striking viper, deadly as its fang.\""
+    modifiers:
+      - { stat: DEXTERITY, op: FLAT, value: 42 }
+      - { stat: ATTACK_SPEED, op: INCREASED, value: 0.16 }
+      - { stat: MOVEMENT_SPEED, op: INCREASED, value: 0.10 }
+      - { stat: EVASION, op: FLAT, value: 160 }
+
+  - id: frost_rune_ring
+    name: "Berek's Glacial Seal"
+    baseId: sapphire_ring
+    iconKey: uring_frost_rune
+    requiredLevel: 22
+    itemLevel: 52
+    flavorText: "\"Carved from eternal winter at the crown of the peaks.\""
+    modifiers:
+      - { stat: COLD_DAMAGE, op: FLAT, minValue: 16, maxValue: 32 }
+      - { stat: COLD_DAMAGE, op: INCREASED, value: 0.30 }
+      - { stat: COLD_RESISTANCE, op: FLAT, value: 38 }
+      - { stat: MAX_COLD_RESISTANCE, op: FLAT, value: 1 }
+
+  - id: magma_core_ring
+    name: "Pyreheart, Ember Band"
+    baseId: ruby_ring
+    iconKey: uring_magma_core
+    requiredLevel: 26
+    itemLevel: 58
+    flavorText: "\"Molten ore that refused to cool since the Cataclysm.\""
+    modifiers:
+      - { stat: FIRE_DAMAGE, op: FLAT, minValue: 20, maxValue: 38 }
+      - { stat: PHYS_TO_FIRE_CONVERSION, op: FLAT, value: 0.25 }
+      - { stat: FIRE_DAMAGE, op: INCREASED, value: 0.28 }
+      - { stat: MAX_FIRE_RESISTANCE, op: FLAT, value: 1 }
+
+  - id: gargoyle_amethyst_ring
+    name: "Nightwing, Gargoyle Loop"
+    baseId: obsidian_ring
+    iconKey: uring_gargoyle_amethyst
+    requiredLevel: 36
+    itemLevel: 68
+    flavorText: "\"Stone wings guard the bearer's arcane reserves.\""
+    modifiers:
+      - { stat: MAX_MANA, op: FLAT, value: 95 }
+      - { stat: SPELL_DAMAGE, op: INCREASED, value: 0.32 }
+      - { stat: CAST_SPEED, op: INCREASED, value: 0.14 }
+      - { stat: CHAOS_RESISTANCE, op: FLAT, value: 20 }
+
+  - id: chronos_astrolabe_ring
+    name: "Chronos, Dial of Eternity"
+    baseId: gold_signet_ring
+    iconKey: uring_chronos_astrolabe
+    requiredLevel: 44
+    itemLevel: 72
+    flavorText: "\"Time bends to the rhythm of golden gears.\""
+    modifiers:
+      - { stat: SKILL_DURATION, op: INCREASED, value: 0.30 }
+      - { stat: CAST_SPEED, op: INCREASED, value: 0.16 }
+      - { stat: ATTACK_SPEED, op: INCREASED, value: 0.16 }
+      - { stat: MANA_REGEN, op: INCREASED, value: 0.45 }
+
+  - id: necrolord_ring
+    name: "Grimskull, Pact of Ash"
+    baseId: bone_ring
+    iconKey: uring_necrolord
+    requiredLevel: 30
+    itemLevel: 62
+    flavorText: "\"Death lent its knucklebone to fuel undying vitality.\""
+    modifiers:
+      - { stat: MAX_LIFE, op: FLAT, value: 75 }
+      - { stat: MAX_ENERGY_SHIELD, op: FLAT, value: 65 }
+      - { stat: LIFE_REGEN, op: FLAT, value: 12.0 }
+      - { stat: CHAOS_RESISTANCE, op: FLAT, value: 24 }
+
+  - id: celestial_sapphire_ring
+    name: "Astralis, Starlight Signet"
+    baseId: celestial_ring
+    iconKey: uring_celestial_sapphire
+    requiredLevel: 54
+    itemLevel: 80
+    flavorText: "\"A fallen star trapped in sovereign gold.\""
+    modifiers:
+      - { stat: MAX_MANA, op: FLAT, value: 110 }
+      - { stat: AURA_EFFECT, op: INCREASED, value: 0.22 }
+      - { stat: ALL_ELEMENTAL_RESISTANCES, op: FLAT, value: 22 }
+      - { stat: INTELLIGENCE, op: FLAT, value: 40 }
+
+  # ==================== 10 UNIQUE AMULETS ====================
+  - id: lioneye_medallion
+    name: "Lioneye's Golden Medallion"
+    baseId: brass_seal_amulet
+    iconKey: uamulet_lioneye_medallion
+    requiredLevel: 20
+    itemLevel: 54
+    flavorText: "\"Worn by the Watch's first commander at the iron gates.\""
+    modifiers:
+      - { stat: STRENGTH, op: FLAT, value: 45 }
+      - { stat: MAX_LIFE, op: FLAT, value: 90 }
+      - { stat: PHYSICAL_DAMAGE, op: INCREASED, value: 0.35 }
+      - { stat: ARMOUR, op: INCREASED, value: 0.25 }
+
+  - id: crimson_cross_amulet
+    name: "Bloodcross of the Templar"
+    baseId: iron_cross_amulet
+    iconKey: uamulet_crimson_cross
+    requiredLevel: 24
+    itemLevel: 58
+    flavorText: "\"Faith tested in blood never falters.\""
+    modifiers:
+      - { stat: MAX_LIFE, op: FLAT, value: 85 }
+      - { stat: LIFE_LEECH, op: FLAT, value: 0.05 }
+      - { stat: CRIT_CHANCE, op: FLAT, value: 0.05 }
+      - { stat: FIRE_RESISTANCE, op: FLAT, value: 32 }
+
+  - id: solaris_star_amulet
+    name: "Solaris, Sunburst Relic"
+    baseId: bronze_ring_amulet
+    iconKey: uamulet_solaris_star
+    requiredLevel: 34
+    itemLevel: 66
+    flavorText: "\"Radiant warmth that empowers every banner and aura.\""
+    modifiers:
+      - { stat: AURA_EFFECT, op: INCREASED, value: 0.20 }
+      - { stat: AURA_AREA, op: INCREASED, value: 0.30 }
+      - { stat: MAX_MANA, op: FLAT, value: 120 }
+      - { stat: ALL_ELEMENTAL_RESISTANCES, op: FLAT, value: 20 }
+
+  - id: scarab_eye_amulet
+    name: "Eye of the Emerald Scarab"
+    baseId: spiral_wood_amulet
+    iconKey: uamulet_scarab_eye
+    requiredLevel: 22
+    itemLevel: 54
+    flavorText: "\"An ancient desert guardian that never blinks.\""
+    modifiers:
+      - { stat: DEXTERITY, op: FLAT, value: 48 }
+      - { stat: PROJECTILE_COUNT, op: FLAT, value: 1 }
+      - { stat: PROJECTILE_SPEED, op: INCREASED, value: 0.30 }
+      - { stat: EVASION, op: INCREASED, value: 0.28 }
+
+  - id: molten_heart_amulet
+    name: "Xoph's Molten Heart"
+    baseId: copper_pendant
+    iconKey: uamulet_molten_heart
+    requiredLevel: 38
+    itemLevel: 70
+    flavorText: "\"Still pulsing with the heat of Wraeclast's core.\""
+    modifiers:
+      - { stat: PHYS_TO_FIRE_CONVERSION, op: FLAT, value: 0.35 }
+      - { stat: FIRE_DAMAGE, op: INCREASED, value: 0.42 }
+      - { stat: MAX_FIRE_RESISTANCE, op: FLAT, value: 2 }
+      - { stat: MAX_LIFE, op: FLAT, value: 80 }
+
+  - id: raven_skull_amulet
+    name: "Corvus, Void Talon"
+    baseId: onyx_amulet
+    iconKey: uamulet_raven_skull
+    requiredLevel: 32
+    itemLevel: 64
+    flavorText: "\"Harbinger of silent shadows and swift endings.\""
+    modifiers:
+      - { stat: CRIT_MULTIPLIER, op: FLAT, value: 0.48 }
+      - { stat: CRIT_CHANCE, op: FLAT, value: 0.06 }
+      - { stat: ELEMENTAL_AS_EXTRA_CHAOS, op: FLAT, value: 0.14 }
+      - { stat: CHAOS_RESISTANCE, op: FLAT, value: 22 }
+
+  - id: astral_orrery_amulet
+    name: "Astramentis Orrery"
+    baseId: silver_locket_amulet
+    iconKey: uamulet_astral_orrery
+    requiredLevel: 42
+    itemLevel: 74
+    flavorText: "\"All spheres align for those who command the cosmos.\""
+    modifiers:
+      - { stat: STRENGTH, op: FLAT, value: 55 }
+      - { stat: DEXTERITY, op: FLAT, value: 55 }
+      - { stat: INTELLIGENCE, op: FLAT, value: 55 }
+      - { stat: MAX_ENERGY_SHIELD, op: FLAT, value: 75 }
+
+  - id: frost_demon_amulet
+    name: "Winterfiend's Visage"
+    baseId: silver_locket_amulet
+    iconKey: uamulet_frost_demon
+    requiredLevel: 36
+    itemLevel: 68
+    flavorText: "\"Its icy stare freezes even lightning mid-flight.\""
+    modifiers:
+      - { stat: COLD_DAMAGE, op: INCREASED, value: 0.45 }
+      - { stat: LIGHTNING_TO_COLD_CONVERSION, op: FLAT, value: 0.40 }
+      - { stat: CAST_SPEED, op: INCREASED, value: 0.18 }
+      - { stat: MAX_COLD_RESISTANCE, op: FLAT, value: 2 }
+
+  - id: runic_tusk_amulet
+    name: "Karui Spirit Tusk"
+    baseId: beast_fang_amulet
+    iconKey: uamulet_runic_tusk
+    requiredLevel: 16
+    itemLevel: 48
+    flavorText: "\"Carved by shamans of Ngamakanui before the exile.\""
+    modifiers:
+      - { stat: ATTACK_SPEED, op: INCREASED, value: 0.18 }
+      - { stat: MOVEMENT_SPEED, op: INCREASED, value: 0.12 }
+      - { stat: AREA_OF_EFFECT, op: INCREASED, value: 0.20 }
+      - { stat: STRENGTH, op: FLAT, value: 32 }
+
+  - id: heart_of_purity_amulet
+    name: "Aegis Heart of Purity"
+    baseId: bronze_ring_amulet
+    iconKey: uamulet_heart_of_purity
+    requiredLevel: 48
+    itemLevel: 78
+    flavorText: "\"Untouched by corruption, shining like pure crystal.\""
+    modifiers:
+      - { stat: ALL_ELEMENTAL_RESISTANCES, op: FLAT, value: 30 }
+      - { stat: MAX_ENERGY_SHIELD, op: FLAT, value: 110 }
+      - { stat: BLOCK_CHANCE, op: FLAT, value: 10 }
+      - { stat: ENERGY_SHIELD_REGEN, op: FLAT, value: 18.0 }
+
+  # ==================== 10 UNIQUE BELTS ====================
+  - id: death_skull_belt
+    name: "Headhunter's Iron Chain"
+    baseId: heavy_belt
+    iconKey: ubelt_death_skull
+    requiredLevel: 36
+    itemLevel: 70
+    flavorText: "\"A trophy for every fallen warlord on the strand.\""
+    modifiers:
+      - { stat: MAX_LIFE, op: FLAT, value: 100 }
+      - { stat: STRENGTH, op: FLAT, value: 50 }
+      - { stat: ATTACK_SPEED, op: INCREASED, value: 0.18 }
+      - { stat: PHYSICAL_DAMAGE, op: INCREASED, value: 0.32 }
+
+  - id: lion_girdle_belt
+    name: "Girdle of the Golden Lion"
+    baseId: vanguard_plate_belt
+    iconKey: ubelt_lion_girdle
+    requiredLevel: 28
+    itemLevel: 60
+    flavorText: "\"Unbreakable plates forged in the Lion's pride.\""
+    modifiers:
+      - { stat: MAX_LIFE, op: FLAT, value: 120 }
+      - { stat: ARMOUR, op: FLAT, value: 240 }
+      - { stat: ARMOUR, op: INCREASED, value: 0.25 }
+      - { stat: STRENGTH, op: FLAT, value: 40 }
+
+  - id: void_thorns_belt
+    name: "Bramblevoid Cinch"
+    baseId: cloth_sash
+    iconKey: ubelt_void_thorns
+    requiredLevel: 32
+    itemLevel: 64
+    flavorText: "\"Briars dipped in abyssal ichor.\""
+    modifiers:
+      - { stat: CHAOS_DAMAGE, op: INCREASED, value: 0.40 }
+      - { stat: PHYS_AS_EXTRA_CHAOS, op: FLAT, value: 0.15 }
+      - { stat: CHAOS_RESISTANCE, op: FLAT, value: 30 }
+      - { stat: MAX_ENERGY_SHIELD, op: FLAT, value: 65 }
+
+  - id: magma_wyrm_belt
+    name: "Scalebind of the Magma Wyrm"
+    baseId: studded_belt
+    iconKey: ubelt_magma_wyrm
+    requiredLevel: 40
+    itemLevel: 72
+    flavorText: "\"Dragonfire coils tightly around the waist of the fearless.\""
+    modifiers:
+      - { stat: FIRE_DAMAGE, op: INCREASED, value: 0.45 }
+      - { stat: PHYS_AS_EXTRA_FIRE, op: FLAT, value: 0.20 }
+      - { stat: FIRE_RESISTANCE, op: FLAT, value: 40 }
+      - { stat: MAX_FIRE_RESISTANCE, op: FLAT, value: 2 }
+
+  - id: glacial_rune_belt
+    name: "Rimebind, Frostweaver Belt"
+    baseId: cloth_sash
+    iconKey: ubelt_glacial_rune
+    requiredLevel: 34
+    itemLevel: 66
+    flavorText: "\"Runes of permafrost hum with cold clarity.\""
+    modifiers:
+      - { stat: COLD_DAMAGE, op: INCREASED, value: 0.42 }
+      - { stat: MAX_ENERGY_SHIELD, op: FLAT, value: 90 }
+      - { stat: COLD_RESISTANCE, op: FLAT, value: 40 }
+      - { stat: MAX_MANA, op: FLAT, value: 85 }
+
+  - id: wolf_fang_belt
+    name: "Rigwald's Fang Belt"
+    baseId: rustic_hide_belt
+    iconKey: ubelt_wolf_fang
+    requiredLevel: 24
+    itemLevel: 56
+    flavorText: "\"Hunt in packs, strike before the prey can draw breath.\""
+    modifiers:
+      - { stat: PHYSICAL_DAMAGE, op: INCREASED, value: 0.36 }
+      - { stat: MOVEMENT_SPEED, op: INCREASED, value: 0.14 }
+      - { stat: CRIT_CHANCE, op: FLAT, value: 0.05 }
+      - { stat: LIFE_LEECH, op: FLAT, value: 0.04 }
+
+  - id: alchemist_gear_belt
+    name: "Clockwork Alchemist's Rig"
+    baseId: woven_canvas_belt
+    iconKey: ubelt_alchemist_gear
+    requiredLevel: 30
+    itemLevel: 64
+    flavorText: "\"Precision brass valves regulate mana and tempo alike.\""
+    modifiers:
+      - { stat: MAX_MANA, op: FLAT, value: 130 }
+      - { stat: MANA_REGEN, op: INCREASED, value: 0.55 }
+      - { stat: SKILL_DURATION, op: INCREASED, value: 0.25 }
+      - { stat: CAST_SPEED, op: INCREASED, value: 0.14 }
+
+  - id: spine_lich_belt
+    name: "Vertebrae of the Lich King"
+    baseId: iron_clasp_belt
+    iconKey: ubelt_spine_lich
+    requiredLevel: 44
+    itemLevel: 76
+    flavorText: "\"Bone and emerald fused into an undying fortress.\""
+    modifiers:
+      - { stat: MAX_ENERGY_SHIELD, op: FLAT, value: 135 }
+      - { stat: ENERGY_SHIELD_REGEN, op: FLAT, value: 20.0 }
+      - { stat: CHAOS_RESISTANCE, op: FLAT, value: 28 }
+      - { stat: SPELL_DAMAGE, op: INCREASED, value: 0.30 }
+
+  - id: templar_sash_belt
+    name: "Sash of the High Sovereign"
+    baseId: vanguard_plate_belt
+    iconKey: ubelt_templar_sash
+    requiredLevel: 48
+    itemLevel: 80
+    flavorText: "\"Sacred seals amplify every aura sworn by the bearer.\""
+    modifiers:
+      - { stat: AURA_EFFECT, op: INCREASED, value: 0.22 }
+      - { stat: AURA_AREA, op: INCREASED, value: 0.25 }
+      - { stat: ALL_ELEMENTAL_RESISTANCES, op: FLAT, value: 24 }
+      - { stat: MAX_MANA, op: FLAT, value: 110 }
+
+  - id: twin_serpent_belt
+    name: "Twinfang, Assassin's Belt"
+    baseId: hemp_rope_belt
+    iconKey: ubelt_twin_serpent
+    requiredLevel: 26
+    itemLevel: 58
+    flavorText: "\"Two blades, two fangs, zero mercy.\""
+    modifiers:
+      - { stat: ATTACK_SPEED, op: INCREASED, value: 0.16 }
+      - { stat: CRIT_MULTIPLIER, op: FLAT, value: 0.40 }
+      - { stat: EVASION, op: FLAT, value: 220 }
+      - { stat: MOVEMENT_SPEED, op: INCREASED, value: 0.14 }

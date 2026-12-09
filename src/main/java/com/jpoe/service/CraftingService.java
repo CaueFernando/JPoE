@@ -10,6 +10,7 @@ import com.jpoe.domain.ItemRarity;
 import com.jpoe.domain.ItemSocket;
 import com.jpoe.domain.ItemType;
 import com.jpoe.domain.RolledModifier;
+import com.jpoe.domain.UniqueItemDefinition;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -86,6 +87,60 @@ public class CraftingService {
         }
         syncDisplayAffixes(item);
         return item;
+    }
+
+    /**
+     * Instantiates a curated data-driven Unique Item from {@code data/unique_items.yml}
+     * with its exact fixed modifiers, base natural implicits, iconKey, and flavor text!
+     */
+    public Item createUnique(String uniqueId) {
+        UniqueItemDefinition u = registry.getUniqueById(uniqueId);
+        if (u == null) {
+            throw new IllegalArgumentException("Unknown uniqueId: " + uniqueId);
+        }
+        ItemBaseDefinition base = registry.getBaseById(u.getBaseId());
+        if (base == null) {
+            throw new IllegalArgumentException("Unique " + uniqueId + " references unknown baseId: " + u.getBaseId());
+        }
+        Item item = Item.builder()
+                .id(UUID.randomUUID().toString().substring(0, 8))
+                .name(u.getName())
+                .baseType(base.getName())
+                .baseId(base.getId())
+                .type(base.getCategory().getLegacyItemType())
+                .category(base.getCategory())
+                .rarity(ItemRarity.UNIQUE)
+                .itemLevel(u.getItemLevel())
+                .requiredLevel(u.getRequiredLevel())
+                .reqStr(base.getReqStr())
+                .reqDex(base.getReqDex())
+                .reqInt(base.getReqInt())
+                .iconKey(u.getIconKey())
+                .gridWidth(base.getGridWidth())
+                .gridHeight(base.getGridHeight())
+                .minDamage(base.getBaseMinDamage())
+                .maxDamage(base.getBaseMaxDamage())
+                .baseArmour(base.getBaseArmour())
+                .baseEvasion(base.getBaseEvasion())
+                .baseEnergyShield(base.getBaseEnergyShield())
+                .baseBlockChance(base.getBaseBlockChance())
+                .bonusArmor(base.getBaseArmour())
+                .maxSockets(base.getMaxSockets())
+                .naturalImplicits(new ArrayList<>(base.getNaturalImplicits()))
+                .explicitModifiers(new ArrayList<>(u.getFixedModifiers()))
+                .sockets(rollInitialSockets(base.getMaxSockets(), ItemRarity.UNIQUE, ThreadLocalRandom.current()))
+                .build();
+        syncDisplayAffixes(item);
+        if (u.getFlavorText() != null && !u.getFlavorText().isBlank()) {
+            item.getAffixes().add(u.getFlavorText());
+        }
+        return item;
+    }
+
+    public Item rollRandomUnique(Random rng) {
+        List<UniqueItemDefinition> all = new ArrayList<>(registry.getAllUniques());
+        if (all.isEmpty()) return null;
+        return createUnique(all.get(rng.nextInt(all.size())).getId());
     }
 
     /**
