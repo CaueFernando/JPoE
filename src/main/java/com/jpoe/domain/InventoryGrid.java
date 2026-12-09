@@ -13,7 +13,7 @@ import java.util.Set;
  */
 public class InventoryGrid {
 
-    public static final int DEFAULT_COLS = 10;
+    public static final int DEFAULT_COLS = 12;
     public static final int DEFAULT_ROWS = 5;
 
     public record PlacedItem(Item item, int col, int row) {}

@@ -42,9 +42,10 @@ import java.util.function.Consumer;
  */
 public class InventoryOverlay {
 
-    private static final float CELL_SIZE = 42f;
-    private static final float PANEL_W = 486f;
-    private static final float PANEL_H = 602f;
+    // Dynamically scaled per window resolution so the Inventory feels generous & authentic like Path of Exile!
+    private float cellSize = 50f;
+    private float panelW = 640f;
+    private float panelH = 682f;
 
     private final GlyphLayout layout = new GlyphLayout();
     private final Rectangle panelRect = new Rectangle();
@@ -99,15 +100,37 @@ public class InventoryOverlay {
     private void computeLayout() {
         float sw = Gdx.graphics.getWidth();
         float sh = Gdx.graphics.getHeight();
-        float px = sw - PANEL_W - 20f;
-        float py = Math.max(198f, (sh - PANEL_H) * 0.5f + 44f);
-        panelRect.set(px, py, PANEL_W, PANEL_H);
+
+        // Generous PoE-sized responsive cell & paper-doll scale (12x5 grid = 60 slots!)
+        int cols = InventoryGrid.DEFAULT_COLS;
+        int rows = InventoryGrid.DEFAULT_ROWS;
+        cellSize = MathUtils.clamp(Math.min((sh - 160f) * 0.072f, (sw * 0.45f - 40f) / cols), 44f, 56f);
+        float gw = cols * cellSize;
+        float gh = rows * cellSize;
+
+        // Symmetrical Paper-Doll unit u (exact 2x4, 2x3, 2x2, 2x1, 1x1 Path of Exile slot proportions!)
+        float u = Math.round(cellSize * 0.84f);
+        float vGap = 8f;
+        float hGap = Math.round(u * 0.34f);
+        float paperDollH = 6f * u + 2f * vGap + 20f;
+        float activeBarH = 48f;
+
+        panelW = gw + 40f;
+        panelH = 14f + gh + 24f + activeBarH + 10f + paperDollH + 46f;
 
         // Ornate Gothic Cathedral Crest crowning the Inventory window
-        float crestW = PANEL_W + 24f;
-        float crestH = crestW * (84f / 396f);
+        float crestW = panelW + 24f;
+        float crestH = Math.min(crestW * (84f / 396f), 114f);
+        float crestOverhang = crestH * 0.52f;
+
+        float px = sw - panelW - 18f;
+        float maxPy = sh - 6f - crestOverhang - panelH;
+        float preferredPy = Math.max(120f, (sh - panelH) * 0.5f + 24f);
+        float py = Math.max(24f, Math.min(maxPy, preferredPy));
+        panelRect.set(px, py, panelW, panelH);
+
         float crestX = px - 12f;
-        float crestY = py + PANEL_H - crestH * 0.48f;
+        float crestY = py + panelH - crestH * 0.48f;
         crestRect.set(crestX, crestY, crestW, crestH);
         closeBtnRect.set(
                 crestX + (358f / 396f) * crestW,
@@ -115,41 +138,38 @@ public class InventoryOverlay {
                 (30f / 396f) * crestW,
                 (30f / 84f) * crestH);
 
-        // 10x5 Matrix Grid at bottom of panel
-        float gw = InventoryGrid.DEFAULT_COLS * CELL_SIZE;
-        float gh = InventoryGrid.DEFAULT_ROWS * CELL_SIZE;
-        gridRect.set(px + (PANEL_W - gw) * 0.5f, py + 16f, gw, gh);
+        // 12x5 Matrix Grid at bottom of panel
+        gridRect.set(px + (panelW - gw) * 0.5f, py + 14f, gw, gh);
 
-        // Sleek horizontal Active Links + Character Summary Bar between Paper-Doll and Grid
-        activeLinksRect.set(gridRect.x, py + 254f, gridRect.width, 46f);
+        // Horizontal Active Links + Character Summary Bar between Paper-Doll and Grid
+        activeLinksRect.set(gridRect.x, gridRect.y + gh + 24f, gw, activeBarH);
 
-        // Symmetrical Path of Exile Paper-Doll Arena (cell unit u = 34px -> exact 2x4, 2x3, 2x2, 2x1, 1x1 ratios!)
-        paperDollRect.set(gridRect.x, py + 310f, gridRect.width, 240f);
-        float u = 34f;
-        float centerX = px + PANEL_W * 0.5f;
-        float paperTop = paperDollRect.y + paperDollRect.height - 8f;
+        // Symmetrical Path of Exile Paper-Doll Arena
+        paperDollRect.set(gridRect.x, activeLinksRect.y + activeBarH + 10f, gw, paperDollH);
+        float centerX = px + panelW * 0.5f;
+        float paperTop = paperDollRect.y + paperDollRect.height - 10f;
 
         // Center vertical spine: Helmet (2x2), Body Armour (2x3), Belt (2x1)
         float helmY = paperTop - 2f * u;
-        float bodyY = helmY - 8f - 3f * u;
-        float beltY = bodyY - 8f - u;
+        float bodyY = helmY - vGap - 3f * u;
+        float beltY = bodyY - vGap - u;
         slotRects.get(EquipmentSlot.HELMET).set(centerX - u, helmY, 2f * u, 2f * u);
         slotRects.get(EquipmentSlot.BODY_ARMOUR).set(centerX - u, bodyY, 2f * u, 3f * u);
         slotRects.get(EquipmentSlot.BELT).set(centerX - u, beltY, 2f * u, u);
 
         // Outer weapon columns: Main Hand (2x4) left, Off-Hand (2x4) right
         float weaponY = paperTop - 4f * u;
-        slotRects.get(EquipmentSlot.MAIN_HAND).set(centerX - 160f, weaponY, 2f * u, 4f * u);
-        slotRects.get(EquipmentSlot.OFF_HAND).set(centerX + 92f, weaponY, 2f * u, 4f * u);
+        slotRects.get(EquipmentSlot.MAIN_HAND).set(centerX - 4f * u - 2f * hGap, weaponY, 2f * u, 4f * u);
+        slotRects.get(EquipmentSlot.OFF_HAND).set(centerX + 2f * u + 2f * hGap, weaponY, 2f * u, 4f * u);
 
         // Inner jewellery columns: Ring (L) & Ring (R) symmetrical at weapon bottom; Amulet above Ring (R)
-        slotRects.get(EquipmentSlot.RING_LEFT).set(centerX - 80f, weaponY, u, u);
-        slotRects.get(EquipmentSlot.RING_RIGHT).set(centerX + 46f, weaponY, u, u);
-        slotRects.get(EquipmentSlot.AMULET).set(centerX + 46f, weaponY + u + 12f, u, u);
+        slotRects.get(EquipmentSlot.RING_LEFT).set(centerX - 2f * u - hGap, weaponY, u, u);
+        slotRects.get(EquipmentSlot.RING_RIGHT).set(centerX + u + hGap, weaponY, u, u);
+        slotRects.get(EquipmentSlot.AMULET).set(centerX + u + hGap, weaponY + u + hGap, u, u);
 
         // Bottom armor wings: Gloves (2x2) left of Belt, Boots (2x2) right of Belt
-        slotRects.get(EquipmentSlot.GLOVES).set(centerX - 116f, beltY, 2f * u, 2f * u);
-        slotRects.get(EquipmentSlot.BOOTS).set(centerX + 48f, beltY, 2f * u, 2f * u);
+        slotRects.get(EquipmentSlot.GLOVES).set(centerX - 3f * u - hGap, beltY, 2f * u, 2f * u);
+        slotRects.get(EquipmentSlot.BOOTS).set(centerX + u + hGap, beltY, 2f * u, 2f * u);
     }
 
     /** Computes PoE zig-zag socket rectangles inside an item slot (size 24px for equipped, 12px for grid). */
@@ -241,8 +261,8 @@ public class InventoryOverlay {
         if (gridRect.contains(sx, sy)) {
             InventoryGrid grid = player.getInventoryGrid();
             if (heldItem == null) {
-                int col = (int) ((sx - gridRect.x) / CELL_SIZE);
-                int row = (int) ((gridRect.y + gridRect.height - sy) / CELL_SIZE);
+                int col = (int) ((sx - gridRect.x) / cellSize);
+                int row = (int) ((gridRect.y + gridRect.height - sy) / cellSize);
                 InventoryGrid.PlacedItem hit = grid.getAt(col, row);
                 if (hit != null) {
                     grid.removePlaced(hit);
@@ -338,8 +358,8 @@ public class InventoryOverlay {
 
         // 2. Right-Click inside 10x5 Matrix Grid (Craft Orb / Quick-Socket Gem / Quick-Equip Gear)
         if (gridRect.contains(sx, sy)) {
-            int col = (int) ((sx - gridRect.x) / CELL_SIZE);
-            int row = (int) ((gridRect.y + gridRect.height - sy) / CELL_SIZE);
+            int col = (int) ((sx - gridRect.x) / cellSize);
+            int row = (int) ((gridRect.y + gridRect.height - sy) / cellSize);
             InventoryGrid.PlacedItem hit = player.getInventoryGrid().getAt(col, row);
             if (hit != null) {
                 Item item = hit.item();
@@ -403,8 +423,8 @@ public class InventoryOverlay {
             }
         }
         if (target == null && gridRect.contains(sx, sy)) {
-            int col = (int) ((sx - gridRect.x) / CELL_SIZE);
-            int row = (int) ((gridRect.y + gridRect.height - sy) / CELL_SIZE);
+            int col = (int) ((sx - gridRect.x) / cellSize);
+            int row = (int) ((gridRect.y + gridRect.height - sy) / cellSize);
             gridTarget = player.getInventoryGrid().getAt(col, row);
             if (gridTarget != null) target = gridTarget.item();
         }
@@ -472,12 +492,12 @@ public class InventoryOverlay {
     }
 
     private int[] computeDropCell(float sx, float sy, Item item) {
-        float wPx = item.getGridWidth() * CELL_SIZE;
-        float hPx = item.getGridHeight() * CELL_SIZE;
+        float wPx = item.getGridWidth() * cellSize;
+        float hPx = item.getGridHeight() * cellSize;
         float leftX = sx - wPx * 0.5f;
         float topY = sy + hPx * 0.5f;
-        int col = Math.round((leftX - gridRect.x) / CELL_SIZE);
-        int row = Math.round(((gridRect.y + gridRect.height) - topY) / CELL_SIZE);
+        int col = Math.round((leftX - gridRect.x) / cellSize);
+        int row = Math.round(((gridRect.y + gridRect.height) - topY) / cellSize);
         return new int[]{col, row};
     }
 
@@ -552,9 +572,9 @@ public class InventoryOverlay {
         InventoryGrid grid = player.getInventoryGrid();
         for (int c = 0; c < grid.getCols(); c++) {
             for (int r = 0; r < grid.getRows(); r++) {
-                float cx = gridRect.x + c * CELL_SIZE;
-                float cy = gridRect.y + gridRect.height - (r + 1) * CELL_SIZE;
-                drawBox(batch, assets, cx + 1f, cy + 1f, CELL_SIZE - 2f, CELL_SIZE - 2f,
+                float cx = gridRect.x + c * cellSize;
+                float cy = gridRect.y + gridRect.height - (r + 1) * cellSize;
+                drawBox(batch, assets, cx + 1f, cy + 1f, cellSize - 2f, cellSize - 2f,
                         new Color(0.075f, 0.072f, 0.078f, 0.94f), new Color(0.18f, 0.17f, 0.16f, 0.85f), 1f);
             }
         }
@@ -562,10 +582,10 @@ public class InventoryOverlay {
         // Render placed multi-cell item blocks!
         for (InventoryGrid.PlacedItem pi : grid.getItems()) {
             Item item = pi.item();
-            float ix = gridRect.x + pi.col() * CELL_SIZE;
-            float iw = item.getGridWidth() * CELL_SIZE;
-            float ih = item.getGridHeight() * CELL_SIZE;
-            float iy = gridRect.y + gridRect.height - (pi.row() + item.getGridHeight()) * CELL_SIZE;
+            float ix = gridRect.x + pi.col() * cellSize;
+            float iw = item.getGridWidth() * cellSize;
+            float ih = item.getGridHeight() * cellSize;
+            float iy = gridRect.y + gridRect.height - (pi.row() + item.getGridHeight()) * cellSize;
 
             boolean hov = heldItem == null
                     && mouseX >= ix && mouseX <= ix + iw && mouseY >= iy && mouseY <= iy + ih;
@@ -585,7 +605,7 @@ public class InventoryOverlay {
 
             // Miniature Sockets & Links overlay on weapons/armour inside grid!
             if (item.hasSockets()) {
-                drawSocketsOverlay(batch, assets, new Rectangle(ix + 2f, iy + 2f, iw - 4f, ih - 4f), item, 13f, -1, -1, false);
+                drawSocketsOverlay(batch, assets, new Rectangle(ix + 2f, iy + 2f, iw - 4f, ih - 4f), item, Math.max(14f, cellSize * 0.30f), -1, -1, false);
             }
         }
 
@@ -613,10 +633,10 @@ public class InventoryOverlay {
                     int cc = c + dc;
                     int rr = r + dr;
                     if (cc >= 0 && cc < grid.getCols() && rr >= 0 && rr < grid.getRows()) {
-                        float cx = gridRect.x + cc * CELL_SIZE;
-                        float cy = gridRect.y + gridRect.height - (rr + 1) * CELL_SIZE;
+                        float cx = gridRect.x + cc * cellSize;
+                        float cy = gridRect.y + gridRect.height - (rr + 1) * cellSize;
                         batch.setColor(previewCol);
-                        batch.draw(assets.getWhitePixel(), cx + 2f, cy + 2f, CELL_SIZE - 4f, CELL_SIZE - 4f);
+                        batch.draw(assets.getWhitePixel(), cx + 2f, cy + 2f, cellSize - 4f, cellSize - 4f);
                     }
                 }
             }
@@ -625,8 +645,8 @@ public class InventoryOverlay {
 
         // 6. Held Item or Crafting Orb following Cursor!
         if (heldItem != null) {
-            float iw = heldItem.getGridWidth() * CELL_SIZE;
-            float ih = heldItem.getGridHeight() * CELL_SIZE;
+            float iw = heldItem.getGridWidth() * cellSize;
+            float ih = heldItem.getGridHeight() * cellSize;
             drawBox(batch, assets, mouseX - iw * 0.5f, mouseY - ih * 0.5f, iw, ih,
                     rarityCellFill(heldItem.getRarity(), true), heldItem.getRarity().getTextColor(), 1.8f);
             drawItemIconFit(batch, assets.getItemIcon(heldItem.getIconKey()),
@@ -659,7 +679,7 @@ public class InventoryOverlay {
         List<SkillType> activeSkills = player.getSocketedActiveSkills();
 
         // Left half: Active Skill Icon + Linked Colored Gem Chain (click to cycle skills!)
-        float dividerX = r.x + 214f;
+        float dividerX = r.x + r.width * 0.46f;
         if (activeSkills.isEmpty()) {
             small.setColor(0.68f, 0.64f, 0.56f, 1f);
             small.draw(batch, "No Active Skill Gem", r.x + 10f, r.y + 34f);
@@ -741,15 +761,15 @@ public class InventoryOverlay {
         batch.draw(assets.getWhitePixel(), dividerX, r.y + 6f, 1.2f, r.height - 12f);
         batch.setColor(Color.WHITE);
 
-        // Right half: Compact Character Vitals + Tooltip Controls
-        float statsX = dividerX + 8f;
+        // Right half: Character Vitals + Tooltip Controls
+        float statsX = dividerX + 10f;
         small.setColor(0.92f, 0.88f, 0.78f, 1f);
-        small.draw(batch, String.format("Lv %d | HP %.0f | ES %.0f | %d/%d/%d%%",
-                player.getLevel(), player.getMaxLife(), player.getMaxEnergyShield(),
+        small.draw(batch, String.format("Lv %d Marauder  |  HP %.0f  |  ES %.0f  |  Arm %.0f  |  Res %d/%d/%d%%",
+                player.getLevel(), player.getMaxLife(), player.getMaxEnergyShield(), player.getTotalArmor(),
                 Math.round(player.getFireResistance()), Math.round(player.getColdResistance()), Math.round(player.getLightningResistance())),
                 statsX, r.y + r.height - 8f);
         small.setColor(0.68f, 0.82f, 0.96f, 1f);
-        small.draw(batch, "[ALT] Base Rolls  |  [C] Full Stats",
+        small.draw(batch, "Hold [ALT] on Item = Base Rolls  |  [C] Full Stats",
                 statsX, r.y + 16f);
         batch.setColor(Color.WHITE);
     }
@@ -797,7 +817,7 @@ public class InventoryOverlay {
                     rect.x + 4f, rect.y + 4f, rect.width - 8f, rect.height - 8f);
 
             if (item.hasSockets()) {
-                float sockSz = Math.min(22f, Math.min(rect.width, rect.height) * 0.34f);
+                float sockSz = Math.min(26f, Math.min(rect.width, rect.height) * 0.34f);
                 hoveredSocketGem = drawSocketsOverlay(batch, assets, rect, item, sockSz, mx, my, validGemHighlight);
             }
         }

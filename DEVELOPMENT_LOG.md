@@ -60,3 +60,8 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Expanded `src/main/resources/data/item_bases.yml` to 55 bases (30 Normal Accessory bases mapped to the new art) and created `src/main/resources/data/unique_items.yml` + `UniqueItemDefinition` cataloging 30 curated Unique Accessories with fixed, build-defining attributes, loaded by `ItemDataRegistry`, instantiated by `CraftingService.createUnique`, and integrated into `LootService` drops (including guaranteed Unique Accessory drop from Hillock).
 - **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **18/18 passing** (including `allThirtyUniqueAccessoriesAndThirtyNormalAccessoryBasesLoadAndEvaluate` in `EquipmentAndCraftingTest`).
 - **Manual Validation Needed:** Visual inspection of the redesigned symmetrical PoE paper-doll layout and new accessory icons in-game.
+
+## UI Enhancement — Larger Responsive Inventory Window & Authentic 12x5 (60-Slot) Path of Exile Grid
+- **Implemented:**
+  - Expanded `InventoryGrid` from `10x5` (50 slots) to authentic Path of Exile **`12x5` (60 slots)**.
+  - Upgraded `InventoryOverlay` with responsive window scaling (`cellSize` 44–56px, Paper-Doll unit `u` 37–47px, panel width ~636px at 1440x860 up to ~712px at 1920x1080) and proportionally scaled sockets and Active Links bar.
