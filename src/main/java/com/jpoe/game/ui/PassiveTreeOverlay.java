@@ -4,14 +4,19 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
+import com.jpoe.domain.CharacterClass;
+import com.jpoe.domain.GemColor;
 import com.jpoe.domain.PassiveNode;
 import com.jpoe.domain.PassiveNodeType;
+import com.jpoe.engine.modifier.Modifier;
+import com.jpoe.engine.modifier.StatType;
 import com.jpoe.game.assets.GameAssets;
 import com.jpoe.game.entity.Player;
 import com.jpoe.service.PassiveTreeService;
@@ -313,8 +318,50 @@ public class PassiveTreeOverlay {
         }
         shapes.end();
 
-        // Resume SpriteBatch for labels, header, navigation controls & tooltip
+        // Resume SpriteBatch for attribute medallions, class portraits, labels, header, controls & tooltip
         batch.begin();
+
+        // Draw ornate STR / DEX / INT medallions on attribute small passives + Class Portraits on the 3 START nodes!
+        for (PassiveNode node : treeService.getAllNodes()) {
+            float nx = cx + node.getNx() * unitSpan;
+            float ny = cy + node.getNy() * unitSpan;
+            if (nx < clipLeft || nx > clipRight || ny < clipBottom || ny > clipTop) continue;
+
+            float r = nodeRadius(node.getType()) * nodeScale;
+            boolean alloc = player.hasPassive(node.getId());
+            boolean avail = treeService.canAllocate(node.getId(), player.getAllocatedPassives(), player.getUnspentPassivePoints());
+
+            if (node.getType() == PassiveNodeType.START) {
+                CharacterClass startCls = PassiveTreeService.SECRETO_START_NODE_ID.equals(node.getId())
+                        ? CharacterClass.SECRETO
+                        : (PassiveTreeService.MACUMBEIRA_START_NODE_ID.equals(node.getId())
+                        ? CharacterClass.MACUMBEIRA : CharacterClass.PEDREIRO);
+                Texture portrait = assets.getClassPortrait(startCls);
+                if (portrait != null) {
+                    float sz = r * 1.92f;
+                    batch.setColor(alloc ? Color.WHITE : new Color(0.75f, 0.75f, 0.75f, 0.92f));
+                    batch.draw(portrait, nx - sz * 0.5f, ny - sz * 0.5f, sz, sz);
+                    batch.setColor(Color.WHITE);
+                }
+            } else if (node.getType() == PassiveNodeType.SMALL && r >= 5.5f) {
+                GemColor attrColor = detectAttributeMedallionColor(node);
+                if (attrColor != null) {
+                    Texture med = assets.getPassiveAttributeIcon(attrColor);
+                    if (med != null) {
+                        float sz = r * 2.45f;
+                        if (alloc) {
+                            batch.setColor(1f, 1f, 1f, 1f);
+                        } else if (avail) {
+                            batch.setColor(0.88f, 0.96f, 1f, 0.96f);
+                        } else {
+                            batch.setColor(0.54f, 0.54f, 0.58f, 0.88f);
+                        }
+                        batch.draw(med, nx - sz * 0.5f, ny - sz * 0.5f, sz, sz);
+                        batch.setColor(Color.WHITE);
+                    }
+                }
+            }
+        }
 
         BitmapFont heading = assets.getHeadingFont();
         BitmapFont ui = assets.getUiFont();
@@ -431,6 +478,21 @@ public class PassiveTreeOverlay {
                 : (avail ? new Color(0.32f, 0.96f, 0.84f, 1f) : new Color(0.65f, 0.50f, 0.48f, 1f));
         small.setColor(sCol);
         small.draw(batch, status, x + 14f, y + 18f);
+    }
+
+    private GemColor detectAttributeMedallionColor(PassiveNode node) {
+        if (node == null || node.getModifiers() == null || node.getModifiers().isEmpty()) return null;
+        boolean hasStr = false, hasDex = false, hasInt = false;
+        for (Modifier m : node.getModifiers()) {
+            if (m.stat() == StatType.STRENGTH) hasStr = true;
+            else if (m.stat() == StatType.DEXTERITY) hasDex = true;
+            else if (m.stat() == StatType.INTELLIGENCE) hasInt = true;
+        }
+        // Pure attribute travel / boost nodes get the iconic STR / DEX / INT medallions!
+        if (hasStr && !hasDex && !hasInt && node.getModifiers().size() <= 2) return GemColor.RED;
+        if (hasDex && !hasStr && !hasInt && node.getModifiers().size() <= 2) return GemColor.GREEN;
+        if (hasInt && !hasStr && !hasDex && node.getModifiers().size() <= 2) return GemColor.BLUE;
+        return null;
     }
 
     private float nodeRadius(PassiveNodeType type) {

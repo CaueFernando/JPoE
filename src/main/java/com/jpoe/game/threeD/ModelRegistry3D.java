@@ -130,7 +130,7 @@ public class ModelRegistry3D implements Disposable {
         loadOrBuild("weapon_wand", 0.85f, this::buildWandWeaponModel);
         loadOrBuild("weapon_staff", 1.85f, this::buildStaffWeaponModel);
         loadOrBuild("weapon_bow", 1.55f, this::buildBowWeaponModel);
-        loadOrBuild("weapon_shield", 1.12f, this::buildShieldModel);
+        loadOrBuild("weapon_shield", 0.72f, this::buildShieldModel);
 
         terrainModel = track(buildTerrainModel(sandTileTex, map));
         oceanModel = track(buildOceanModel());
@@ -155,6 +155,24 @@ public class ModelRegistry3D implements Disposable {
         debrisRockModel = track(buildDebrisRockModel());
         craterModel = track(buildCraterModel());
         acidPuddleModel = track(buildAcidPuddleModel());
+    }
+
+    /**
+     * Lightweight fast-load subset for the Character Selection / Creation 3D Idle showcase stage!
+     * Loads ONLY the 3 playable character rigs and their starter weapons so TitleScreen opens instantaneously.
+     */
+    public void loadCharacterShowcaseOnly() {
+        loadOrBuild("pedreiro", 2.15f, this::buildMarauderModel);
+        if (entries.containsKey("pedreiro")) {
+            entries.put("marauder", entries.get("pedreiro"));
+        }
+        loadOrBuild("secreto", 2.02f, this::buildMarauderModel);
+        loadOrBuild("macumbeira", 1.98f, this::buildMarauderModel);
+        tryRecycleMixamoAnimations("secreto", "pedreiro");
+        tryRecycleMixamoAnimations("macumbeira", "pedreiro");
+        loadOrBuild("weapon_club", 1.05f, this::buildClubWeaponModel);
+        loadOrBuild("weapon_dagger", 0.78f, this::buildDaggerWeaponModel);
+        loadOrBuild("weapon_wand", 0.85f, this::buildWandWeaponModel);
     }
 
     public ModelEntry get(String key) {

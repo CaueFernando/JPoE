@@ -5,19 +5,37 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Cubemap;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g3d.utils.DepthShaderProvider;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector3;
 import com.jpoe.domain.CharacterClass;
 import com.jpoe.domain.RunRecord;
 import com.jpoe.game.JpoeGame;
 import com.jpoe.game.assets.GameAssets;
+import com.jpoe.game.threeD.EntityActor3D;
+import com.jpoe.game.threeD.ModelRegistry3D;
 import com.jpoe.service.CharacterSaveService;
+import net.mgsx.gltf.scene3d.attributes.PBRCubemapAttribute;
+import net.mgsx.gltf.scene3d.attributes.PBRTextureAttribute;
+import net.mgsx.gltf.scene3d.lights.DirectionalLightEx;
+import net.mgsx.gltf.scene3d.lights.PointLightEx;
+import net.mgsx.gltf.scene3d.scene.Scene;
+import net.mgsx.gltf.scene3d.scene.SceneManager;
+import net.mgsx.gltf.scene3d.shaders.PBRShaderConfig;
+import net.mgsx.gltf.scene3d.shaders.PBRShaderProvider;
+import net.mgsx.gltf.scene3d.utils.IBLBuilder;
+
+import java.util.EnumMap;
+import java.util.Map;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -83,6 +101,22 @@ public class TitleScreen extends ScreenAdapter {
     private float noticeTimer = 0f;
     private Optional<RunRecord> bestRun = Optional.empty();
 
+    // Live 3D Idle Character Preview Stage (shows real animated Pedreiro / Secreto / Macumbeira!)
+    private SceneManager previewSceneManager;
+    private PerspectiveCamera previewCam;
+    private ModelRegistry3D previewModels;
+    private Cubemap previewDiffuseCube;
+    private Cubemap previewSpecularCube;
+    private Texture previewBrdfLUT;
+    private final Map<CharacterClass, EntityActor3D> previewActors = new EnumMap<>(CharacterClass.class);
+    private final Map<CharacterClass, Scene> previewWeapons = new EnumMap<>(CharacterClass.class);
+    private final Map<CharacterClass, ModelRegistry3D.ModelEntry> previewWeaponEntries = new EnumMap<>(CharacterClass.class);
+    private CharacterClass activePreviewClass = null;
+    private float previewYawOffset = 0f;
+    private boolean draggingPreview = false;
+    private float lastDragX = 0f;
+    private Rectangle previewStageRect = new Rectangle();
+
     public TitleScreen(JpoeGame game) {
         this.game = game;
         this.batch = new SpriteBatch();
@@ -113,6 +147,7 @@ public class TitleScreen extends ScreenAdapter {
         uiCam.setToOrtho(false, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         bestRun = game.getRunHistoryService().getBestVictory();
         refreshSavedCharacters();
+        init3DPreviewStage();
         game.getAssets().getSounds().startAmbience();
 
         Gdx.input.setInputProcessor(new InputAdapter() {
@@ -143,6 +178,144 @@ public class TitleScreen extends ScreenAdapter {
     @Override
     public void resize(int width, int height) {
         uiCam.setToOrtho(false, width, height);
+        if (previewCam != null) {
+            previewCam.viewportWidth = width;
+            previewCam.viewportHeight = height;
+            previewCam.update();
+        }
+    }
+
+    private void init3DPreviewStage() {
+        if (previewSceneManager != null) return;
+        try {
+            previewCam = new PerspectiveCamera(33f, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+            previewCam.position.set(0f, 1.32f, 5.55f);
+            previewCam.lookAt(0f, 0.72f, 0f);
+            previewCam.near = 0.2f;
+            previewCam.far = 40f;
+            previewCam.update();
+
+            PBRShaderConfig config = PBRShaderProvider.createDefaultConfig();
+            config.numDirectionalLights = 2;
+            config.numPointLights = 2;
+            config.numBones = 76;
+            com.badlogic.gdx.graphics.g3d.shaders.DepthShader.Config depthConfig = PBRShaderProvider.createDefaultDepthConfig();
+            depthConfig.numBones = 76;
+
+            previewSceneManager = new SceneManager(
+                    PBRShaderProvider.createDefault(config),
+                    PBRShaderProvider.createDefaultDepth(depthConfig)
+            );
+            previewSceneManager.setCamera(previewCam);
+
+            // Warm campfire key light + cool twilight rim light so characters look dramatic!
+            DirectionalLightEx keyLight = new DirectionalLightEx();
+            keyLight.set(1.0f, 0.78f, 0.56f, -0.35f, -0.55f, -0.75f);
+            keyLight.intensity = 2.6f;
+            previewSceneManager.environment.add(keyLight);
+
+            DirectionalLightEx rimLight = new DirectionalLightEx();
+            rimLight.set(0.45f, 0.62f, 0.95f, 0.55f, -0.25f, 0.80f);
+            rimLight.intensity = 1.6f;
+            previewSceneManager.environment.add(rimLight);
+
+            PointLightEx campfireGlow = new PointLightEx();
+            campfireGlow.set(1.0f, 0.52f, 0.16f, 1.45f, 0.75f, 1.65f, 14f);
+            previewSceneManager.environment.add(campfireGlow);
+
+            IBLBuilder ibl = IBLBuilder.createOutdoor(keyLight);
+            previewDiffuseCube = ibl.buildIrradianceMap(64);
+            previewSpecularCube = ibl.buildRadianceMap(6);
+            ibl.dispose();
+
+            previewBrdfLUT = new Texture(Gdx.files.classpath("net/mgsx/gltf/shaders/brdfLUT.png"));
+            previewSceneManager.setAmbientLight(0.32f);
+            previewSceneManager.environment.set(new PBRTextureAttribute(PBRTextureAttribute.BRDFLUTTexture, previewBrdfLUT));
+            previewSceneManager.environment.set(PBRCubemapAttribute.createSpecularEnv(previewSpecularCube));
+            previewSceneManager.environment.set(PBRCubemapAttribute.createDiffuseEnv(previewDiffuseCube));
+
+            previewModels = new ModelRegistry3D();
+            previewModels.loadCharacterShowcaseOnly();
+
+            for (CharacterClass cc : CharacterClass.values()) {
+                ModelRegistry3D.ModelEntry me = previewModels.get(cc.getModelKey());
+                if (me != null) {
+                    EntityActor3D actor = new EntityActor3D(me);
+                    previewActors.put(cc, actor);
+                    String wKey = switch (cc) {
+                        case SECRETO -> "weapon_dagger";
+                        case MACUMBEIRA -> "weapon_wand";
+                        case PEDREIRO -> "weapon_club";
+                    };
+                    ModelRegistry3D.ModelEntry we = previewModels.get(wKey);
+                    if (we != null) {
+                        previewWeapons.put(cc, we.createScene());
+                        previewWeaponEntries.put(cc, we);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            previewSceneManager = null;
+        }
+    }
+
+    private void syncAndRender3DPreview(float delta, CharacterClass desiredClass, float mx, float my) {
+        if (previewSceneManager == null || desiredClass == null) return;
+
+        // Interactive click-drag rotation on center stage!
+        if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT) && previewStageRect.contains(mx, my)) {
+            draggingPreview = true;
+            lastDragX = mx;
+        }
+        if (!Gdx.input.isButtonPressed(Input.Buttons.LEFT)) {
+            draggingPreview = false;
+        }
+        if (draggingPreview) {
+            previewYawOffset += (mx - lastDragX) * 0.65f;
+            lastDragX = mx;
+        }
+
+        if (activePreviewClass != desiredClass) {
+            if (activePreviewClass != null) {
+                EntityActor3D prevA = previewActors.get(activePreviewClass);
+                if (prevA != null) previewSceneManager.removeScene(prevA.getScene());
+                Scene prevW = previewWeapons.get(activePreviewClass);
+                if (prevW != null) previewSceneManager.removeScene(prevW);
+            }
+            activePreviewClass = desiredClass;
+            EntityActor3D nextA = previewActors.get(desiredClass);
+            if (nextA != null) previewSceneManager.addScene(nextA.getScene());
+            Scene nextW = previewWeapons.get(desiredClass);
+            if (nextW != null) previewSceneManager.addScene(nextW);
+        }
+
+        EntityActor3D actor = previewActors.get(activePreviewClass);
+        if (actor == null) return;
+
+        // Play live Idle animation with gentle heroic presence sway + user drag rotation!
+        float yawDeg = 14f + MathUtils.sin(stateTime * 0.65f) * 14f + previewYawOffset;
+        actor.updateTransformAndPose(0f, 0f, 0f,
+                MathUtils.sinDeg(yawDeg), -MathUtils.cosDeg(yawDeg),
+                false, 0f, 0f, 0f, null, 1f, false, 0, false, true, delta);
+        // Override transform cleanly onto the center showcase pedestal (boots cleanly above Saved Exiles panel!)
+        float sc = actor.getEntry().normScale() * 0.90f;
+        actor.getScene().modelInstance.transform.idt()
+                .translate(0f, 0.24f, 0f)
+                .rotate(Vector3.Y, yawDeg)
+                .scale(sc, sc, sc);
+
+        previewSceneManager.update(delta);
+
+        Scene weaponScene = previewWeapons.get(activePreviewClass);
+        if (weaponScene != null) {
+            actor.attachWeaponToRightHand(weaponScene, previewWeaponEntries.get(activePreviewClass));
+        }
+
+        Gdx.gl.glClear(GL20.GL_DEPTH_BUFFER_BIT);
+        Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
+        previewCam.update();
+        previewSceneManager.render();
+        Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
     }
 
     @Override
@@ -162,20 +335,30 @@ public class TitleScreen extends ScreenAdapter {
         }
 
         Gdx.gl.glClearColor(0.025f, 0.028f, 0.036f, 1f);
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
-
-        uiCam.update();
-        batch.setProjectionMatrix(uiCam.combined);
-        batch.begin();
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
 
         GameAssets assets = game.getAssets();
+        uiCam.update();
+        batch.setProjectionMatrix(uiCam.combined);
+
+        // Pass 1: Atmospheric dark-fantasy backdrop
+        batch.begin();
         renderBackdrop(assets, sw, sh);
+        batch.end();
+
+        // Pass 2: LIVE 3D Animated Idle Character Preview in center stage!
+        CharacterClass previewClass = (!creatingNew && selectedSavedIndex >= 0 && selectedSavedIndex < savedCharacters.size())
+                ? savedCharacters.get(selectedSavedIndex).characterClass()
+                : getSelectedPlayableClass();
+        syncAndRender3DPreview(delta, previewClass, mx, my);
+
+        // Pass 3: Crisp UI Panels, Ornate Class Portraits, Roster & Action Buttons on top!
+        batch.begin();
         renderTopLogo(assets, sw, sh);
         renderLeftClassesPanel(assets, sw, sh, mx, my);
         renderCenterStageAndRoster(assets, sw, sh, mx, my);
         renderRightConfigPanel(assets, sw, sh, mx, my);
         renderBottomButtons(assets, sw, sh, mx, my);
-
         batch.end();
     }
 
@@ -433,13 +616,13 @@ public class TitleScreen extends ScreenAdapter {
                     : (cc.playable() ? new Color(0.55f, 0.44f, 0.26f, 0.92f) : new Color(0.32f, 0.28f, 0.24f, 0.72f));
             drawBox(assets, r.x, r.y, r.width, r.height, bg, border);
 
-            // Small class emblem square (Red = Pedreiro, Green = Secreto, Blue = Macumbeira)
-            Texture icon = (i == 0) ? assets.getIconAxeTex()
-                    : (i == 1 ? assets.getGreenGemTex()
-                    : (i == 2 ? assets.getBlueGemTex() : assets.getIconSwordTex()));
-            drawBox(assets, r.x + 6f, r.y + 6f, 36f, 36f, new Color(0.04f, 0.04f, 0.05f, 1f), border);
-            batch.setColor(cc.playable() ? Color.WHITE : new Color(0.55f, 0.55f, 0.58f, 0.75f));
-            batch.draw(icon, r.x + 9f, r.y + 9f, 30f, 30f);
+            // Ornate Class Portrait (Pedreiro / Secreto / Macumbeira)
+            Texture icon = cc.playable()
+                    ? assets.getClassPortrait(cc.playableClass())
+                    : assets.getIconSwordTex();
+            drawBox(assets, r.x + 5f, r.y + 5f, 38f, 38f, new Color(0.04f, 0.04f, 0.05f, 1f), border);
+            batch.setColor(cc.playable() ? Color.WHITE : new Color(0.50f, 0.50f, 0.54f, 0.72f));
+            batch.draw(icon, r.x + 6f, r.y + 6f, 36f, 36f);
             batch.setColor(Color.WHITE);
 
             ui.setColor(sel ? new Color(1f, 0.92f, 0.62f, 1f) : (cc.playable() ? Color.WHITE : new Color(0.68f, 0.66f, 0.62f, 0.88f)));
@@ -474,26 +657,32 @@ public class TitleScreen extends ScreenAdapter {
         float panelBottom = 104f;
         float centerW = sw - 2f * (sideMargin + sideW + 22f);
 
-        // Hero Marauder standing on the beach stage
-        Texture heroTex = assets.getMarauderTex();
-        float heroH = Math.min(280f, sh * 0.33f);
-        float heroW = heroH * ((float) heroTex.getWidth() / Math.max(1, heroTex.getHeight()));
-        float heroX = sw * 0.5f - heroW * 0.5f;
-        float heroY = panelBottom + 178f;
+        // Interactive 3D Idle Hero Showcase stage bounds (drag horizontally to rotate!)
+        float stageH = Math.min(340f, sh * 0.42f);
+        float stageW = Math.min(360f, Math.max(240f, centerW - 40f));
+        float stageY = panelBottom + 178f;
+        previewStageRect.set(sw * 0.5f - stageW * 0.5f, stageY, stageW, stageH);
 
-        batch.setColor(0f, 0f, 0f, 0.45f);
-        batch.draw(assets.getShadowEllipseTex(), sw * 0.5f - heroW * 0.48f, heroY - 12f, heroW * 0.96f, 34f);
-        batch.setColor(1f, 0.96f, 0.92f, 0.98f);
-        batch.draw(heroTex, heroX, heroY, heroW, heroH);
-        batch.setColor(Color.WHITE);
+        // Fallback to static sprite ONLY if 3D preview failed to initialize
+        if (previewSceneManager == null) {
+            Texture heroTex = assets.getMarauderTex();
+            float heroH = Math.min(280f, sh * 0.33f);
+            float heroW = heroH * ((float) heroTex.getWidth() / Math.max(1, heroTex.getHeight()));
+            batch.setColor(1f, 0.96f, 0.92f, 0.98f);
+            batch.draw(heroTex, sw * 0.5f - heroW * 0.5f, stageY, heroW, heroH);
+            batch.setColor(Color.WHITE);
+        }
 
-        // Active Exile nameplate above hero
-        CharacterClass previewClass = getSelectedPlayableClass();
+        // Active Exile nameplate above 3D Idle hero + subtle drag-to-rotate hint
+        CharacterClass previewClass = (!creatingNew && selectedSavedIndex >= 0 && selectedSavedIndex < savedCharacters.size())
+                ? savedCharacters.get(selectedSavedIndex).characterClass()
+                : getSelectedPlayableClass();
         String activeName = (!creatingNew && selectedSavedIndex >= 0 && selectedSavedIndex < savedCharacters.size())
                 ? savedCharacters.get(selectedSavedIndex).name() + "  (Lv " + savedCharacters.get(selectedSavedIndex).level()
                   + " " + savedCharacters.get(selectedSavedIndex).characterClass().getDisplayName() + ")"
                 : ((charNameInput.isEmpty() ? "Novo Exilado" : charNameInput.toString()) + "  (Lv 1 " + previewClass.getDisplayName() + ")");
-        drawCentered(assets.getUiFont(), activeName, sw * 0.5f, heroY + heroH + 22f, new Color(0.98f, 0.88f, 0.62f, 1f));
+        drawCentered(assets.getUiFont(), activeName, sw * 0.5f, stageY + stageH + 14f, new Color(0.98f, 0.88f, 0.62f, 1f));
+        drawCentered(assets.getSmallFont(), "Arraste o personagem para girar 360°", sw * 0.5f, stageY + 10f, new Color(0.72f, 0.68f, 0.58f, 0.78f));
 
         // Compact Saved Exiles Roster Panel right below hero feet
         float rosterW = Math.min(480f, Math.max(300f, centerW - 12f));
@@ -723,5 +912,16 @@ public class TitleScreen extends ScreenAdapter {
     @Override
     public void dispose() {
         batch.dispose();
+        if (previewSceneManager != null) {
+            previewSceneManager.dispose();
+            previewSceneManager = null;
+        }
+        if (previewModels != null) {
+            previewModels.dispose();
+            previewModels = null;
+        }
+        if (previewDiffuseCube != null) previewDiffuseCube.dispose();
+        if (previewSpecularCube != null) previewSpecularCube.dispose();
+        if (previewBrdfLUT != null) previewBrdfLUT.dispose();
     }
 }

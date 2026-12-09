@@ -52,6 +52,7 @@ public class EntityActor3D {
     private boolean playedDeath;
     private Node rightHandBone;
     private Node leftHandBone;
+    private Node leftForeArmBone;
 
     private final Matrix4 tmpHandWorld = new Matrix4();
     private final Vector3 tmpHandPos = new Vector3();
@@ -73,9 +74,11 @@ public class EntityActor3D {
             detectGltfClips();
             this.rightHandBone = findHandBone(scene.modelInstance.nodes, "righthand");
             this.leftHandBone = findHandBone(scene.modelInstance.nodes, "lefthand");
+            this.leftForeArmBone = findHandBone(scene.modelInstance.nodes, "leftforearm");
         } else {
             this.rightHandBone = this.rightArm;
             this.leftHandBone = this.leftArm;
+            this.leftForeArmBone = this.leftArm;
         }
     }
 
@@ -161,28 +164,32 @@ public class EntityActor3D {
     }
 
     /**
-     * Straps a 3D Shield Scene cleanly to the outer side of the character's left hand/forearm!
+     * Straps a 3D Shield Scene cleanly & vertically to the outer side of the character's left forearm!
+     * In Mixamo's LeftForeArm bone space, +Y runs along the arm toward the wrist, +X points downward,
+     * and +Z points outward away from the torso — matching weapon_shield.glb's XY disc & +Z front boss!
      */
     public void attachShieldToLeftHand(Scene shieldScene, ModelRegistry3D.ModelEntry shieldEntry) {
         if (shieldScene == null) return;
-        float sc = shieldEntry != null ? shieldEntry.normScale() : 1f;
-        if (leftHandBone == null) {
+        float sc = shieldEntry != null ? shieldEntry.normScale() : 0.72f;
+        Node anchor = leftForeArmBone != null ? leftForeArmBone : leftHandBone;
+        if (anchor == null) {
             shieldScene.modelInstance.transform.set(scene.modelInstance.transform)
                     .scale(1f / entry.normScale(), 1f / entry.normScale(), 1f / entry.normScale())
-                    .translate(0.48f, 1.05f, 0.22f)
-                    .rotate(Vector3.Y, -35f)
+                    .translate(0.46f, 1.05f, 0.20f)
+                    .rotate(Vector3.Y, 65f)
                     .scale(sc, sc, sc);
             return;
         }
-        tmpHandWorld.set(scene.modelInstance.transform).mul(leftHandBone.globalTransform);
+        tmpHandWorld.set(scene.modelInstance.transform).mul(anchor.globalTransform);
         tmpHandWorld.getTranslation(tmpHandPos);
         tmpHandWorld.getRotation(tmpHandRot, true);
 
+        float alongArm = (anchor == leftForeArmBone) ? 0.20f : 0.04f;
         shieldScene.modelInstance.transform.idt()
                 .translate(tmpHandPos)
                 .rotate(tmpHandRot)
-                .translate(0.0f, -0.05f, 0.14f)
-                .rotate(Vector3.Y, -90f)
+                .translate(0.0f, alongArm, 0.14f) // cleanly outside the left forearm, zero torso clipping!
+                .rotate(Vector3.X, 12f)           // slight heroic defensive cant
                 .scale(sc, sc, sc);
     }
 

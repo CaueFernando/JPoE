@@ -201,6 +201,44 @@ public class GameAssets implements Disposable {
     }
 
     private final java.util.Map<com.jpoe.domain.SkillType, Texture> dynamicSkillIcons = new java.util.EnumMap<>(com.jpoe.domain.SkillType.class);
+    private final java.util.Map<com.jpoe.domain.CharacterClass, Texture> classPortraitIcons = new java.util.EnumMap<>(com.jpoe.domain.CharacterClass.class);
+    private Texture passiveNodeStrTex;
+    private Texture passiveNodeDexTex;
+    private Texture passiveNodeIntTex;
+
+    public Texture getClassPortrait(com.jpoe.domain.CharacterClass charClass) {
+        com.jpoe.domain.CharacterClass cc = charClass != null ? charClass : com.jpoe.domain.CharacterClass.PEDREIRO;
+        Texture cached = classPortraitIcons.get(cc);
+        if (cached != null) return cached;
+        String path = "assets/textures/icons/classes/class_" + cc.getModelKey() + ".png";
+        Texture loaded = loadExternalOrFallback(path, () -> marauderTex);
+        classPortraitIcons.put(cc, loaded);
+        return loaded;
+    }
+
+    public Texture getPassiveAttributeIcon(com.jpoe.domain.GemColor color) {
+        if (color == null) return null;
+        return switch (color) {
+            case RED -> {
+                if (passiveNodeStrTex == null) {
+                    passiveNodeStrTex = loadExternalOrFallback("assets/textures/icons/passives/node_str.png", () -> redGemTex);
+                }
+                yield passiveNodeStrTex;
+            }
+            case GREEN -> {
+                if (passiveNodeDexTex == null) {
+                    passiveNodeDexTex = loadExternalOrFallback("assets/textures/icons/passives/node_dex.png", () -> greenGemTex);
+                }
+                yield passiveNodeDexTex;
+            }
+            case BLUE -> {
+                if (passiveNodeIntTex == null) {
+                    passiveNodeIntTex = loadExternalOrFallback("assets/textures/icons/passives/node_int.png", () -> blueGemTex);
+                }
+                yield passiveNodeIntTex;
+            }
+        };
+    }
 
     public Texture getSkillIcon(com.jpoe.domain.SkillType skill) {
         if (skill == null) return null;

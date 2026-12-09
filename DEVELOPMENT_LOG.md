@@ -201,3 +201,16 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Pedreiro starts with Heavy Strike / Cleave / Charge; Secreto starts with Double Strike / Reave / Dash; Macumbeira starts with Fire Bolt / Frost Bolt / Sparks.
   - Upgraded the `[K]` Skill Codex Trainer tab into 3 attribute columns (Força / Destreza / Inteligência) with icons & hover descriptions, allowing ANY class to acquire ANY of the 21 skills.
 - **Tests:** Added `twentyOneJsonSkillsLoadWithClassDefaultsIconsAndCrossClassFreedom` in `SkillCodexAndResonanceTest`; `mvn -o package` -> **BUILD SUCCESS**, **31/31 passing**.
+
+
+### 2026-12-09 — 3D Shield Alignment Fix, PoE Character Sheet [C], Class Portraits, Passive Medallions & Live 3D Idle Selection
+- **3D Shield Alignment & Scale (`EntityActor3D.java` + `ModelRegistry3D.java`):**
+  - Attached 3D shields vertically to `mixamorig:LeftForeArm` with outward offset (`+0.14m` along `+Z`) and removed the erroneous `-90° Y` rotation that flipped the shield horizontally around the torso; normalized shield diameter from `1.12m` to a realistic `0.72m`.
+- **Ornate Class Portraits & Attribute Medallions (`GameAssets.java` + `icons/classes/` + `icons/passives/`):**
+  - Sliced `class_pedreiro.png`, `class_secreto.png`, and `class_macumbeira.png` (256x256 ornate frames) and `node_str.png`, `node_dex.png`, and `node_int.png` (128x128 transparent circular medallions).
+  - Rendered STR/DEX/INT medallions directly on attribute nodes in `PassiveTreeOverlay.java` and class portraits on the 3 `START` origin nodes, `TitleScreen`, `LanLobbyScreen`, and `CharacterSheetOverlay`.
+- **Authentic Path of Exile Character Sheet (`CharacterSheetOverlay.java` + `TwilightStrand3DScreen.java`):**
+  - Redesigned `[C]` with Class Portrait + Level medallion + Life/Mana/ES/Focus summary + glowing STR/DEX/INT attribute triad + clickable horizontal Active Skill icon strip + 4 tabs (`Offence`, `Defence`, `Misc`, `Auras`) with zebra-striped scrollable rows (mouse wheel + scrollbar) and right-aligned stat values.
+- **Live 3D Animated Idle Showcase (`TitleScreen.java` + `ModelRegistry3D.loadCharacterShowcaseOnly()`):**
+  - Replaced the static 2D sprite on the Character Selection/Creation screen with a live PBR 3D `SceneManager` rendering the selected class (`Pedreiro`, `Secreto`, or `Macumbeira`) holding its starter weapon and playing its real `Idle` animation, with click-drag 360° rotation.
+- **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **31/31 passing**.

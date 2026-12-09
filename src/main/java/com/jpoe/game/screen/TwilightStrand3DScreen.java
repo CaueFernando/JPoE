@@ -574,6 +574,9 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             public boolean scrolled(float amountX, float amountY) {
                 if (passiveTreeOpen) {
                     passiveTreeOverlay.adjustZoom(-amountY * 0.14f);
+                } else if (characterSheetOpen && characterSheetOverlay.handleScroll(amountY,
+                        Gdx.input.getX(), Gdx.graphics.getHeight() - Gdx.input.getY())) {
+                    return true;
                 } else {
                     targetZoom = MathUtils.clamp(targetZoom + amountY * 0.12f, 0.62f, 1.45f);
                 }

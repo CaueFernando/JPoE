@@ -500,7 +500,7 @@ public class LanLobbyScreen extends ScreenAdapter {
         drawBox(assets, playerCardRect.x + 9f, playerCardRect.y + 9f, avSz, avSz,
                 new Color(0.03f, 0.03f, 0.04f, 1f), new Color(0.72f, 0.58f, 0.30f, 1f));
         batch.setColor(Color.WHITE);
-        batch.draw(assets.getMarauderTex(), playerCardRect.x + 11f, playerCardRect.y + 11f, avSz - 4f, avSz - 4f);
+        batch.draw(assets.getClassPortrait(game.getActiveCharacterClass()), playerCardRect.x + 11f, playerCardRect.y + 11f, avSz - 4f, avSz - 4f);
 
         assets.getUiFont().setColor(new Color(0.98f, 0.88f, 0.62f, 1f));
         assets.getUiFont().draw(batch, "Jogador: " + game.getActiveCharacterName(), playerCardRect.x + 66f, playerCardRect.y + 52f);
