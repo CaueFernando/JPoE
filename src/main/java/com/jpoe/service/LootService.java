@@ -350,6 +350,67 @@ public class LootService {
         return drops;
     }
 
+    /**
+     * Rolls area-level & monster-rarity scaled loot drops using the unified data-driven YAML bases,
+     * Unique catalog, Corruption Stones, and tier-free Item Level affix capacity rules!
+     */
+    public List<Item> rollScaledMonsterLoot(com.jpoe.domain.AreaDefinition area,
+                                            com.jpoe.domain.MonsterRarity rarity,
+                                            int partySize,
+                                            boolean isRangedMob) {
+        if (area == null || rarity == null || rarity == com.jpoe.domain.MonsterRarity.NORMAL) {
+            return rollNormalMobLoot(isRangedMob);
+        }
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        List<Item> drops = new ArrayList<>();
+        int ilvl = Math.max(1, area.getMonsterLevel() + rarity.getItemLevelBonus());
+        int rollCount = rarity == com.jpoe.domain.MonsterRarity.RARE ? 3 : 2;
+        if (partySize > 1 && rng.nextDouble() < 0.35 * (partySize - 1)) {
+            rollCount++;
+        }
+
+        for (int i = 0; i < rollCount; i++) {
+            double r = rng.nextDouble();
+            if (rarity == com.jpoe.domain.MonsterRarity.RARE && r < 0.14) {
+                Item u = rollRandomUniqueAccessory();
+                if (u != null) {
+                    drops.add(u);
+                    continue;
+                }
+            }
+            if (r < 0.18) {
+                drops.add(createCorruptionStone());
+            } else if (r < 0.34) {
+                drops.add(rng.nextBoolean() ? rollRandomActiveSkillGem() : rollRandomSupportGem());
+            } else if (r < 0.56) {
+                com.jpoe.domain.ItemCategory accCat = switch (rng.nextInt(3)) {
+                    case 0 -> com.jpoe.domain.ItemCategory.RING;
+                    case 1 -> com.jpoe.domain.ItemCategory.AMULET;
+                    default -> com.jpoe.domain.ItemCategory.BELT;
+                };
+                ItemRarity ir = (rarity == com.jpoe.domain.MonsterRarity.RARE || rng.nextDouble() < 0.55)
+                        ? ItemRarity.RARE : ItemRarity.MAGIC;
+                drops.add(rollDataAccessory(accCat, ir, ilvl));
+            } else if (r < 0.78) {
+                var allBases = new ArrayList<>(itemDataRegistry.getAllBases());
+                if (!allBases.isEmpty()) {
+                    var base = allBases.get(rng.nextInt(allBases.size()));
+                    ItemRarity ir = (rarity == com.jpoe.domain.MonsterRarity.RARE && rng.nextDouble() < 0.75)
+                            ? ItemRarity.RARE : ItemRarity.MAGIC;
+                    drops.add(craftingService.createFromBase(base.getId(), ir, ilvl, rng));
+                }
+            } else {
+                drops.add(switch (rng.nextInt(4)) {
+                    case 0 -> createCurrency("Chaos Orb", "Reforges a Rare item with new random modifiers");
+                    case 1 -> createCurrency("Exalted Orb", "Adds a new modifier to Rare gear");
+                    case 2 -> createCurrency("Divine Orb", "Rerolls modifier values within ranges");
+                    default -> createCurrency("Orb of Fusing", "Links all sockets on Gear");
+                });
+            }
+        }
+        return drops;
+    }
+
     public Item rollUniqueWeapon() {
         return switch (ThreadLocalRandom.current().nextInt(5)) {
             case 0 -> createOniGoroshiTribute();

@@ -88,3 +88,10 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - Wired `CharacterSaveService` into `JpoeGame` (`startNewCharacter3D`, `loadAndStartCharacter3D`, `saveActiveCharacter`) and `TwilightStrand3DScreen` (restoring loaded characters cleanly, auto-saving on creation, level-up, and returning to Title, plus `[F5]` Quick-Save with banner feedback and starter `Corruption Stone` in the 12x5 inventory).
 - **Tests:** `mvn -o test` -> **19/19 passing**.
 - **Manual Validation Needed:** Visual verification of Character Creation / Continue / Delete flow on `TitleScreen` and `[F5]` Quick-Save banner in-game.
+
+## Delivery 9 — Live Magic/Rare Elites, Area-Scaled Loot & Interactive Area Waypoint Progression (`[M]`)
+- **Implemented:**
+  - Created `AreaWaypointOverlay` (`[M]` key) displaying all 4 data-driven areas from `data/areas.yml` (*The Twilight Strand Lv 1*, *The Stormy Coast Lv 18*, *Caverns of Wrath Lv 46*, *Cathedral Sanctum Lv 64*) with Monster Level, Boss name, ilvl affix capacity hints (`2P/2S`, `3P/3S`, `4P/4S`), unlock status, and seamless travel carrying over the player's entire character build.
+  - Wired `ProgressionService.rollMonsterRarity` and `scaleEnemy` live into `TwilightStrand3DScreen.spawnEnemy`, adding glowing 3D aura rings beneath Magic (blue) and Rare (gold) elites, unlocking the next area automatically on Boss kill, and dropping area-level/rarity-scaled items (`LootService.rollScaledMonsterLoot`) including Corruption Stones, higher-ilvl bases, and Unique Accessories.
+- **Tests:** `mvn -o test` -> **19/19 passing**.
+- **Manual Validation Needed:** Visual verification of glowing Magic/Rare aura rings, scaled loot drops, and `[M]` Waypoint area travel in-game.

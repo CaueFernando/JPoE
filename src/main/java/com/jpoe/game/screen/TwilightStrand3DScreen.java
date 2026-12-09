@@ -41,6 +41,7 @@ import com.jpoe.game.entity.Player;
 import com.jpoe.game.entity.Projectile;
 import com.jpoe.game.threeD.EntityActor3D;
 import com.jpoe.game.threeD.ModelRegistry3D;
+import com.jpoe.game.ui.AreaWaypointOverlay;
 import com.jpoe.game.ui.CharacterSheetOverlay;
 import com.jpoe.game.ui.InventoryOverlay;
 import com.jpoe.game.ui.PassiveTreeOverlay;
@@ -168,6 +169,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private String equippedOffHandKey = "";
     private boolean equippedOffHandIsShield = false;
     private final Map<Enemy, EntityActor3D> enemyActors = new HashMap<>();
+    private final Map<Enemy, Scene> eliteAuraRings = new HashMap<>();
     private final Map<Enemy, Float> corpseDecayTimers = new HashMap<>();
     private final Map<Projectile, Scene> projectileScenes = new HashMap<>();
     private final Map<GroundLoot, Scene> lootGemScenes = new HashMap<>();
@@ -186,6 +188,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private final InventoryOverlay inventoryOverlay = new InventoryOverlay();
     private final CharacterSheetOverlay characterSheetOverlay = new CharacterSheetOverlay();
     private final PassiveTreeOverlay passiveTreeOverlay = new PassiveTreeOverlay();
+    private final AreaWaypointOverlay waypointOverlay = new AreaWaypointOverlay();
     private final GlyphLayout layout = new GlyphLayout();
 
     // Gameplay state
@@ -231,6 +234,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private boolean inventoryOpen;
     private boolean characterSheetOpen;
     private boolean passiveTreeOpen;
+    private boolean waypointOpen;
     private boolean paused;
     private boolean victory;
     private boolean runRecorded;
@@ -390,6 +394,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             equippedOffHandIsShield = false;
         }
         for (EntityActor3D a : enemyActors.values()) sceneManager.removeScene(a.getScene());
+        for (Scene s : eliteAuraRings.values()) sceneManager.removeScene(s);
         for (Scene s : projectileScenes.values()) sceneManager.removeScene(s);
         for (Scene s : lootGemScenes.values()) sceneManager.removeScene(s);
         for (Scene s : lootBeamScenes.values()) sceneManager.removeScene(s);
@@ -400,6 +405,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         for (PlayerProjectile pp : playerProjectiles) sceneManager.removeScene(pp.scene);
 
         enemyActors.clear();
+        eliteAuraRings.clear();
         corpseDecayTimers.clear();
         projectileScenes.clear();
         lootGemScenes.clear();
@@ -448,22 +454,22 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
         spawnGroundLoot(game.getLootService().createStarterBeachWeapon(), 325f, 495f, false);
 
-        Enemy firstZombie = spawnEnemy(EnemyType.HUNGRY_CORPSE, 445f, 465f);
+        Enemy firstZombie = spawnEnemy(EnemyType.HUNGRY_CORPSE, 445f, 465f, MonsterRarity.NORMAL);
         firstZombie.setGuaranteedCleaveGem(true);
 
         spawnEnemy(EnemyType.HUNGRY_CORPSE, 840f, 490f);
         spawnEnemy(EnemyType.HUNGRY_CORPSE, 920f, 545f);
-        spawnEnemy(EnemyType.HUNGRY_CORPSE, 1020f, 430f);
+        spawnEnemy(EnemyType.HUNGRY_CORPSE, 1020f, 430f, MonsterRarity.MAGIC);
 
         spawnEnemy(EnemyType.SAND_SPITTER, 1340f, 610f);
         spawnEnemy(EnemyType.HUNGRY_CORPSE, 1380f, 470f);
         spawnEnemy(EnemyType.HUNGRY_CORPSE, 1470f, 520f);
 
-        spawnEnemy(EnemyType.HUNGRY_CORPSE, 1770f, 490f);
+        spawnEnemy(EnemyType.HUNGRY_CORPSE, 1770f, 490f, MonsterRarity.MAGIC);
         spawnEnemy(EnemyType.SAND_SPITTER, 1860f, 585f);
 
         spawnEnemy(EnemyType.HUNGRY_CORPSE, 2240f, 460f);
-        spawnEnemy(EnemyType.HUNGRY_CORPSE, 2320f, 540f);
+        spawnEnemy(EnemyType.HUNGRY_CORPSE, 2320f, 540f, MonsterRarity.RARE);
         spawnEnemy(EnemyType.SAND_SPITTER, 2420f, 420f);
         spawnEnemy(EnemyType.SAND_SPITTER, 2480f, 650f);
 
@@ -472,7 +478,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         spawnEnemy(EnemyType.HUNGRY_CORPSE, 3070f, 455f);
         spawnEnemy(EnemyType.SAND_SPITTER, 3180f, 550f);
 
-        hillock = spawnEnemy(EnemyType.HILLOCK, 3860f, 555f);
+        hillock = spawnEnemy(EnemyType.HILLOCK, 3860f, 555f, MonsterRarity.UNIQUE_BOSS);
 
         hoveredEnemy = null;
         attackTarget = null;
@@ -483,6 +489,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         inventoryOpen = false;
         characterSheetOpen = false;
         passiveTreeOpen = false;
+        waypointOpen = false;
         hudRenderer.closeSkillPicker();
         paused = false;
         victory = false;
@@ -495,11 +502,27 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         bossLeapHeight = 0f;
 
         snapCameraToPlayer();
-        showBanner("3D TWILIGHT STRAND  —  SLAY THE CORPSE FOR YOUR FIRST SKILL GEM", 4.6f);
+        AreaDefinition curArea = areaService.getCurrentArea();
+        String areaBanner = curArea != null
+                ? (curArea.getName().toUpperCase() + "  (MONSTER LV " + curArea.getMonsterLevel() + ")  —  BOSS: " + curArea.getBossName().toUpperCase())
+                : "3D TWILIGHT STRAND  —  SLAY THE CORPSE FOR YOUR FIRST SKILL GEM";
+        showBanner(areaBanner, 4.6f);
     }
 
     private Enemy spawnEnemy(EnemyType type, float x, float y) {
+        return spawnEnemy(type, x, y, null);
+    }
+
+    private Enemy spawnEnemy(EnemyType type, float x, float y, MonsterRarity forcedRarity) {
         Enemy e = new Enemy(type, x, y, balance);
+        AreaDefinition curArea = areaService.getCurrentArea();
+        java.util.Random rng = java.util.concurrent.ThreadLocalRandom.current();
+        MonsterRarity rarity = forcedRarity != null
+                ? forcedRarity
+                : (type == EnemyType.HILLOCK ? MonsterRarity.UNIQUE_BOSS : progressionService.rollMonsterRarity(curArea, rng));
+        if (curArea != null) {
+            progressionService.scaleEnemy(e, rarity, curArea, 1, rng);
+        }
         enemies.add(e);
         String key = switch (type) {
             case HUNGRY_CORPSE -> (enemies.size() % 2 == 0 && models.get("zombie2") != null && models.get("zombie2").externalGltf())
@@ -510,7 +533,23 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         EntityActor3D actor = new EntityActor3D(models.get(key));
         enemyActors.put(e, actor);
         sceneManager.addScene(actor.getScene());
+
+        // Glowing 3D aura ring beneath Magic (blue) & Rare (gold) elites so players spot them instantly!
+        if (rarity == MonsterRarity.MAGIC || rarity == MonsterRarity.RARE) {
+            Scene ring = new Scene(rarity == MonsterRarity.RARE ? models.getRingGoldModel() : models.getRingBlueModel());
+            ring.modelInstance.transform.idt().translate(x * S, 0.05f, -y * S).scale(0.85f, 1f, 0.85f);
+            eliteAuraRings.put(e, ring);
+            sceneManager.addScene(ring);
+        }
         return e;
+    }
+
+    private void travelToArea(AreaDefinition targetArea) {
+        if (targetArea == null) return;
+        areaService.setCurrentAreaId(targetArea.getId());
+        game.getActiveUnlockedAreas().add(targetArea.getId());
+        game.saveActiveCharacter(player, targetArea.getId());
+        resetRun(player);
     }
 
     @Override
@@ -595,6 +634,7 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     private void handleGlobalHotkeys() {
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
             if (hudRenderer.isSkillPickerOpen()) hudRenderer.closeSkillPicker();
+            else if (waypointOpen) waypointOpen = false;
             else if (passiveTreeOpen) passiveTreeOpen = false;
             else if (inventoryOpen || characterSheetOpen) {
                 if (inventoryOpen) {
@@ -631,7 +671,19 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         if (Gdx.input.isKeyJustPressed(Input.Keys.C) && !paused && !victory && player.isAlive()) {
             hudRenderer.closeSkillPicker();
             characterSheetOpen = !characterSheetOpen;
-            if (characterSheetOpen) passiveTreeOpen = false;
+            if (characterSheetOpen) {
+                passiveTreeOpen = false;
+                waypointOpen = false;
+            }
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.M) && !paused && !victory && player.isAlive()) {
+            hudRenderer.closeSkillPicker();
+            waypointOpen = !waypointOpen;
+            if (waypointOpen) {
+                passiveTreeOpen = false;
+                inventoryOpen = false;
+                characterSheetOpen = false;
+            }
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.F5) && player != null && player.isAlive()) {
             if (game.saveActiveCharacter(player, areaService.getCurrentAreaId())) {
@@ -730,6 +782,12 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 if (inventoryOpen) passiveTreeOpen = false;
             } else if (hudRenderer.handleHudSkillClick(mouseScreenX, mouseScreenY, player, game.getAssets())) {
                 // Handled by 6-slot assignable skill bar or skill picker popup!
+            } else if (waypointOpen && waypointOverlay.handleLeftClick(mouseScreenX, mouseScreenY,
+                    progressionService.getAllAreas(), game.getActiveUnlockedAreas(), areaService.getCurrentAreaId(),
+                    game.getAssets(), this::travelToArea)) {
+                if (waypointOverlay.consumeCloseRequested()) {
+                    waypointOpen = false;
+                }
             } else if (characterSheetOpen && characterSheetOverlay.handleLeftClick(mouseScreenX, mouseScreenY, player, game.getAssets())) {
                 if (characterSheetOverlay.consumeCloseRequested()) {
                     characterSheetOpen = false;
@@ -1602,6 +1660,10 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 sceneManager.removeScene(actor.getScene());
             }
         }
+        Scene auraRing = eliteAuraRings.remove(enemy);
+        if (auraRing != null) {
+            sceneManager.removeScene(auraRing);
+        }
         if (enemy.isBoss()) {
             bossLeapHeight = 0f;
         }
@@ -1641,14 +1703,29 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
             hitStopTimer = 0.09f;
             addScreenShake(0.75f);
             gateUnlocked = true;
+            AreaDefinition curArea = areaService.getCurrentArea();
+            String unlockedMsg = "";
+            if (curArea != null && curArea.getNextAreaId() != null && !curArea.getNextAreaId().isBlank()) {
+                game.getActiveUnlockedAreas().add(curArea.getNextAreaId());
+                AreaDefinition nextArea = progressionService.getArea(curArea.getNextAreaId());
+                if (nextArea != null) {
+                    unlockedMsg = "  —  UNLOCKED [M]: " + nextArea.getName().toUpperCase();
+                }
+            }
+            game.saveActiveCharacter(player, areaService.getCurrentAreaId());
             game.getAssets().getSounds().play(game.getAssets().getSounds().getGateOpen(), 0.80f);
             for (Item it : game.getLootService().rollHillockLootExplosion()) {
                 spawnGroundLoot(it, enemy.getX(), enemy.getY(), true);
             }
-            showBanner("HILLOCK SLAIN!  THE IRON PORTCULLIS RISES — ENTER LIONEYE'S WATCH", 5.5f);
+            showBanner("BOSS SLAIN!" + unlockedMsg + "  |  IRON GATE OPEN", 5.5f);
         } else {
-            for (Item it : game.getLootService().rollNormalMobLoot(enemy.getType() == EnemyType.SAND_SPITTER)) {
-                spawnGroundLoot(it, enemy.getX(), enemy.getY(), false);
+            AreaDefinition curArea = areaService.getCurrentArea();
+            boolean isElite = enemy.getRarity() == MonsterRarity.MAGIC || enemy.getRarity() == MonsterRarity.RARE;
+            List<Item> mobDrops = isElite
+                    ? game.getLootService().rollScaledMonsterLoot(curArea, enemy.getRarity(), 1, enemy.getType() == EnemyType.SAND_SPITTER)
+                    : game.getLootService().rollNormalMobLoot(enemy.getType() == EnemyType.SAND_SPITTER);
+            for (Item it : mobDrops) {
+                spawnGroundLoot(it, enemy.getX(), enemy.getY(), enemy.getRarity() == MonsterRarity.RARE);
             }
         }
     }
@@ -2129,6 +2206,13 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         }
 
         for (Enemy e : enemies) {
+            Scene auraRing = eliteAuraRings.get(e);
+            if (auraRing != null && e.isAlive()) {
+                float pulse = 0.82f + 0.10f * MathUtils.sin(stateTime * 5.5f + e.getX() * 0.05f);
+                auraRing.modelInstance.transform.idt()
+                        .translate(e.getX() * S, 0.05f, -e.getY() * S)
+                        .scale(pulse, 1f, pulse);
+            }
             EntityActor3D actor = enemyActors.get(e);
             if (actor == null) continue;
             float fx = e.isWindingUpSlam() ? (e.getSlamTargetX() - e.getX())
@@ -2623,6 +2707,10 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
         }
         if (passiveTreeOpen) {
             passiveTreeOverlay.render(hudBatch, shapes, assets, player, game.getPassiveTreeService(), mouseScreenX, mouseScreenY, stateTime);
+        }
+        if (waypointOpen) {
+            waypointOverlay.render(hudBatch, assets, progressionService.getAllAreas(),
+                    game.getActiveUnlockedAreas(), areaService.getCurrentAreaId(), mouseScreenX, mouseScreenY);
         }
 
         if (victory) {

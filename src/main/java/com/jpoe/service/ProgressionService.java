@@ -113,6 +113,14 @@ public class ProgressionService {
         return Math.max(1, Math.min(max, partySize));
     }
 
+    public MonsterRarity rollMonsterRarity(AreaDefinition area, Random rng) {
+        if (area == null || rng == null) return MonsterRarity.NORMAL;
+        double roll = rng.nextDouble();
+        if (roll < area.getRareChance()) return MonsterRarity.RARE;
+        if (roll < area.getRareChance() + area.getMagicChance()) return MonsterRarity.MAGIC;
+        return MonsterRarity.NORMAL;
+    }
+
     /**
      * Scales an enemy's life, damage, speed, XP, and modifiers based on Area Monster Level,
      * Monster Rarity (Normal/Magic/Rare/Unique Boss), and Party Size (1..maxPlayers for LAN Co-op!).
