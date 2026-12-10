@@ -262,3 +262,14 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
     - **`caverns_of_wrath`:** Cracked obsidian basalt dungeon, 18 glowing cyan crystal clusters, violet-crimson fog & floating crystal dust.
     - **`cathedral_sanctum`:** Gothic checkered marble nave, royal crimson carpet runner, fluted marble columns, gold braziers & blood-moon fog.
 - **Manual Validation Needed:** Visual inspection of all 5 3D biomes via `[M]` Waypoint / `[T]` Town Portal, Reave 4-Stage & Boneshatter Trauma combat feel, and the PoE Passive Tree `[P]` search & shortest-path allocation.
+
+
+### 2026-12-10 — Autonomous ComfyUI + TRELLIS.2 PBR 3D Asset Pipeline + First 4 Real 3D Props for Vila do Ednaldo
+- **ComfyUI + TRELLIS.2 Local API Bridge (`tools/trellis3d.py` + `tools/README_TRELLIS3D.md`):**
+  - Integrated direct HTTP REST client to local ComfyUI (`http://127.0.0.1:8188`, RTX 3090 24GB, `ComfyUI-TRELLIS2` `1024_cascade` + `sageattention`/`flash_attn`), executing `LoadImage -> Trellis2RemoveBackground (low_vram=True) -> LoadTrellis2Models -> Trellis2GetConditioning -> Trellis2ImageToShape -> Trellis2ShapeToTexturedMesh -> Trellis2ProcessMesh -> Trellis2RasterizePBR -> Trellis2ExportTrimesh (.glb)` plus automatic Blender 5.3 centering/grounding (`Y=0`).
+- **Lioneye's Watch-Inspired Vila do Ednaldo + 4 Generated TRELLIS.2 PBR `.glb` Props (`models/props/`):**
+  - `town_shelter.glb` (`3.82 MB`, `22,755 tris`, 2 PBR maps, `4.20m`) — Salvaged shipwreck wooden encampment shelter canopy behind Amanda & Cleide.
+  - `town_forge.glb` (`3.66 MB`, `15,072 tris`, 2 PBR maps, `2.35m`) — Stone blacksmith hearth, heavy iron anvil on oak stump & barrel beside José.
+  - `town_noticeboard.glb` (`3.44 MB`, `19,531 tris`, 2 PBR maps, `2.40m`) — Weathered wooden noticeboard with parchment scrolls, lantern & cart wheel beside the northern exit arch.
+  - `town_campfire.glb` (`3.60 MB`, `10,615 tris`, 2 PBR maps, `1.85m`) — Stone campfire pit with charred logs, glowing embers & iron cauldron tripod.
+- **Manual Validation Needed:** Open the game, press `[T]` to visit **Vila do Ednaldo**, and inspect the 4 live TRELLIS.2 PBR models, their rotations/scales, and the Blue-Orange Lioneye's Watch lighting!

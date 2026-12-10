@@ -27,6 +27,7 @@ from pathlib import Path
 
 DEFAULT_URL = "http://127.0.0.1:8188"
 DEFAULT_BLENDER = r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe"
+DEFAULT_COMFY_OUTPUT = r"C:\AI\ComfyUI\output"
 
 
 def http_json(url: str, data: bytes | None = None, headers: dict | None = None, timeout: int = 30) -> dict:
@@ -106,7 +107,7 @@ def build_trellis2_workflow(
             "class_type": "Trellis2RemoveBackground",
             "inputs": {
                 "image": ["1", 0],
-                "low_vram": False,
+                "low_vram": True,
             },
         },
         "3": {
@@ -229,11 +230,18 @@ def submit_and_wait(base_url: str, workflow: dict, timeout_sec: int = 900) -> di
         time.sleep(2.5)
 
 
-def extract_and_copy_glb(base_url: str, history_entry: dict, out_path: Path) -> Path:
+def extract_and_copy_glb(
+    base_url: str,
+    history_entry: dict,
+    out_path: Path,
+    prefix: str,
+    comfy_output_dir: Path,
+    started_ts: float,
+) -> Path:
     outputs = history_entry.get("outputs", {})
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # 1. Inspect node 9 (Trellis2ExportTrimesh) outputs
+    # 1. Inspect ComfyUI history outputs if populated
     candidates: list[str] = []
     file_entries: list[dict] = []
 
@@ -251,7 +259,6 @@ def extract_and_copy_glb(base_url: str, history_entry: dict, out_path: Path) -> 
 
     walk(outputs)
 
-    # Try direct local filesystem path first (fastest on localhost!)
     for p_str in candidates:
         p = Path(p_str)
         if p.exists():
@@ -259,7 +266,6 @@ def extract_and_copy_glb(base_url: str, history_entry: dict, out_path: Path) -> 
             print(f"[SAVED] Copied local GLB {p} -> {out_path} ({out_path.stat().st_size / 1024 / 1024:.2f} MB)")
             return out_path
 
-    # Try downloading via ComfyUI /view endpoint
     for fe in file_entries:
         qs = urllib.parse.urlencode({
             "filename": fe["filename"],
@@ -271,20 +277,24 @@ def extract_and_copy_glb(base_url: str, history_entry: dict, out_path: Path) -> 
         print(f"[SAVED] Downloaded GLB via /view -> {out_path} ({out_path.stat().st_size / 1024 / 1024:.2f} MB)")
         return out_path
 
-    # Fallback: try /view with string candidate filename
-    for p_str in candidates:
-        p = Path(p_str)
-        for sub in ("", p.parent.name):
-            qs = urllib.parse.urlencode({"filename": p.name, "subfolder": sub, "type": "output"})
-            try:
-                with urllib.request.urlopen(f"{base_url}/view?{qs}", timeout=60) as r:
-                    out_path.write_bytes(r.read())
-                print(f"[SAVED] Downloaded GLB ({p.name}) -> {out_path} ({out_path.stat().st_size / 1024 / 1024:.2f} MB)")
+    # 2. Scan ComfyUI output directory for Trellis2ExportTrimesh output (<prefix>_YYYYMMDD_HHMMSS.glb)
+    if comfy_output_dir.exists():
+        prefix_path = Path(prefix)
+        search_dir = comfy_output_dir / prefix_path.parent if str(prefix_path.parent) not in ("", ".") else comfy_output_dir
+        stem = prefix_path.name
+        if search_dir.exists():
+            matches = sorted(
+                (p for p in search_dir.glob(f"{stem}*.glb") if p.stat().st_mtime >= started_ts - 5.0),
+                key=lambda p: p.stat().st_mtime,
+                reverse=True,
+            )
+            if matches:
+                chosen = matches[0]
+                shutil.copy2(chosen, out_path)
+                print(f"[SAVED] Copied ComfyUI GLB {chosen} -> {out_path} ({out_path.stat().st_size / 1024 / 1024:.2f} MB)")
                 return out_path
-            except Exception:
-                continue
 
-    raise FileNotFoundError(f"Could not locate exported .glb in ComfyUI outputs:\n{json.dumps(outputs, indent=2)}")
+    raise FileNotFoundError(f"Could not locate exported .glb for prefix '{prefix}' in {comfy_output_dir} or outputs:\n{json.dumps(outputs, indent=2)}")
 
 
 def normalize_glb_with_blender(glb_path: Path, target_height: float, blender_exe: str) -> None:
@@ -352,6 +362,7 @@ def main():
     ap.add_argument("--normalize", action="store_true", help="Center X/Z and ground Y=0 with Blender 5.3")
     ap.add_argument("--height", type=float, default=2.0, help="Target height in meters when --normalize is used (default: 2.0)")
     ap.add_argument("--blender", default=DEFAULT_BLENDER)
+    ap.add_argument("--comfy-output", default=DEFAULT_COMFY_OUTPUT, help=f"ComfyUI output dir (default: {DEFAULT_COMFY_OUTPUT})")
     ap.add_argument("--timeout", type=int, default=900)
     args = ap.parse_args()
 
@@ -384,8 +395,9 @@ def main():
         max_tokens=args.max_tokens,
     )
 
+    started_ts = time.time()
     hist = submit_and_wait(args.url, wf, timeout_sec=args.timeout)
-    extract_and_copy_glb(args.url, hist, out_path)
+    extract_and_copy_glb(args.url, hist, out_path, prefix, Path(args.comfy_output), started_ts)
 
     if args.normalize:
         normalize_glb_with_blender(out_path, args.height, args.blender)
