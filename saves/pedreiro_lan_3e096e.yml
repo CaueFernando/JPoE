@@ -1,0 +1,368 @@
+schemaVersion: 2
+characterId: pedreiro_lan_3e096e
+name: Pedreiro_LAN
+characterClass: PEDREIRO
+level: 1
+xp: 24
+xpToNextLevel: 80
+unspentPassivePoints: 1
+gold: 96
+currentAreaId: twilight_strand
+unlockedAreas:
+- twilight_strand
+allocatedPassives:
+- marauder_start
+activeAuras: [
+  ]
+hotbar:
+  LMB: HEAVY_STRIKE
+  RMB: CLEAVE
+  Q: CHARGE
+skillCodex:
+  unlockedSkills:
+  - HEAVY_STRIKE
+  - CLEAVE
+  - CHARGE
+  unlockedSupports:
+  - ADDED_FIRE_DAMAGE
+  - INCREASED_AREA
+  activeSlots:
+  - skill: HEAVY_STRIKE
+    supports: &id001 [
+      ]
+  - skill: CLEAVE
+    supports: *id001
+  - skill: CHARGE
+    supports: *id001
+  - supports: *id001
+  - supports: *id001
+  - supports: *id001
+equipped:
+  MAIN_HAND:
+    id: 0acfde85
+    name: Driftwood Club
+    baseType: Driftwood Club
+    type: WEAPON
+    category: ONE_HAND_MACE
+    rarity: NORMAL
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: club_gnarled_driftwood
+    gridWidth: 1
+    gridHeight: 3
+    minDamage: 9.0
+    maxDamage: 15.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 8.0
+    maxSockets: 4
+    sockets:
+    - color: RED
+      linkedToNext: true
+    - color: RED
+      linkedToNext: false
+    affixes:
+    - 10% reduced Enemy Stun Threshold
+  OFF_HAND:
+    id: 6de8e37c
+    name: Rusted Hatchet
+    baseType: Rusted Hatchet
+    type: WEAPON
+    category: ONE_HAND_AXE
+    rarity: MAGIC
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: axe
+    gridWidth: 1
+    gridHeight: 3
+    minDamage: 13.0
+    maxDamage: 22.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 10.0
+    maxSockets: 4
+    sockets:
+    - color: RED
+      linkedToNext: true
+    - color: RED
+      linkedToNext: true
+    - color: GREEN
+      linkedToNext: false
+    affixes:
+    - +8% increased Attack Speed
+    - Adds 2 to 5 Fire Damage
+  BODY_ARMOUR:
+    id: 650b6230
+    name: Exile's Weathered Vest
+    baseType: Reinforced Leather
+    type: ARMOR
+    category: BODY_ARMOUR
+    rarity: NORMAL
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: armor_leather
+    gridWidth: 2
+    gridHeight: 3
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 14.0
+    maxSockets: 6
+    sockets:
+    - color: RED
+      linkedToNext: true
+    - color: GREEN
+      linkedToNext: true
+    - color: BLUE
+      linkedToNext: false
+    affixes:
+    - +12 to Maximum Life
+    - +10 Armour
+inventory:
+- col: 0
+  row: 0
+  item:
+    id: f64f6d3c
+    name: Crimson Ruby
+    baseType: Essence Stone (Strength)
+    type: ESSENCE_STONE
+    rarity: SKILL_GEM
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: gem_red
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    essenceStoneId: crimson_ruby
+    gemColor: RED
+    affixes:
+    - A blood-warm crystal pulsed with raw physical might.
+- col: 0
+  row: 1
+  item:
+    id: 05625bc9
+    name: Verdant Emerald
+    baseType: Essence Stone (Dexterity)
+    type: ESSENCE_STONE
+    rarity: SKILL_GEM
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: gem_green
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    essenceStoneId: verdant_emerald
+    gemColor: GREEN
+    affixes:
+    - Hums with wind-quickened reflexes.
+- col: 0
+  row: 2
+  item:
+    id: 13813fa9
+    name: Azure Sapphire
+    baseType: Essence Stone (Intelligence)
+    type: ESSENCE_STONE
+    rarity: SKILL_GEM
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: gem_blue
+    gridWidth: 1
+    gridHeight: 1
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    essenceStoneId: azure_sapphire
+    gemColor: BLUE
+    affixes:
+    - Channels thaumaturgic currents into wards or spells.
+- col: 0
+  row: 3
+  item:
+    id: 615a0c09
+    name: Orb of Transmutation
+    baseType: Currency
+    type: CURRENCY
+    rarity: CURRENCY
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: orb_trans
+    gridWidth: 1
+    gridHeight: 1
+    stackCount: 1
+    maxStackSize: 999
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    affixes:
+    - Upgrades a Normal item to Magic
+    - Right-Click to apply onto Gear
+- col: 0
+  row: 4
+  item:
+    id: e187edaa
+    name: Chromatic Orb
+    baseType: Currency
+    type: CURRENCY
+    rarity: CURRENCY
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: orb_chrom
+    gridWidth: 1
+    gridHeight: 1
+    stackCount: 1
+    maxStackSize: 999
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    affixes:
+    - Re-rolls socket colours on empty Gear
+    - Right-Click to apply onto Gear
+- col: 1
+  row: 0
+  item:
+    id: 5be085e3
+    name: Orb of Fusing
+    baseType: Currency
+    type: CURRENCY
+    rarity: CURRENCY
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: orb_fusing
+    gridWidth: 1
+    gridHeight: 1
+    stackCount: 1
+    maxStackSize: 999
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    affixes:
+    - Links all sockets on Gear
+    - Right-Click to apply onto Gear
+- col: 1
+  row: 1
+  item:
+    id: f8456b9d
+    name: Corruption Stone
+    baseType: Currency
+    type: CURRENCY
+    rarity: CURRENCY
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: orb_corruption
+    gridWidth: 1
+    gridHeight: 1
+    stackCount: 1
+    maxStackSize: 999
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    affixes:
+    - Adds or replaces 1 dedicated Corruption Implicit (never locks crafting!)
+    - Right-Click to apply onto Gear
+- col: 1
+  row: 2
+  item:
+    id: 7b82d694
+    name: Scroll of Portal
+    baseType: Currency
+    type: CURRENCY
+    rarity: CURRENCY
+    itemLevel: 1
+    requiredLevel: 1
+    reqStr: 0
+    reqDex: 0
+    reqInt: 0
+    iconKey: scroll_portal
+    gridWidth: 1
+    gridHeight: 1
+    stackCount: 1
+    maxStackSize: 999
+    minDamage: 0.0
+    maxDamage: 0.0
+    baseArmour: 0.0
+    baseEvasion: 0.0
+    baseEnergyShield: 0.0
+    baseBlockChance: 0.0
+    baseFocus: 0.0
+    maxSockets: 4
+    affixes:
+    - Teletransporta direto para a Vila do Ednaldo (Cidade do Ato 1)!
+    - Right-Click to apply onto Gear
+stash: [
+  ]
