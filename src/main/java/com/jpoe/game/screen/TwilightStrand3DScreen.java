@@ -397,48 +397,66 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
 
         switch (target) {
             case "act1_town" -> {
-                // VILA DO EDNALDO — Warm Medieval Cobblestone Courtyard Town (ZERO beach sand / ZERO storm rain!)
+                // VILA DO EDNALDO (Lioneye's Watch-inspired Coastal Stone Encampment!)
+                // Cinematic Blue-Orange lighting: cool coastal moonlight + glowing blue Waypoint vs blazing campfire & forge!
                 activeTerrainScene = new Scene(models.getTownTerrainModel());
                 sceneManager.addScene(activeTerrainScene);
                 biomeHasOcean = false;
                 biomeHasRain = false;
-                bgClearR = 0.055f; bgClearG = 0.044f; bgClearB = 0.036f;
-                shadowLight.set(0.95f, 0.78f, 0.56f, -0.38f, -0.86f, -0.32f);
-                shadowLight.intensity = 1.65f;
-                sceneManager.setAmbientLight(0.28f);
+                bgClearR = 0.025f; bgClearG = 0.034f; bgClearB = 0.052f;
+                shadowLight.set(0.58f, 0.72f, 0.96f, -0.42f, -0.84f, -0.34f);
+                shadowLight.intensity = 1.40f;
+                sceneManager.setAmbientLight(0.22f);
                 sceneManager.environment.set(ColorAttribute.createFog(bgClearR, bgClearG, bgClearB, 1f));
-                sceneManager.environment.set(FogAttribute.createFog(24f, 62f, 1.15f));
+                sceneManager.environment.set(FogAttribute.createFog(22f, 58f, 1.20f));
 
-                // Central crackling Town Campfire
-                addBiomeProp(models.getTownCampfireModel(), 630f, 470f, 0f, 1.0f);
-                setBiomeLight(0, 630f, 470f, 1.9f);
+                // 1. Heart of Camp: Blazing Stone Campfire & Cauldron (TRELLIS.2 town_campfire.glb!)
+                addBiomeEntryProp(models.get("town_campfire"), 525f, 530f, 15f, 1.0f);
+                setBiomeLight(0, 525f, 530f, 2.0f);
 
-                // Medieval Timber & Stone Village Houses framing the northern plaza
-                addBiomeProp(models.getTownHouseModel(), 390f, 710f, 18f, 1.08f);
-                addBiomeProp(models.getTownHouseModel(), 630f, 745f, 0f, 1.15f);
-                addBiomeProp(models.getTownHouseModel(), 870f, 710f, -18f, 1.08f);
+                // 2. Salvaged Shipwreck Encampment Shelters behind Amanda & Cleide (TRELLIS.2 town_shelter.glb!)
+                addBiomeEntryProp(models.get("town_shelter"), 620f, 675f, 0f, 1.05f);
+                addBiomeEntryProp(models.get("town_shelter"), 355f, 545f, 58f, 0.92f);
 
-                // NPC Workstations: Forge & Anvil beside José, Arcane Stand beside Amanda, Ancient Lectern beside Cleide!
-                addBiomeProp(models.getTownForgeModel(), 415f, 565f, 35f, 0.95f);
-                setBiomeLight(1, 415f, 565f, 2.2f);
-                addBiomeProp(models.getTownArcaneStandModel(), 838f, 565f, -35f, 1.0f);
-                setBiomeLight(2, 838f, 565f, 2.2f);
-                addBiomeProp(models.getTownLecternModel(), 630f, 648f, 0f, 1.05f);
+                // 3. Blacksmith Forge & Anvil beside José on the East Alcove (TRELLIS.2 town_forge.glb!)
+                addBiomeEntryProp(models.get("town_forge"), 915f, 545f, -45f, 1.0f);
+                setBiomeLight(1, 900f, 545f, 2.2f);
 
-                // Wooden Palisade Courtyard Walls & Warm Town Braziers
-                for (float px = 280f; px <= 980f; px += 155f) {
-                    addBiomeProp(models.getTownPalisadeModel(), px, 235f, 0f, 1.0f);
+                // 4. Town Noticeboard beside the northern arch (TRELLIS.2 town_noticeboard.glb!)
+                addBiomeEntryProp(models.get("town_noticeboard"), 765f, 610f, -18f, 1.0f);
+
+                // 5. Mystic Arcane Stand beside Amanda & Ancient Gate Arch north toward The Coast
+                addBiomeProp(models.getTownArcaneStandModel(), 495f, 625f, 22f, 0.92f);
+                ModelRegistry3D.ModelEntry gateE = models.get("iron_gate");
+                if (gateE != null) {
+                    addBiomeEntryProp(gateE, 835f, 700f, 90f, 0.88f);
                 }
-                addBiomeProp(models.getTownPalisadeModel(), 255f, 390f, 90f, 1.0f);
-                addBiomeProp(models.getTownPalisadeModel(), 255f, 545f, 90f, 1.0f);
-                addBiomeProp(models.getTownPalisadeModel(), 1005f, 390f, 90f, 1.0f);
-                addBiomeProp(models.getTownPalisadeModel(), 1005f, 545f, 90f, 1.0f);
+
+                // 6. Coastal Boulders, Wooden Palisades & Warm Lantern Braziers framing the Lioneye-style courtyard
+                ModelRegistry3D.ModelEntry rockE = models.get("rock");
+                if (rockE != null) {
+                    addBiomeEntryProp(rockE, 300f, 345f, 25f, 1.35f);
+                    addBiomeEntryProp(rockE, 320f, 675f, -40f, 1.45f);
+                    addBiomeEntryProp(rockE, 995f, 365f, 50f, 1.35f);
+                    addBiomeEntryProp(rockE, 985f, 665f, -20f, 1.45f);
+                    addBiomeEntryProp(rockE, 510f, 210f, 10f, 1.15f);
+                    addBiomeEntryProp(rockE, 755f, 210f, -15f, 1.15f);
+                }
+                for (float px = 310f; px <= 960f; px += 160f) {
+                    if (Math.abs(px - 630f) > 90f) {
+                        addBiomeProp(models.getTownPalisadeModel(), px, 215f, 0f, 0.95f);
+                    }
+                }
+                addBiomeProp(models.getTownPalisadeModel(), 270f, 435f, 90f, 0.95f);
+                addBiomeProp(models.getTownPalisadeModel(), 1015f, 485f, 90f, 0.95f);
 
                 ModelRegistry3D.ModelEntry brE = models.get("brazier");
                 if (brE != null) {
-                    addBiomeEntryProp(brE, 485f, 320f, 0f, 1.0f);
-                    addBiomeEntryProp(brE, 775f, 320f, 0f, 1.0f);
-                    setBiomeLight(3, 775f, 320f, 2.4f);
+                    addBiomeEntryProp(brE, 435f, 485f, 0f, 0.95f); // Torch beside Stash (Print 1!)
+                    addBiomeEntryProp(brE, 575f, 275f, 0f, 0.95f); // Torch beside Waypoint (Print 3!)
+                    addBiomeEntryProp(brE, 855f, 570f, 0f, 0.95f); // Torch beside José (Print 2!)
+                    setBiomeLight(2, 435f, 485f, 2.2f);
+                    setBiomeLight(3, 630f, 285f, 1.8f); // Cool blue Waypoint light at index 3!
                 }
             }
             case "the_coast" -> {
@@ -812,40 +830,41 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
     }
 
     private void spawnAct1TownCamp() {
-        // 1. José — Ferreiro (Left of campfire)
-        spawnTownNpc(TownInteractKind.JOSE, "Jose — Ferreiro", "npc_jose", 485f, 535f, 138f);
-        // 2. Cleide — Sábia das Habilidades (Center-North)
-        spawnTownNpc(TownInteractKind.CLEIDE, "Cleide — Sabia das Habilidades", "npc_cleide", 630f, 595f, 180f);
-        // 3. Amanda — Vendedora Mística (Right of campfire)
-        spawnTownNpc(TownInteractKind.AMANDA, "Amanda — Vendedora Mistica", "npc_amanda", 775f, 535f, 222f);
+        // Lioneye's Watch-inspired layout:
+        // 1. Amanda — Vendedora Mística (North-West under shelter, beside campfire — Nessa's spot!)
+        spawnTownNpc(TownInteractKind.AMANDA, "Amanda — Vendedora Mistica", "npc_amanda", 575f, 590f, 165f);
+        // 2. Cleide — Sábia das Habilidades (North-Center under shelter — Bestel's spot!)
+        spawnTownNpc(TownInteractKind.CLEIDE, "Cleide — Sabia das Habilidades", "npc_cleide", 685f, 595f, 195f);
+        // 3. José — Ferreiro (East Alcove beside Forge & Anvil — Tarkleigh's spot!)
+        spawnTownNpc(TownInteractKind.JOSE, "Jose — Ferreiro", "npc_jose", 845f, 515f, 235f);
 
-        // 4. 3D Personal Stash Chest (stash.glb)
+        // 4. 3D Personal Stash Chest (West side beside warm torch — exact Lioneye's Watch Stash spot!)
         ModelRegistry3D.ModelEntry stashEntry = models.get("stash");
         if (stashEntry != null) {
             TownNpcInstance st = new TownNpcInstance();
             st.kind = TownInteractKind.STASH;
             st.displayTitle = "Bau Pessoal (Stash)";
-            st.x = 435f;
-            st.y = 405f;
+            st.x = 445f;
+            st.y = 435f;
             st.propScene = stashEntry.createScene();
             st.propScene.modelInstance.transform.idt()
                     .translate(st.x * S, stashEntry.normOffsetY(), -st.y * S)
-                    .rotate(Vector3.Y, 35f)
+                    .rotate(Vector3.Y, 42f)
                     .scale(stashEntry.normScale(), stashEntry.normScale(), stashEntry.normScale());
             sceneManager.addScene(st.propScene);
             townEntities.add(st);
         }
 
-        // 5. Glowing Blue Town Waypoint Portal (travel to any unlocked area!)
+        // 5. Glowing Electric-Blue Southern Waypoint Pad (exact Lioneye's Watch entry Waypoint!)
         TownNpcInstance wp = new TownNpcInstance();
         wp.kind = TownInteractKind.WAYPOINT;
         wp.displayTitle = "Waypoint — Viajar [M]";
-        wp.x = 800f;
-        wp.y = 405f;
+        wp.x = 630f;
+        wp.y = 290f;
         wp.propScene = new Scene(models.getRingBlueModel());
         wp.propScene.modelInstance.transform.idt()
                 .translate(wp.x * S, 0.08f, -wp.y * S)
-                .scale(1.65f, 1f, 1.65f);
+                .scale(1.85f, 1f, 1.85f);
         sceneManager.addScene(wp.propScene);
         townEntities.add(wp);
     }
@@ -3309,10 +3328,11 @@ public class TwilightStrand3DScreen extends ScreenAdapter {
                 continue;
             }
             float fl = 0.84f + 0.16f * MathUtils.sin(stateTime * 13.3f + i * 2.3f);
-            if (isCavern) {
-                brazierLights.get(i).set(0.32f, 0.78f, 1.0f, bp.x, bp.y, bp.z, 58f * fl);
+            if (isCavern || (inSafeTown && i == 3)) {
+                // Glowing electric-blue light for Cavern Crystals AND Vila do Ednaldo's Waypoint pad!
+                brazierLights.get(i).set(0.24f, 0.72f, 1.0f, bp.x, bp.y, bp.z, (inSafeTown ? 78f : 58f) * fl);
             } else {
-                brazierLights.get(i).set(1.0f, 0.42f, 0.12f, bp.x, bp.y + 0.2f, bp.z, (inSafeTown ? 72f : 54f) * fl);
+                brazierLights.get(i).set(1.0f, 0.44f, 0.10f, bp.x, bp.y + 0.2f, bp.z, (inSafeTown ? 86f : 54f) * fl);
             }
         }
         float heroFl = 0.94f + 0.06f * MathUtils.sin(stateTime * 7.2f);

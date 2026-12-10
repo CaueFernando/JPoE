@@ -135,6 +135,10 @@ public class ModelRegistry3D implements Disposable {
         loadOrBuild("brazier", 2.10f, this::buildBrazierModel);
         loadOrBuild("chest", 1.25f, this::buildChestModel);
         loadOrBuild("stash", 1.35f, this::buildChestModel);
+        loadOrBuild("town_shelter", 4.20f, this::buildTownHouseModel);
+        loadOrBuild("town_campfire", 1.85f, this::buildTownCampfireModel);
+        loadOrBuild("town_forge", 2.35f, this::buildTownForgeModel);
+        loadOrBuild("town_noticeboard", 2.40f, this::buildTownLecternModel);
         loadOrBuild("npc_jose", 2.08f, this::buildMarauderModel);
         loadOrBuild("npc_amanda", 1.96f, this::buildMarauderModel);
         loadOrBuild("npc_cleide", 1.92f, this::buildMarauderModel);
@@ -1615,17 +1619,18 @@ public class ModelRegistry3D implements Disposable {
     private Texture createTownCobbleTexture() {
         int s = 256;
         com.badlogic.gdx.graphics.Pixmap pm = new com.badlogic.gdx.graphics.Pixmap(s, s, com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888);
-        pm.setColor(0.24f, 0.21f, 0.18f, 1f);
+        // Dark wet weathered Lioneye's Watch coastal flagstones (great contrast for blue moonlight + warm firelight!)
+        pm.setColor(0.14f, 0.15f, 0.17f, 1f);
         pm.fill();
         int rows = 8, cols = 6;
         int rh = s / rows, cw = s / cols;
         for (int r = 0; r < rows; r++) {
             int off = (r % 2 == 0) ? 0 : cw / 2;
             for (int c = -1; c <= cols; c++) {
-                float shade = 0.36f + ((r * 31 + c * 17) & 15) * 0.011f;
-                pm.setColor(shade * 1.06f, shade * 0.98f, shade * 0.86f, 1f);
+                float shade = 0.28f + ((r * 31 + c * 17) & 15) * 0.012f;
+                pm.setColor(shade * 0.96f, shade * 0.98f, shade * 1.05f, 1f);
                 pm.fillRectangle(c * cw + off + 2, r * rh + 2, cw - 4, rh - 4);
-                pm.setColor(shade * 1.18f, shade * 1.08f, shade * 0.94f, 0.55f);
+                pm.setColor(shade * 1.15f, shade * 1.14f, shade * 1.18f, 0.48f);
                 pm.drawRectangle(c * cw + off + 3, r * rh + 3, cw - 6, rh - 6);
             }
         }
