@@ -139,6 +139,12 @@ public class ModelRegistry3D implements Disposable {
         loadOrBuild("town_campfire", 1.85f, this::buildTownCampfireModel);
         loadOrBuild("town_forge", 2.35f, this::buildTownForgeModel);
         loadOrBuild("town_noticeboard", 2.40f, this::buildTownLecternModel);
+        loadOrBuild("town_stone_arch", 4.55f, this::buildIronGateModel);
+        loadOrBuild("town_palisade_wall", 3.45f, this::buildTownPalisadeModel);
+        loadOrBuild("town_ruined_wall", 2.35f, this::buildTownPalisadeModel);
+        loadOrBuild("town_waypoint_pad", 0.65f, this::buildRockModel);
+        loadOrBuild("town_wood_bridge", 1.35f, this::buildTownPalisadeModel);
+        loadOrBuild("town_watchtower", 6.80f, this::buildCathedralColumnModel);
         loadOrBuild("npc_jose", 2.08f, this::buildMarauderModel);
         loadOrBuild("npc_amanda", 1.96f, this::buildMarauderModel);
         loadOrBuild("npc_cleide", 1.92f, this::buildMarauderModel);
@@ -158,7 +164,7 @@ public class ModelRegistry3D implements Disposable {
         loadOrBuild("weapon_shield", 0.72f, this::buildShieldModel);
 
         terrainModel = track(buildTerrainModel(sandTileTex, map));
-        townTerrainModel = track(buildFlatBiomeTerrain(createTownCobbleTexture(), new Color(0.76f, 0.72f, 0.66f, 1f), 0.78f, map));
+        townTerrainModel = track(buildTerrainModelWithTex(createTownCobbleTexture(), new Color(0.76f, 0.78f, 0.82f, 1f), 0.72f, map));
         coastTerrainModel = track(buildTerrainModelWithTex(createCoastMossTexture(), new Color(0.56f, 0.62f, 0.56f, 1f), 0.72f, map));
         cavernTerrainModel = track(buildFlatBiomeTerrain(createCavernBasaltTexture(), new Color(0.54f, 0.52f, 0.60f, 1f), 0.62f, map));
         cathedralTerrainModel = track(buildFlatBiomeTerrain(createCathedralMarbleTexture(), new Color(0.74f, 0.70f, 0.74f, 1f), 0.42f, map));

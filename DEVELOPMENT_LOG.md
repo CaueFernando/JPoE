@@ -273,3 +273,13 @@ Chronological log of autonomous architectural deliveries, tests, and manual vali
   - `town_noticeboard.glb` (`3.44 MB`, `19,531 tris`, 2 PBR maps, `2.40m`) — Weathered wooden noticeboard with parchment scrolls, lantern & cart wheel beside the northern exit arch.
   - `town_campfire.glb` (`3.60 MB`, `10,615 tris`, 2 PBR maps, `1.85m`) — Stone campfire pit with charred logs, glowing embers & iron cauldron tripod.
 - **Manual Validation Needed:** Open the game, press `[T]` to visit **Vila do Ednaldo**, and inspect the 4 live TRELLIS.2 PBR models, their rotations/scales, and the Blue-Orange Lioneye's Watch lighting!
+
+
+### 2026-12-10 — Coastal Stone Fortress Diorama Rebuild for Vila do Ednaldo (6 New Modular PBR Fortress .glb Assets + Direct Coast Exit Portal)
+- **Modular Coastal Fortress PBR Kit (`models/props/`):**
+  - Sculpted and exported 6 textured PBR `.glb` architectural assets matching the Lioneye's Watch diorama (`town_stone_arch.glb`, `town_palisade_wall.glb`, `town_ruined_wall.glb`, `town_waypoint_pad.glb`, `town_wood_bridge.glb`, `town_watchtower.glb`) alongside the 4 TRELLIS.2 hero props (`town_shelter`, `town_forge`, `town_noticeboard`, `town_campfire`).
+- **Diorama-Accurate Vila do Ednaldo Layout (`ModelRegistry3D.java`, `TwilightStrand3DScreen.java`):**
+  - Rebuilt `act1_town` as a coastal stone promontory overlooking the animated ocean (no storm rain) with circular stone Waypoint dais + timber pier bridges + entry archway at South, shipwreck shelter + campfire + Stash + Amanda & Cleide at North-West, Noticeboard + twin ruined arches + clickable **`A Costa (Costa Tempestuosa Lv 18)`** exit portal (`TownInteractKind.COAST_EXIT`) at North-Center, and a divided East Courtyard featuring José, his TRELLIS.2 Forge, and the 6.8m ruined Watchtower with spiral steps & draped sail!
+  - Reused `town_stone_arch.glb` and `town_ruined_wall.glb` as weathered coastal ruins in `the_coast`.
+- **Tests:** `mvn -o package` -> **BUILD SUCCESS**, **33/33 passing**.
+- **Manual Validation Needed:** Visual inspection of the rebuilt Vila do Ednaldo coastal fortress (`[T]`) — checking arch clearances, Waypoint dais + bridges, Watchtower silhouette, and clicking the Northern twin-arch exit to `the_coast`.
